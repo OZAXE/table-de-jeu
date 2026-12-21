@@ -94,6 +94,25 @@
   .scene .qui { font-size: clamp(1.1rem, 5vw, 1.6rem); color: var(--doux); }
   .scene .nom { font-size: clamp(2.2rem, 11vw, 4.5rem); font-weight: 800; color: var(--champagne); line-height: 1.05; margin: 6px 0 16px; }
   .scene .badges { display: grid; justify-items: center; gap: 14px; }
+  /* Découverte de son tirage : cadeau qui tremble, roulette des prénoms, puis le badge du receveur. */
+  .decouverte {
+    position: fixed; inset: 0; z-index: 99991; display: grid; place-items: center; text-align: center; padding: 24px;
+    background: radial-gradient(circle at 50% 42%, #2a2350, #070b24 72%); animation: entree 0.4s ease both;
+  }
+  .decouverte .etape { display: grid; justify-items: center; gap: 14px; width: min(360px, 100%); }
+  .decouverte .cadeau { font-size: clamp(6rem, 34vw, 10rem); line-height: 1; animation: secoue 0.5s ease-in-out infinite; filter: drop-shadow(0 0 30px rgba(233, 196, 106, 0.55)); }
+  .decouverte .cadeau.ouvre { animation: ouvre 0.55s ease-in forwards; }
+  .decouverte .legende { color: var(--doux); font-size: 1.05rem; }
+  .decouverte .roulette {
+    font-size: clamp(2.4rem, 12vw, 3.6rem); font-weight: 800; color: var(--texte); min-height: 1.3em;
+    padding: 10px 22px; border-radius: 18px; border: 2px solid rgba(233, 196, 106, 0.4); background: rgba(0, 0, 0, 0.3);
+  }
+  .decouverte .roulette.trouve { color: var(--champagne); border-color: var(--or); box-shadow: 0 0 40px rgba(233, 196, 106, 0.55); animation: pop 0.5s cubic-bezier(.2, 1.6, .4, 1); }
+  .decouverte .badge-metier { animation: retourne 0.8s cubic-bezier(.2, .8, .2, 1) both; }
+  @keyframes secoue { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(-9deg) scale(1.04); } 75% { transform: rotate(9deg) scale(1.04); } }
+  @keyframes ouvre { to { transform: scale(2.4); opacity: 0; } }
+  @keyframes pop { from { transform: scale(0.6); } to { transform: scale(1); } }
+  @keyframes retourne { from { transform: perspective(700px) rotateY(90deg); opacity: 0; } to { transform: none; opacity: 1; } }
   @keyframes entree { from { opacity: 0; transform: scale(1.06); } to { opacity: 1; transform: none; } }
   @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
 </style>
@@ -388,17 +407,79 @@
       s.appendChild(el('div', { className: 'petit' }, 'Le tirage arrive…'));
     } else if (!secretOuvert) {
       s.append(el('div', { className: 'gros' }, '🤫 Touche pour découvrir'), el('div', { className: 'petit' }, 'Vérifie que personne ne regarde ton écran.'));
-      const ouvrir = () => { secretOuvert = true; if (!infosDe(monNom).vu) envoyer({ type: 'rcp_vu' }); dessiner(); };
+      // Première fois : la grande animation ; ensuite, la carte se retourne simplement.
+      const ouvrir = () => { if (!infosDe(monNom).vu) decouvrir(); else { secretOuvert = true; dessiner(); } };
       s.addEventListener('click', ouvrir);
       s.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); ouvrir(); } });
     } else {
       const r = infosDe(moi.donne_a);
       s.append(el('div', { className: 'petit' }, 'Tu offres ton récipient à'), el('div', { className: 'gros' }, moi.donne_a));
       s.appendChild(Metiers.badge(r));
-      s.appendChild(el('div', { className: 'petit' }, 'Il ou elle viendra en ' + Metiers.libelle(r).toLowerCase() + ' : à toi de trouver le récipient qui va avec. Garde le secret jusqu’au soir !'));
+      s.appendChild(el('div', { className: 'petit' }, 'Il ou elle viendra en ' + enMinuscule(Metiers.libelle(r)) + ' : à toi de trouver le récipient qui va avec. Garde le secret jusqu’au soir !'));
       s.appendChild(bouton('Cacher', (e) => { e.stopPropagation(); secretOuvert = false; dessiner(); }, 'discret'));
     }
     c.appendChild(s);
+  }
+
+  // « Pompier » -> « pompier », mais « DJ » reste « DJ ».
+  function enMinuscule(t) { return /^.[A-ZÀ-Ý]/.test(t) ? t : t.charAt(0).toLowerCase() + t.slice(1); }
+
+  function decouvrir() {
+    if (document.querySelector('.decouverte')) return;
+    const cible = moi.donne_a;
+    const r = infosDe(cible);
+    const voile = el('div', { className: 'decouverte' });
+    const etape = el('div', { className: 'etape' });
+    voile.appendChild(etape);
+    document.body.appendChild(voile);
+    const vibrer = (ms) => { try { if (navigator.vibrate) navigator.vibrate(ms); } catch (e) { /* tant pis */ } };
+    const attendre = (ms) => new Promise((ok) => setTimeout(ok, ms));
+    const doux = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    function final() {
+      etape.textContent = '';
+      etape.append(el('div', { className: 'legende' }, 'Tu offres ton récipient à'));
+      etape.append(el('div', { className: 'roulette trouve' }, cible));
+      etape.append(Metiers.badge(r));
+      etape.append(el('div', { className: 'legende' }, r.metier
+        ? 'Il ou elle viendra en ' + enMinuscule(Metiers.libelle(r)) + ' : trouve le récipient qui va avec !'
+        : 'Son métier n’est pas encore indiqué : il apparaîtra ici dès qu’il le choisit.'));
+      const fermer = bouton('Garder le secret 🤫', () => { voile.remove(); secretOuvert = true; dessiner(); });
+      etape.append(fermer);
+      Fete.confettis({ duree: 3000, densite: 110 });
+      vibrer([120, 60, 220]);
+      envoyer({ type: 'rcp_vu' });
+    }
+    if (doux) { final(); return; }
+
+    (async () => {
+      // 1. Le cadeau tremble
+      const cadeau = el('div', { className: 'cadeau' }, '🎁');
+      etape.append(cadeau, el('div', { className: 'legende' }, 'Ton tirage arrive…'));
+      await attendre(1600);
+      cadeau.classList.add('ouvre');
+      vibrer(80);
+      await attendre(550);
+      // 2. La roulette des prénoms ralentit jusqu'au receveur
+      etape.textContent = '';
+      const roue = el('div', { className: 'roulette' }, '…');
+      etape.append(el('div', { className: 'legende' }, 'Tu offres ton récipient à…'), roue);
+      const autres = (etat.participants || []).map((p) => p.nom).filter((n) => !egal(n, monNom));
+      const noms = autres.length ? autres : [cible];
+      let i = Math.floor(Math.random() * noms.length), delai = 55;
+      while (delai < 420) {
+        i = (i + 1) % noms.length;
+        if (noms.length > 1 && egal(noms[i], cible) && delai > 300) i = (i + 1) % noms.length;   // pas de faux arrêt sur la bonne réponse
+        roue.textContent = noms[i];
+        vibrer(8);
+        await attendre(delai);
+        delai *= 1.13;
+      }
+      roue.textContent = cible;
+      await attendre(500);
+      // 3. Le nom et le badge du receveur
+      final();
+    })();
   }
 
   function monBadge() {
