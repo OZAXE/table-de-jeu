@@ -1,0 +1,566 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Tirage des récipients</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png?v=2">
+<meta name="theme-color" content="#070b24">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  /* Page du Nouvel An : nuit bleue, or et champagne. Mobile d'abord, portrait. */
+  :root {
+    --fond: #070b24;
+    --surface: rgba(255, 255, 255, 0.05);
+    --surface-forte: rgba(255, 255, 255, 0.09);
+    --bord: rgba(233, 196, 106, 0.22);
+    --texte: #f6f1e4;
+    --doux: #b9c0d6;
+    --pale: #7680a0;
+    --or: #e9c46a;
+    --champagne: #f6e7b4;
+    --rouge: #f2a7a7;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html { background: var(--fond); }
+  body {
+    font: 400 16px/1.45 'Outfit', system-ui, -apple-system, sans-serif; color: var(--texte); min-height: 100dvh;
+    background:
+      radial-gradient(90% 45% at 50% -8%, rgba(233, 196, 106, 0.18), transparent 60%),
+      radial-gradient(60% 40% at 100% 100%, rgba(60, 90, 200, 0.18), transparent 70%), var(--fond);
+    padding: max(12px, env(safe-area-inset-top)) 16px calc(40px + env(safe-area-inset-bottom));
+  }
+  .page { max-width: 620px; margin: 0 auto; }
+  header { display: flex; align-items: center; gap: 10px; margin-bottom: 16px; }
+  header h1 { flex: 1; font-size: 1.3rem; font-weight: 800; letter-spacing: -0.02em; line-height: 1.1; }
+  header h1 small { display: block; font-size: 0.8rem; font-weight: 500; color: var(--or); letter-spacing: 0; }
+  header a { color: var(--doux); text-decoration: none; font-size: 0.85rem; border: 1px solid var(--bord); border-radius: 999px; padding: 6px 12px; white-space: nowrap; }
+  .carte {
+    background: var(--surface); border: 1px solid var(--bord); border-radius: 20px; padding: 16px; margin-bottom: 14px;
+    backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+  }
+  .carte h2 { font-size: 1.05rem; font-weight: 700; margin-bottom: 10px; }
+  .carte p { color: var(--doux); font-size: 0.93rem; }
+  .carte p + p { margin-top: 8px; }
+  .ligne { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 12px; }
+  input[type=text] {
+    flex: 1 1 150px; min-width: 0; border-radius: 12px; border: 1px solid var(--bord); background: rgba(0, 0, 0, 0.3);
+    color: var(--texte); padding: 11px 14px; font: 500 1rem 'Outfit', sans-serif;
+  }
+  input.code { flex: 0 1 120px; text-transform: uppercase; letter-spacing: 0.2em; text-align: center; }
+  button, .bouton {
+    border: 0; border-radius: 12px; padding: 11px 16px; cursor: pointer; white-space: nowrap; text-decoration: none; display: inline-block;
+    background: linear-gradient(135deg, var(--champagne), var(--or)); color: #1a1405; font: 700 0.93rem 'Outfit', sans-serif;
+  }
+  button.discret, .bouton.discret { background: var(--surface-forte); color: var(--texte); font-weight: 600; border: 1px solid var(--bord); }
+  button.danger { background: rgba(242, 167, 167, 0.14); color: var(--rouge); border: 1px solid rgba(242, 167, 167, 0.35); font-weight: 600; }
+  button:disabled { opacity: 0.45; cursor: default; }
+  button:active { transform: scale(0.97); }
+  .erreur { color: var(--rouge); font-size: 0.9rem; min-height: 1.2em; margin: 0 2px 10px; }
+  .erreur:empty { display: none; }
+  .code-grand { font-size: 1.8rem; font-weight: 800; letter-spacing: 0.25em; color: var(--champagne); }
+  .qr { display: grid; justify-items: center; gap: 6px; margin-top: 12px; }
+  .qr canvas { width: min(200px, 60vw); height: auto; border-radius: 12px; background: #f6f1e4; padding: 8px; }
+  .zone-badge { display: grid; justify-items: center; gap: 10px; }
+  .participants { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+  .participant { display: inline-flex; align-items: center; gap: 4px; }
+  .participant .etat { font-size: 0.78rem; color: var(--doux); }
+  .participant button { padding: 3px 8px; font-size: 0.75rem; border-radius: 999px; }
+  .note { font-size: 0.82rem; color: var(--pale); margin-top: 8px; }
+
+  /* La carte secrète : on la touche pour la retourner. */
+  .secret {
+    position: relative; display: grid; place-items: center; text-align: center; gap: 8px; min-height: 190px; padding: 18px;
+    border-radius: 18px; cursor: pointer; user-select: none;
+    background: repeating-linear-gradient(45deg, rgba(233, 196, 106, 0.08) 0 12px, transparent 12px 24px), linear-gradient(160deg, #18204a, #0b1030);
+    border: 1px solid var(--or); box-shadow: 0 0 30px rgba(233, 196, 106, 0.15);
+  }
+  .secret .gros { font-size: 1.5rem; font-weight: 800; color: var(--champagne); }
+  .secret .petit { color: var(--doux); font-size: 0.9rem; }
+  .secret.ouvert { cursor: default; background: linear-gradient(160deg, #1d2758, #0b1030); }
+
+  /* Révélation */
+  .paires { display: grid; gap: 8px; }
+  .paire { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 8px; border-radius: 14px; background: rgba(0, 0, 0, 0.22); }
+  .paire .fleche { color: var(--or); font-weight: 700; }
+  .scene {
+    position: fixed; inset: 0; z-index: 99990; display: grid; place-items: center; text-align: center; padding: 24px;
+    background: radial-gradient(circle at 50% 40%, #3c321e, #070b24 70%);
+    animation: entree 0.5s ease both; cursor: pointer;
+  }
+  .scene .qui { font-size: clamp(1.1rem, 5vw, 1.6rem); color: var(--doux); }
+  .scene .nom { font-size: clamp(2.2rem, 11vw, 4.5rem); font-weight: 800; color: var(--champagne); line-height: 1.05; margin: 6px 0 16px; }
+  .scene .badges { display: grid; justify-items: center; gap: 14px; }
+  @keyframes entree { from { opacity: 0; transform: scale(1.06); } to { opacity: 1; transform: none; } }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+<main class="page">
+  <header>
+    <h1>🎁 Tirage des récipients<small id="sous-titre">Soirée du Nouvel An · thème métiers</small></h1>
+    <a href="index.html">Accueil</a>
+  </header>
+  <div class="erreur" id="erreur" role="alert"></div>
+  <div id="ecran"></div>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrious/4.0.2/qrious.min.js"></script>
+<script src="commun/fete.js"></script>
+<script src="commun/metiers.js"></script>
+<script src="commun/soiree.js"></script>
+<script>
+// Tirage des récipients : chacun apporte un récipient à donner à quelqu'un,
+// qui boira dedans. Tirage fait des jours à l'avance, secret, sur un code de
+// soirée gardé jusqu'au soir (couche « rcp » du serveur, sauvegardée). Le
+// soir, l'organisateur révèle les paires une à une sur le grand écran.
+(function () {
+  const serveurLocal = /^(localhost|127.0.0.1|\[::1\])$/.test(location.hostname) ? 'local' : 'render';
+  const ecran = document.getElementById('ecran');
+  const elErreur = document.getElementById('erreur');
+  const renomme = window.Fete && Fete.RENOMMAGES.tirage;
+  if (renomme) document.getElementById('sous-titre').textContent = renomme + ' · thème métiers';
+
+  let tirage = null;            // { code, serveur }
+  let monNom = Soiree.nom();
+  let etat = null, moi = null, couches = null;
+  let ws = null, tentatives = 0, minuteur = null, dernierSignal = 0;
+  let editionBadge = false, secretOuvert = false;
+
+  function el(balise, attrs, texte) {
+    const e = document.createElement(balise);
+    Object.assign(e, attrs || {});
+    if (texte != null) e.textContent = texte;
+    return e;
+  }
+  function carte(titre) {
+    const c = el('section', { className: 'carte' });
+    if (titre) c.appendChild(el('h2', {}, titre));
+    ecran.appendChild(c);
+    return c;
+  }
+  function bouton(texte, action, classe) {
+    const b = el('button', { type: 'button', className: classe || '' }, texte);
+    b.addEventListener('click', action);
+    return b;
+  }
+  function envoyer(m) { if (ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(m)); }
+  const egal = (a, b) => (a || '').split(/\s+/).join(' ').trim().toLowerCase() === (b || '').split(/\s+/).join(' ').trim().toLowerCase();
+  function lienTirage(code) {
+    const base = location.protocol === 'file:' ? 'https://ozaxe.github.io/table-de-jeu/tirage.html'
+      : location.origin + location.pathname.replace(/[^/]*$/, '') + 'tirage.html';
+    return base + '?code=' + encodeURIComponent(code);
+  }
+  function monBadgeLocal() { return Metiers.monBadge() || { metier: 'autre', libre: '', photo: null }; }
+  function infosDe(nom) { return (etat && etat.participants || []).find((p) => egal(p.nom, nom)) || { nom, metier: 'autre' }; }
+
+  // ---------------- Avant la connexion : prénom, code ----------------
+  function demarrer() {
+    const code = (new URLSearchParams(location.search).get('code') || '').toUpperCase();
+    if (/^[A-Z]{4}$/.test(code)) {
+      Soiree.memoriserTirage(code, serveurLocal);
+      history.replaceState(null, '', location.pathname);
+    }
+    tirage = Soiree.tirage();
+    if (!monNom) return demanderPrenom();
+    if (!tirage) return choisirTirage();
+    seConnecter();
+    dessiner();
+  }
+
+  function demanderPrenom() {
+    ecran.textContent = '';
+    const c = carte('Comment t’appelles-tu ?');
+    c.appendChild(el('p', {}, 'Le même prénom que pour les jeux : c’est lui qui retrouve ton tirage d’un téléphone à l’autre.'));
+    const champ = el('input', { type: 'text', maxLength: 16, placeholder: 'Ton prénom', autocomplete: 'nickname' });
+    const l = el('div', { className: 'ligne' });
+    l.append(champ, bouton('Continuer', () => { const n = Soiree.definirNom(champ.value); if (n) { monNom = n; demarrer(); } }));
+    c.appendChild(l);
+    champ.focus();
+  }
+
+  function choisirTirage() {
+    ecran.textContent = '';
+    const c = carte('Le tirage au sort des récipients');
+    c.appendChild(el('p', {}, 'Chacun vient au Nouvel An avec un récipient (verre, bol, botte, casque… selon ton métier) à offrir à quelqu’un, qui boira dedans toute la soirée.'));
+    c.appendChild(el('p', {}, 'Le tirage se fait à l’avance et en secret : chacun découvre sur son téléphone à qui il offre le sien. Personne ne se tire lui-même. Le soir, on révèle tout.'));
+    const l = el('div', { className: 'ligne' });
+    l.appendChild(bouton('Créer le tirage', async () => {
+      elErreur.textContent = 'Connexion au serveur…';
+      try {
+        const s = Soiree.actuelle();
+        let code = s && s.code;
+        if (!code) {
+          const rep = await Soiree.appelReveil(Soiree.http(serveurLocal) + '/creer-salon', (sec) => { elErreur.textContent = Soiree.texteReveil(sec); });
+          code = (await rep.json()).code;
+        }
+        if (!code) throw new Error('pas de code');
+        Soiree.memoriserTirage(code, s ? s.serveur : serveurLocal);
+        tirage = Soiree.tirage();
+        elErreur.textContent = '';
+        creerALaConnexion = true;
+        seConnecter();
+        dessiner();
+      } catch (e) {
+        elErreur.textContent = 'Serveur injoignable : vérifie ta connexion et réessaie.';
+      }
+    }));
+    c.appendChild(l);
+    const c2 = carte('Tu as reçu un code ?');
+    const champ = el('input', { type: 'text', className: 'code', maxLength: 4, placeholder: 'ABCD', autocapitalize: 'characters' });
+    const l2 = el('div', { className: 'ligne' });
+    l2.append(champ, bouton('Rejoindre', () => {
+      const code = champ.value.trim().toUpperCase();
+      if (!/^[A-Z]{4}$/.test(code)) { elErreur.textContent = 'Le code fait 4 lettres.'; return; }
+      Soiree.memoriserTirage(code, serveurLocal);
+      tirage = Soiree.tirage();
+      elErreur.textContent = '';
+      seConnecter();
+      dessiner();
+    }, 'discret'));
+    c2.appendChild(l2);
+  }
+
+  // ---------------- Connexion « soirée » (page « tirage ») ----------------
+  let creerALaConnexion = false;
+  function seConnecter() {
+    clearTimeout(minuteur); minuteur = null;
+    if (ws) { const vieux = ws; ws = null; try { vieux.close(); } catch (e) { /* déjà fermée */ } }
+    const url = Soiree.SERVEURS[tirage.serveur].ws + '/ws-soiree/' + tirage.code + '/' + encodeURIComponent(monNom) + '?page=tirage';
+    const socket = new WebSocket(url);
+    ws = socket;
+    dernierSignal = Date.now();
+    socket.onopen = () => {
+      if (ws !== socket) return;
+      tentatives = 0; elErreur.textContent = '';
+      Soiree.memoriserTirage(tirage.code, tirage.serveur);      // repousse l'oubli
+      if (creerALaConnexion) { creerALaConnexion = false; envoyer(Object.assign({ type: 'rcp_creer' }, monBadgeLocal())); }
+    };
+    socket.onmessage = (e) => { if (ws !== socket) return; dernierSignal = Date.now(); recevoir(JSON.parse(e.data), socket); };
+    socket.onclose = () => { if (ws === socket) reconnecter(); };
+  }
+  function reconnecter() {
+    if (minuteur) return;
+    tentatives++;
+    // Serveur endormi (plan gratuit) : on le sonne et on patiente.
+    if (tentatives === 1) Soiree.reveiller(tirage.serveur);
+    if (tentatives > 1) elErreur.textContent = tentatives > 4 ? 'Le serveur se réveille ou la connexion est perdue, on réessaie…' : 'Connexion perdue, reconnexion…';
+    minuteur = setTimeout(() => { minuteur = null; seConnecter(); }, Math.min(1000 * tentatives, 5000));
+  }
+  setInterval(() => {
+    if (!ws || ws.readyState !== WebSocket.OPEN) return;
+    try { ws.send('{"type":"ping"}'); } catch (e) { /* elle se fermera */ }
+    if (!document.hidden && Date.now() - dernierSignal > 15000) seConnecter();
+  }, 5000);
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden || !tirage) return;
+    if (!ws || ws.readyState > 1) seConnecter(); else envoyer({ type: 'soiree_etat' });
+  });
+
+  function recevoir(msg, socket) {
+    switch (msg.type) {
+      case 'pong': return;
+      case 'remplace':
+        ws = null; try { socket.close(); } catch (e) { /* déjà fermée */ }
+        ecran.textContent = '';
+        carte('Ton tirage est ouvert sur un autre écran').appendChild(el('p', {}, 'Ferme cet onglet, ou recharge la page pour le reprendre ici.'));
+        return;
+      case 'soiree_couches':
+        couches = msg.couches || [];
+        if (!couches.includes('rcp')) { etat = null; moi = null; }
+        dessiner();
+        return;
+      case 'rcp_etat': etat = msg; dessiner(); return;
+      case 'rcp_moi': moi = msg; dessiner(); return;
+      case 'rcp_erreur': elErreur.textContent = msg.message || 'Action refusée.'; setTimeout(() => { elErreur.textContent = ''; }, 6000); return;
+      case 'rcp_tirage_fait': secretOuvert = false; Fete.confettis({ duree: 2500 }); return;
+      case 'rcp_tirage_annule': secretOuvert = false; return;
+      case 'rcp_paire': scenePaire(msg); return;
+      default: return;
+    }
+  }
+
+  // ---------------- Affichage ----------------
+  function dessiner() {
+    if (!tirage) return;
+    // Pendant qu'on écrit dans l'éditeur du badge, on ne redessine pas tout (le champ perdrait la main).
+    if (document.activeElement && document.activeElement.closest && document.activeElement.closest('.editeur-badge')) {
+      majParticipants();
+      return;
+    }
+    ecran.textContent = '';
+    if (couches === null) { carte().appendChild(el('p', {}, 'Connexion au tirage ' + tirage.code + '…')); return; }
+    if (!etat) return sansTirage();
+    if (etat.phase === 'fermee') return sansTirage();
+    if (moi && moi.inscrit) {
+      if (etat.phase !== 'inscription') secret();
+      monBadge();
+    } else if (etat.phase === 'inscription') {
+      rejoindre();
+    } else {
+      cEstQui();
+    }
+    if (etat.revele > 0) revelation();
+    participants();
+    if (moi && moi.hote) organisation();
+    partage();
+    soirDuTrente();
+    pied();
+  }
+
+  function sansTirage() {
+    const c = carte('Pas encore de tirage sur le code ' + tirage.code);
+    c.appendChild(el('p', {}, 'Personne n’a encore lancé le tirage sur ce code (ou il a été fermé). Tu peux le créer : tu en seras l’organisateur.'));
+    const l = el('div', { className: 'ligne' });
+    l.append(bouton('Créer le tirage ici', () => envoyer(Object.assign({ type: 'rcp_creer' }, monBadgeLocal()))),
+      bouton('Changer de code', () => { Soiree.oublierTirage(); location.reload(); }, 'discret'));
+    c.appendChild(l);
+  }
+
+  function rejoindre() {
+    const c = carte('Participer au tirage');
+    c.appendChild(el('p', {}, 'Choisis ton métier pour ton badge d’employé (purement pour le style), puis inscris-toi. ' +
+      (etat.hote ? etat.hote + ' organise le tirage.' : '')));
+    const zone = el('div', { className: 'zone-badge' });
+    const apercu = el('div', { className: 'zone-badge' });
+    const majApercu = () => { apercu.textContent = ''; apercu.appendChild(Metiers.badge(Object.assign({ nom: monNom }, monBadgeLocal()))); };
+    majApercu();
+    const editeur = el('div');
+    Metiers.editeur(editeur, monBadgeLocal(), majApercu);
+    zone.append(apercu);
+    c.append(zone, editeur);
+    const l = el('div', { className: 'ligne' });
+    l.appendChild(bouton('Je participe 🎁', () => { envoyer(Object.assign({ type: 'rcp_rejoindre' }, monBadgeLocal())); }));
+    c.appendChild(l);
+  }
+
+  // Le tirage est fait et ce prénom n'y est pas : souvent le même joueur avec un prénom tapé autrement.
+  function cEstQui() {
+    const c = carte('Le tirage est déjà fait');
+    c.appendChild(el('p', {}, 'Ton prénom « ' + monNom + ' » n’est pas dans la liste. Si tu t’es inscrit sous un autre prénom, choisis-le :'));
+    const l = el('div', { className: 'ligne' });
+    (etat.participants || []).forEach((p) => {
+      l.appendChild(bouton(p.nom, () => {
+        Soiree.confirmer('Tu es bien ' + p.nom + ' ? Ton prénom sera changé sur ce téléphone (et dans les jeux).', 'Oui, c’est moi', 'Non').then((ok) => {
+          if (!ok) return;
+          monNom = Soiree.definirNom(p.nom);
+          seConnecter();
+        });
+      }, 'discret'));
+    });
+    c.appendChild(l);
+    c.appendChild(el('p', { className: 'note' }, 'Pas dans la liste ? Demande à ' + (etat.hote || 'l’organisateur') + ' d’annuler et de refaire le tirage pour t’ajouter.'));
+  }
+
+  function secret() {
+    const c = carte('Ton tirage');
+    const s = el('div', { className: 'secret' + (secretOuvert ? ' ouvert' : '') });
+    s.setAttribute('role', 'button');
+    s.tabIndex = 0;
+    if (!moi.donne_a) {
+      s.appendChild(el('div', { className: 'petit' }, 'Le tirage arrive…'));
+    } else if (!secretOuvert) {
+      s.append(el('div', { className: 'gros' }, '🤫 Touche pour découvrir'), el('div', { className: 'petit' }, 'Vérifie que personne ne regarde ton écran.'));
+      const ouvrir = () => { secretOuvert = true; if (!infosDe(monNom).vu) envoyer({ type: 'rcp_vu' }); dessiner(); };
+      s.addEventListener('click', ouvrir);
+      s.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); ouvrir(); } });
+    } else {
+      const r = infosDe(moi.donne_a);
+      s.append(el('div', { className: 'petit' }, 'Tu offres ton récipient à'), el('div', { className: 'gros' }, moi.donne_a));
+      s.appendChild(Metiers.badge(r));
+      s.appendChild(el('div', { className: 'petit' }, 'Il ou elle viendra en ' + Metiers.libelle(r).toLowerCase() + ' : à toi de trouver le récipient qui va avec. Garde le secret jusqu’au soir !'));
+      s.appendChild(bouton('Cacher', (e) => { e.stopPropagation(); secretOuvert = false; dessiner(); }, 'discret'));
+    }
+    c.appendChild(s);
+  }
+
+  function monBadge() {
+    const c = carte('Ton badge d’employé');
+    const zone = el('div', { className: 'zone-badge' });
+    zone.appendChild(Metiers.badge(infosDe(monNom)));
+    c.appendChild(zone);
+    if (!editionBadge) {
+      const l = el('div', { className: 'ligne' });
+      l.appendChild(bouton('Modifier mon badge', () => { editionBadge = true; dessiner(); }, 'discret'));
+      if (etat.phase === 'inscription') {
+        l.appendChild(bouton('Me retirer du tirage', () => Soiree.confirmer('Te retirer du tirage ?', 'Me retirer', 'Rester')
+          .then((ok) => { if (ok) envoyer({ type: 'rcp_quitter' }); }), 'danger'));
+      }
+      c.appendChild(l);
+    } else {
+      const editeur = el('div');
+      const p = infosDe(monNom);
+      Metiers.editeur(editeur, { metier: p.metier, libre: p.libre, photo: p.photo }, (b) => envoyer(Object.assign({ type: 'rcp_badge' }, b)));
+      c.appendChild(editeur);
+      const l = el('div', { className: 'ligne' });
+      l.appendChild(bouton('Terminé', () => { editionBadge = false; dessiner(); }));
+      c.appendChild(l);
+    }
+  }
+
+  let blocParticipants = null;
+  function participants() {
+    const c = carte();
+    blocParticipants = c;
+    majParticipants();
+  }
+  function majParticipants() {
+    const c = blocParticipants;
+    if (!c || !etat) return;
+    c.textContent = '';
+    const liste = etat.participants || [];
+    const vus = liste.filter((p) => p.vu).length;
+    c.appendChild(el('h2', {}, 'Les participants (' + liste.length + ')'));
+    if (etat.phase === 'tire' || etat.phase === 'revele') {
+      c.appendChild(el('p', {}, '✓ ' + vus + ' sur ' + liste.length + ' ont découvert leur tirage.'));
+    }
+    const l = el('div', { className: 'participants' });
+    liste.forEach((p) => {
+      const ligne = el('span', { className: 'participant' });
+      ligne.appendChild(Metiers.mini(p));
+      const extras = [];
+      if (p.hote) extras.push('👑');
+      if (etat.phase !== 'inscription' && p.vu) extras.push('✓');
+      if (extras.length) ligne.appendChild(el('span', { className: 'etat' }, extras.join(' ')));
+      if (moi && moi.hote && etat.phase === 'inscription' && !p.hote) {
+        ligne.appendChild(bouton('✕', () => Soiree.confirmer('Retirer ' + p.nom + ' du tirage ?', 'Retirer', 'Non')
+          .then((ok) => { if (ok) envoyer({ type: 'rcp_exclure', nom: p.nom }); }), 'discret'));
+      }
+      l.appendChild(ligne);
+    });
+    c.appendChild(l);
+    if (etat.phase === 'inscription') {
+      c.appendChild(el('p', { className: 'note' }, 'Il faut au moins ' + etat.min + ' participants. ' +
+        (etat.hote ? etat.hote + ' lance le tirage quand tout le monde est inscrit.' : '')));
+    }
+  }
+
+  function organisation() {
+    const c = carte('👑 Tu organises le tirage');
+    const n = (etat.participants || []).length;
+    const l = el('div', { className: 'ligne' });
+    if (etat.phase === 'inscription') {
+      c.appendChild(el('p', {}, 'Quand tout le monde est inscrit, lance le tirage. Chacun découvrira en secret à qui il offre son récipient ; même toi, tu ne vois que le tien.'));
+      const b = bouton('Lancer le tirage (' + n + ')', () => Soiree.confirmer('Lancer le tirage avec ' + n + ' participants ? Les inscriptions seront fermées.', 'Tirer au sort', 'Attendre')
+        .then((ok) => { if (ok) envoyer({ type: 'rcp_tirer' }); }));
+      b.disabled = n < etat.min;
+      l.appendChild(b);
+    } else {
+      c.appendChild(el('p', {}, etat.phase === 'revele' ? 'Tout est révélé. Bonne soirée !'
+        : 'Le soir du 31, révèle les paires une à une (idéalement sur un grand écran) : chaque paire mène à la suivante, jusqu’à revenir au premier.'));
+      if (etat.revele < etat.total) {
+        l.appendChild(bouton(etat.revele ? 'Paire suivante (' + (etat.revele + 1) + '/' + etat.total + ')' : 'Commencer la révélation', () => {
+          if (etat.revele) { envoyer({ type: 'rcp_reveler' }); return; }
+          Soiree.confirmer('Commencer la révélation ? Tout le monde verra les paires au fur et à mesure.', 'Révéler', 'Pas encore')
+            .then((ok) => { if (ok) envoyer({ type: 'rcp_reveler' }); });
+        }));
+        if (etat.revele) l.appendChild(bouton('Tout révéler', () => envoyer({ type: 'rcp_tout_reveler' }), 'discret'));
+      }
+      if (etat.revele) l.appendChild(bouton('Recacher', () => envoyer({ type: 'rcp_cacher' }), 'discret'));
+    }
+    c.appendChild(l);
+    const l2 = el('div', { className: 'ligne' });
+    if (etat.phase !== 'inscription') {
+      l2.appendChild(bouton('Annuler le tirage', () => Soiree.confirmer('Annuler le tirage ? Il faudra le refaire, et chacun aura un nouveau receveur.', 'Annuler le tirage', 'Garder')
+        .then((ok) => { if (ok) envoyer({ type: 'rcp_annuler' }); }), 'danger'));
+    }
+    const autres = (etat.participants || []).filter((p) => !p.hote);
+    if (autres.length) {
+      l2.appendChild(bouton('Passer la main', () => passerLaMain(autres), 'discret'));
+    }
+    if (etat.phase === 'revele') {
+      l2.appendChild(bouton('Fermer le tirage', () => Soiree.confirmer('Fermer définitivement le tirage ?', 'Fermer', 'Non')
+        .then((ok) => { if (ok) envoyer({ type: 'rcp_fermer' }); }), 'danger'));
+    }
+    c.appendChild(l2);
+  }
+  function passerLaMain(autres) {
+    const c = carte('À qui passer l’organisation ?');
+    const l = el('div', { className: 'ligne' });
+    autres.forEach((p) => l.appendChild(bouton(p.nom, () => envoyer({ type: 'rcp_hote', nom: p.nom }), 'discret')));
+    l.appendChild(bouton('Annuler', () => dessiner(), 'discret'));
+    c.appendChild(l);
+    c.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
+
+  function revelation() {
+    const c = carte('🎉 La révélation (' + etat.revele + '/' + etat.total + ')');
+    const l = el('div', { className: 'paires' });
+    (etat.revelees || []).forEach((p) => {
+      const ligne = el('div', { className: 'paire' });
+      ligne.append(Metiers.mini(infosDe(p.de)), el('span', { className: 'fleche' }, '🎁 →'), Metiers.mini(infosDe(p.a)));
+      l.appendChild(ligne);
+    });
+    c.appendChild(l);
+  }
+
+  // Grand écran : « Léa offre son récipient à… Max ! »
+  function scenePaire(msg) {
+    document.querySelectorAll('.scene').forEach((s) => s.remove());
+    const s = el('div', { className: 'scene' });
+    const b = el('div', { className: 'badges' });
+    b.append(el('div', { className: 'qui' }, msg.de + ' offre son récipient à…'), el('div', { className: 'nom' }, msg.a + ' !'));
+    const deux = el('div', { className: 'ligne' });
+    deux.style.justifyContent = 'center';
+    deux.append(Metiers.mini(infosDe(msg.de)), el('span', { className: 'fleche' }, '🎁 →'), Metiers.mini(infosDe(msg.a)));
+    b.appendChild(deux);
+    b.appendChild(el('div', { className: 'qui' }, msg.rang + ' / ' + msg.total + ' · touche pour continuer'));
+    s.appendChild(b);
+    document.body.appendChild(s);
+    Fete.confettis({ duree: 2500, densite: 90 });
+    try { if (navigator.vibrate) navigator.vibrate(150); } catch (e) { /* tant pis */ }
+    s.addEventListener('click', () => s.remove());
+    setTimeout(() => s.remove(), 9000);
+  }
+
+  function partage() {
+    const c = carte('Inviter les autres');
+    c.appendChild(el('div', { className: 'code-grand' }, tirage.code));
+    c.appendChild(el('p', {}, 'Envoie ce lien au groupe : en l’ouvrant, chacun arrive directement sur ce tirage.'));
+    const lien = lienTirage(tirage.code);
+    const l = el('div', { className: 'ligne' });
+    l.appendChild(bouton('Partager le lien', async () => {
+      try {
+        if (navigator.share) { await navigator.share({ title: 'Tirage des récipients', text: 'Inscris-toi au tirage des récipients du Nouvel An 🎁', url: lien }); return; }
+        await navigator.clipboard.writeText(lien);
+        elErreur.textContent = 'Lien copié !';
+        setTimeout(() => { elErreur.textContent = ''; }, 2500);
+      } catch (e) { /* partage annulé */ }
+    }, 'discret'));
+    c.appendChild(l);
+    if (window.QRious) {
+      const q = el('div', { className: 'qr' });
+      const canvas = el('canvas');
+      try { new QRious({ element: canvas, value: lien, size: 400, level: 'M' }); q.appendChild(canvas); c.appendChild(q); } catch (e) { /* sans QR */ }
+    }
+  }
+
+  // Le soir même : ce code sert aussi de code de soirée (mêmes prénoms, mêmes badges).
+  function soirDuTrente() {
+    const s = Soiree.actuelle();
+    if (s && s.code === tirage.code) return;
+    const c = carte('Le soir du 31');
+    c.appendChild(el('p', {}, 'Le code ' + tirage.code + ' sert aussi de code de soirée pour les jeux : tout le monde le garde, et les badges suivent.'));
+    const l = el('div', { className: 'ligne' });
+    l.appendChild(bouton('Jouer dans cette soirée', () => {
+      Soiree.memoriser(tirage.code, tirage.serveur);
+      location.href = 'index.html#soiree';
+    }, 'discret'));
+    c.appendChild(l);
+  }
+
+  function pied() {
+    const l = el('div', { className: 'ligne' });
+    l.appendChild(bouton('Changer de tirage', () => Soiree.confirmer('Oublier ce tirage sur ce téléphone ? Ton inscription reste, tu pourras revenir avec le code ' + tirage.code + '.', 'Oublier', 'Garder')
+      .then((ok) => { if (ok) { Soiree.oublierTirage(); location.reload(); } }), 'discret'));
+    ecran.appendChild(l);
+  }
+
+  demarrer();
+})();
+</script>
+</body>
+</html>

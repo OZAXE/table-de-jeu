@@ -330,6 +330,44 @@
     from { opacity: 0; transform: translateY(14px); }
     to { opacity: 1; transform: none; }
   }
+  /* --- Habillage du Nouvel An (commun/fete.js pose la classe, du 20 déc. au 2 janv.) --- */
+  .fete-nouvelan {
+    --fond: #070b24;
+    --or: #e9c46a;
+    --acier: #e9c46a;
+    --bord: rgba(233, 196, 106, 0.18);
+  }
+  .fete-nouvelan .halos span:nth-child(1) { background: #1b2a7a; opacity: 0.7; }
+  .fete-nouvelan .halos span:nth-child(2) { background: #e9c46a; opacity: 0.16; }
+  .fete-nouvelan .halos span:nth-child(3) { background: #3a1f6e; opacity: 0.45; }
+  .fete-nouvelan .accroche h2 em { background: linear-gradient(100deg, #fff6d8, #e9c46a 50%, #c9a24a); -webkit-background-clip: text; background-clip: text; }
+  .fete-nouvelan .entete h1 span { color: #f6e7b4; }
+  .fete-nouvelan .barre-onglets { border-color: rgba(233, 196, 106, 0.3); background: rgba(10, 14, 40, 0.88); }
+  .fete-nouvelan .barre-onglets .pastille { background: #e9c46a; box-shadow: 0 0 8px #e9c46a; }
+  .fete-nouvelan .soiree .present.moi, .fete-nouvelan .soiree .table.moi { border-color: rgba(233, 196, 106, 0.6); }
+  .fete-nouvelan .soiree .table.moi { background: rgba(233, 196, 106, 0.08); }
+  .nouvel-an { display: none; }
+  .fete-nouvelan .nouvel-an {
+    display: block; position: relative; overflow: hidden; margin-bottom: 22px; padding: 18px 16px 16px; border-radius: 22px;
+    background: radial-gradient(120% 90% at 100% 0%, rgba(233, 196, 106, 0.22), transparent 60%), linear-gradient(160deg, #141b4a, #0a0f2c 70%);
+    border: 1px solid rgba(233, 196, 106, 0.35); box-shadow: 0 18px 40px rgba(0, 0, 0, 0.35);
+  }
+  .nouvel-an .na-surtitre { font-size: 0.75rem; letter-spacing: 0.12em; text-transform: uppercase; color: #e9c46a; font-weight: 700; }
+  .nouvel-an h3 { font-size: 1.35rem; font-weight: 800; letter-spacing: -0.02em; margin: 2px 0 4px; }
+  .nouvel-an .na-decompte { font-size: 1.05rem; font-weight: 700; color: #f6e7b4; font-variant-numeric: tabular-nums; }
+  .nouvel-an p { color: var(--texte-doux); font-size: 0.9rem; line-height: 1.45; margin-top: 6px; }
+  .nouvel-an .na-badge { display: grid; justify-items: center; margin: 14px 0 4px; }
+  .nouvel-an .na-editeur { margin-top: 12px; }
+  .nouvel-an .na-boutons { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+  .nouvel-an .na-boutons a, .nouvel-an .na-boutons button {
+    border: 0; border-radius: 12px; padding: 10px 14px; cursor: pointer; white-space: nowrap; text-decoration: none;
+    background: linear-gradient(135deg, #f6e7b4, #e9c46a); color: #1a1405; font: 700 0.88rem 'Outfit', sans-serif;
+  }
+  .nouvel-an .na-boutons .discret { background: rgba(255, 255, 255, 0.08); color: var(--texte); border: 1px solid rgba(233, 196, 106, 0.3); font-weight: 600; }
+  .etiquette.fete { display: none; }
+  .fete-nouvelan .etiquette.fete { display: inline-flex; background: rgba(233, 196, 106, 0.16); border-color: rgba(233, 196, 106, 0.45); color: #f6e7b4; }
+  .tirage-jeu { --c1: #e9c46a; --c2: #1b2a7a; }
+  .soiree .present .metier { margin-right: 4px; }
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { animation: none !important; transition: none !important; }
   }
@@ -356,6 +394,19 @@
     <section class="accroche">
       <h2>Choisis ton poison, <em>que le meilleur gagne.</em></h2>
       <p>Chacun sur son téléphone, tout le monde à la même table.</p>
+    </section>
+
+    <section class="nouvel-an" id="nouvel-an" aria-labelledby="titre-nouvel-an">
+      <div class="na-surtitre">🎆 Soirée du Nouvel An · thème métiers</div>
+      <h3 id="titre-nouvel-an">Avant minuit</h3>
+      <div class="na-decompte" id="na-decompte" aria-live="off"></div>
+      <p>Viens habillé en métier, avec un récipient à offrir à la personne que le tirage t'a donnée.</p>
+      <div class="na-badge" id="na-badge"></div>
+      <div class="na-editeur" id="na-editeur" hidden></div>
+      <div class="na-boutons">
+        <button type="button" class="discret" id="na-modifier">Mon badge</button>
+        <a href="tirage.html" id="na-tirage">🎁 Tirage des récipients</a>
+      </div>
     </section>
 
     <div class="installer" id="installer">
@@ -387,6 +438,15 @@
         <small>Même décor, moins de détails 3D : pour les téléphones qui rament ou chauffent.</small>
       </span>
       <input type="checkbox" id="mode-leger" role="switch">
+      <span class="interrupteur" aria-hidden="true"></span>
+    </label>
+
+    <label class="leger" for="mode-fete">
+      <span class="texte">
+        <b>🎆 Thème Nouvel An</b>
+        <small>Nuit bleue, or et confettis, décompte de minuit et jeux rebaptisés façon soirée de boîte. Tout seul du 20 décembre au 2 janvier.</small>
+      </span>
+      <input type="checkbox" id="mode-fete" role="switch">
       <span class="interrupteur" aria-hidden="true"></span>
     </label>
 
@@ -636,6 +696,22 @@
           </div>
         </a>
 
+        <a class="jeu tirage-jeu" href="tirage.html">
+          <div class="deco" aria-hidden="true">🎁</div>
+          <div class="haut">
+            <span class="etiquette"><span class="point"></span>En ligne</span>
+            <span class="etiquette">👥 3 à 20</span>
+          </div>
+          <div class="bas">
+            <h4>Tirage des récipients</h4>
+            <p>Chacun apporte un récipient à offrir à quelqu'un, qui boira dedans. Tirage au sort secret fait à l'avance, badge d'employé selon ton métier, grande révélation le soir.</p>
+            <div class="action">
+              <span class="infos">Nouvel An · Secret · Révélation</span>
+              <span class="jouer">Ouvrir <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
+            </div>
+          </div>
+        </a>
+
         <a class="jeu bingo" href="bingo.html">
           <div class="deco" aria-hidden="true">🎯</div>
           <div class="haut">
@@ -674,6 +750,8 @@
   </nav>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrious/4.0.2/qrious.min.js"></script>
+<script src="commun/fete.js"></script>
+<script src="commun/metiers.js"></script>
 <script src="commun/soiree.js"></script>
 <script>
   // --- Onglets de l'accueil : Soirée, Jeux, En parallèle ---
@@ -719,6 +797,67 @@
     c.addEventListener('change', () => {
       try { localStorage.setItem('shield.leger', JSON.stringify(c.checked)); } catch (e) { /* tant pis */ }
     });
+  })();
+
+  // --- Nouvel An (commun/fete.js, commun/metiers.js) : interrupteur, décompte, badge, jeux rebaptisés ---
+  (function () {
+    const interrupteur = document.getElementById('mode-fete');
+    interrupteur.checked = Fete.active();
+    interrupteur.addEventListener('change', () => Fete.definir(interrupteur.checked ? 'oui' : 'non'));
+
+    // Un sous-titre « soirée de boîte » sur chaque carte de jeu (visible seulement avec le thème).
+    const parPage = { 'enquete.html': 'enquete', 'bingo.html': 'bingo', 'tirage.html': 'tirage' };
+    Object.entries(Soiree.JEUX).forEach(([id, j]) => { parPage[j.page] = id; });
+    document.querySelectorAll('a.jeu').forEach((a) => {
+      const id = parPage[a.getAttribute('href').split('?')[0]];
+      const titre = Fete.RENOMMAGES[id];
+      const haut = a.querySelector('.haut');
+      if (!titre || !haut) return;
+      const e = document.createElement('span');
+      e.className = 'etiquette fete';
+      e.textContent = '💼 ' + titre;
+      haut.appendChild(e);
+    });
+
+    const decompte = document.getElementById('na-decompte');
+    const titre = document.getElementById('titre-nouvel-an');
+    function tic() {
+      if (!Fete.active()) return;
+      const t = Fete.texteDecompte(true);
+      titre.textContent = t ? 'Avant minuit' : 'Bonne année ' + Fete.minuit().getFullYear() + ' !';
+      decompte.textContent = t ? 'Plus que ' + t : '🥂 Santé à tous les métiers !';
+    }
+    tic();
+    setInterval(tic, 1000);
+
+    // Le badge d'employé de ce téléphone (le métier et la photo suivent au tirage).
+    const zone = document.getElementById('na-badge');
+    const editeur = document.getElementById('na-editeur');
+    const modifier = document.getElementById('na-modifier');
+    function dessinerBadge() {
+      zone.textContent = '';
+      zone.appendChild(Metiers.badge(Object.assign({ nom: Soiree.nom() }, Metiers.monBadge() || { metier: 'autre' })));
+      modifier.textContent = editeur.hidden ? (Metiers.monBadge() ? 'Modifier mon badge' : 'Choisir mon métier') : 'Terminé';
+    }
+    modifier.addEventListener('click', () => {
+      editeur.hidden = !editeur.hidden;
+      if (!editeur.hidden) Metiers.editeur(editeur, Metiers.monBadge(), dessinerBadge);
+      dessinerBadge();
+    });
+    document.getElementById('prenom').addEventListener('input', dessinerBadge);
+    window.addEventListener('shield-badge', dessinerBadge);
+
+    // Fond de confettis légers tant que le thème est là.
+    let arret = null;
+    function ambiance() {
+      if (Fete.active() && !arret) arret = Fete.confettis({ duree: 0, densite: 5, zIndex: -1, doux: true });
+      else if (!Fete.active() && arret) { arret(); arret = null; }
+      interrupteur.checked = Fete.active();
+      dessinerBadge();
+      tic();
+    }
+    window.addEventListener('shield-fete', ambiance);
+    ambiance();
   })();
 
   // --- La soirée : un prénom et un code de salon pour tous les jeux ---
@@ -781,6 +920,24 @@
         }
       });
       l1.appendChild(creer);
+      // Le soir du 31 : le code du tirage des récipients sert de code de soirée.
+      const t = Soiree.tirage();
+      if (t) {
+        const viaTirage = el('button', { type: 'button', className: 'discret' }, '🎁 Soirée du tirage (' + t.code + ')');
+        viaTirage.addEventListener('click', async () => {
+          if (!prenomOk()) return;
+          erreur.textContent = 'Connexion au serveur…';
+          try {
+            await Soiree.appelReveil(Soiree.http(t.serveur) + '/soiree/' + t.code + '/rouvrir', attenteReveil);
+            Soiree.memoriser(t.code, t.serveur);
+            erreur.textContent = '';
+            afficher();
+          } catch (e) {
+            erreur.textContent = 'Serveur injoignable : vérifie ta connexion et réessaie.';
+          }
+        });
+        l1.appendChild(viaTirage);
+      }
       contenu.appendChild(l1);
 
       const l2 = el('div', { className: 'ligne' });
@@ -1011,7 +1168,10 @@
         const cliquable = table && x.nom.toLowerCase() !== moi;
         const c = el(cliquable ? 'button' : 'span', { className: 'present' + (x.nom.toLowerCase() === moi ? ' moi' : '') + (cliquable ? ' cliquable' : '') });
         if (cliquable) { c.type = 'button'; c.title = 'Rejoindre sa table'; c.addEventListener('click', () => rejoindreTable(s, table, x.nom)); }
-        c.appendChild(el('b', {}, x.nom));
+        const badge = Fete.active() && (info.badges || {})[x.nom];
+        const b = el('b', {}, x.nom);
+        if (badge) { const m = Metiers.get(badge.metier); b.prepend(el('span', { className: 'metier', title: Metiers.libelle(badge) }, m.emoji)); }
+        c.appendChild(b);
         c.appendChild(el('small', {}, x.ou + (cliquable && table.code !== s.table ? ' · rejoindre' : '')));
         l.appendChild(c);
       });

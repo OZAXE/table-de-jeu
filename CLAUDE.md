@@ -60,6 +60,17 @@ la place à une table. Dans chaque jeu, `commun/soiree.js` ajoute leurs onglets 
 gauche, chacun seulement si son jeu est lancé et pas fini (`couches_en_cours` de `/soiree/{code}`,
 revérifié toutes les 30 s) ; ils s'ouvrent dans un calque plein écran.
 
+## Nouvel An (temporaire)
+- `commun/fete.js` : habillage du Nouvel An, actif tout seul du 20 décembre au 2 janvier (`shield.fete` :
+  `auto|oui|non`, interrupteur dans l'onglet Jeux). Classe `fete-nouvelan` sur `<html>` (seul l'accueil et
+  `tirage.html` s'en habillent, les jeux 3D gardent leur décor), décompte des 10 dernières secondes et
+  « Bonne année » partout, sous-titres « soirée de boîte » des jeux (`Fete.RENOMMAGES`). Chargé par
+  `soiree.js` s'il ne l'est pas déjà.
+- `commun/metiers.js` : catalogue des métiers et badge d'employé (`shield.badge`, photo facultative),
+  purement visuel.
+- `tirage.html` : tirage secret des récipients, fait à l'avance (couche `rcp` du serveur). Son code est
+  gardé à part (`shield.tirage`, 45 jours) et sert de code de soirée le 31.
+
 ## Appli installée
 `service-worker.js` sert toujours le réseau d'abord (la copie gardée n'est qu'un secours si le
 réseau du bar est lent) : une mise à jour du site arrive tout de suite, inutile de changer
