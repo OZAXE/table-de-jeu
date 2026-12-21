@@ -154,6 +154,9 @@
       return (infos && infos.libre) || (m.id === 'autre' ? 'Employé du mois' : m.nom);
     },
 
+    // Le métier est obligatoire au tirage : un métier du catalogue, ou « Autre » avec son intitulé.
+    renseigne(b) { return !!b && ((!!PAR_ID[b.metier] && b.metier !== 'autre') || !!(b.libre || '').trim()); },
+
     // --- Le badge gardé sur l'appareil ---
     monBadge() {
       const b = lire();
@@ -230,7 +233,8 @@
     // --- Formulaire : métier, précision, photo. auChangement(badge) à chaque modification ---
     editeur(conteneur, depart, auChangement) {
       styles();
-      let b = Object.assign({ metier: 'autre', libre: '', photo: null }, depart || {});
+      // Sans badge de départ, aucun métier n'est présélectionné : chacun choisit le sien.
+      let b = Object.assign({ metier: null, libre: '', photo: null }, depart || {});
       conteneur.textContent = '';
       const boite = el('div', 'editeur-badge');
       const grille = el('div', 'eb-metiers');
