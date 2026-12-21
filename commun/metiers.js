@@ -64,6 +64,9 @@
     { id: 'autre', nom: 'Autre métier', emoji: '💼', employeur: 'Shield Corp.', b1: '#c9a24a', b2: '#0d1530', encre: '#0d1530',
       motif: 'linear-gradient(135deg, rgba(201,162,74,.12), transparent 60%)' },
   ];
+  // Métier pas encore dévoilé (celui des autres, caché jusqu'à la révélation).
+  const SECRET = { id: 'secret', nom: 'Métier secret', emoji: '🤫', employeur: 'Top secret', b1: '#6b7088', b2: '#14161f', encre: '#fff',
+    motif: 'repeating-linear-gradient(45deg, rgba(255,255,255,.05) 0 6px, transparent 6px 12px)' };
   const PAR_ID = {};
   LISTE.forEach((m) => { PAR_ID[m.id] = m; });
 
@@ -147,10 +150,11 @@
 
   const Metiers = {
     LISTE,
-    get(id) { return PAR_ID[id] || PAR_ID.autre; },
+    get(id) { return id == null ? SECRET : PAR_ID[id] || PAR_ID.autre; },
     // Libellé affiché : le texte libre s'il y en a un (« Cheffe de chantier »), sinon le métier.
     libelle(infos) {
       const m = Metiers.get(infos && infos.metier);
+      if (m === SECRET) return SECRET.nom;
       return (infos && infos.libre) || (m.id === 'autre' ? 'Employé du mois' : m.nom);
     },
 

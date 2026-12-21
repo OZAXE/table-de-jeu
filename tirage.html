@@ -155,7 +155,16 @@
     return base + '?code=' + encodeURIComponent(code);
   }
   function monBadgeLocal() { return Metiers.monBadge() || { metier: 'autre', libre: '', photo: null }; }
-  function infosDe(nom) { return (etat && etat.participants || []).find((p) => egal(p.nom, nom)) || { nom, metier: 'autre' }; }
+  // Le serveur cache les métiers des autres : on complète avec ce qu'on a le droit de voir
+  // (son propre badge, celui de son receveur), reçus en privé.
+  function infosDe(nom) {
+    const p = Object.assign({ nom, metier: null }, (etat && etat.participants || []).find((x) => egal(x.nom, nom)) || {});
+    if (moi && moi.inscrit && moi.badge && egal(nom, moi.nom)) Object.assign(p, moi.badge);
+    else if (moi && moi.donne_a && egal(nom, moi.donne_a) && !p.metier) {
+      Object.assign(p, { metier: moi.donne_a_metier, libre: moi.donne_a_libre || '', photo: moi.donne_a_photo || null });
+    }
+    return p;
+  }
 
   // ---------------- Avant la connexion : prénom, code ----------------
   function demarrer() {
@@ -322,20 +331,26 @@
 
   function rejoindre() {
     const c = carte('Participer au tirage');
-    c.appendChild(el('p', {}, 'Choisis ton métier (obligatoire : la personne qui te tire s’en sert pour choisir ton récipient), puis inscris-toi. ' +
+    c.appendChild(el('p', {}, 'Choisis ton métier (la personne qui te tire s’en sert pour choisir ton récipient), puis inscris-toi. ' +
       (etat.hote ? etat.hote + ' organise le tirage.' : '')));
     const zone = el('div', { className: 'zone-badge' });
     const apercu = el('div', { className: 'zone-badge' });
     const l = el('div', { className: 'ligne' });
-    const participer = bouton('Je participe 🎁', () => { envoyer(Object.assign({ type: 'rcp_rejoindre' }, monBadgeLocal())); });
+    const inscrire = () => envoyer(Object.assign({ type: 'rcp_rejoindre' }, monBadgeLocal()));
+    // Facultatif, mais demandé : sans métier, on pose la question avant d'inscrire.
+    const participer = bouton('Je participe 🎁', () => {
+      if (Metiers.renseigne(Metiers.monBadge())) { inscrire(); return; }
+      Soiree.confirmer('Tu n’as pas indiqué ton métier. La personne qui te tire en a besoin pour choisir ton récipient. ' +
+        'Tu pourras l’ajouter plus tard depuis ton badge.', 'Je l’indique', 'M’inscrire sans')
+        .then((ok) => { if (!ok) inscrire(); else editeur.scrollIntoView({ behavior: 'smooth', block: 'center' }); });
+    });
     const note = el('p', { className: 'note' });
     const majApercu = () => {
       apercu.textContent = '';
       apercu.appendChild(Metiers.badge(Object.assign({ nom: monNom }, monBadgeLocal())));
       const ok = Metiers.renseigne(Metiers.monBadge());
-      participer.disabled = !ok;
       note.textContent = ok ? '' : (Metiers.monBadge() && Metiers.monBadge().metier === 'autre'
-        ? 'Écris ton métier dans le champ pour pouvoir t’inscrire.' : 'Choisis d’abord ton métier.');
+        ? '👉 Écris ton métier dans le champ, ton receveur en a besoin.' : '👉 Quel est ton métier ? Ton receveur en a besoin pour choisir ton récipient.');
     };
     majApercu();
     const editeur = el('div');
@@ -392,7 +407,7 @@
     zone.appendChild(Metiers.badge(infosDe(monNom)));
     c.appendChild(zone);
     if (infosDe(monNom).metier_ok === false) {
-      const alerte = el('p', {}, '⚠️ Indique ton métier : la personne qui te tire en a besoin pour choisir ton récipient.');
+      const alerte = el('p', {}, '👉 Tu n’as pas encore indiqué ton métier : touche « Modifier mon badge », la personne qui te tire en a besoin pour choisir ton récipient.');
       alerte.style.color = 'var(--or)';
       c.appendChild(alerte);
     }
@@ -434,7 +449,8 @@
     const l = el('div', { className: 'participants' });
     liste.forEach((p) => {
       const ligne = el('span', { className: 'participant' });
-      ligne.appendChild(Metiers.mini(p));
+      // Seul son propre badge en couleur : colorer aussi celui du receveur le trahirait à qui regarde l'écran.
+      ligne.appendChild(Metiers.mini(egal(p.nom, monNom) ? infosDe(p.nom) : p));
       const extras = [];
       if (p.hote) extras.push('👑');
       if (etat.phase !== 'inscription' && p.vu) extras.push('✓');
@@ -446,6 +462,7 @@
       l.appendChild(ligne);
     });
     c.appendChild(l);
+    if (etat.phase !== 'revele') c.appendChild(el('p', { className: 'note' }, '🤫 Les métiers restent secrets jusqu’à la révélation : tu ne vois que le tien et celui de ton receveur.'));
     if (etat.phase === 'inscription') {
       c.appendChild(el('p', { className: 'note' }, 'Il faut au moins ' + etat.min + ' participants. ' +
         (etat.hote ? etat.hote + ' lance le tirage quand tout le monde est inscrit.' : '')));
@@ -496,12 +513,12 @@
   // (par exemple pour faire préparer une fiche par métier).
   function texteMetiers() {
     return 'Tirage des récipients ' + tirage.code + ' : métiers des participants\n' +
-      (etat.participants || []).map((p) => '- ' + p.nom + ' : ' +
+      ((moi && moi.metiers) || []).map((p) => '- ' + p.nom + ' : ' +
         (p.metier_ok === false ? 'pas encore indiqué' : Metiers.libelle(p) +
           (p.libre && p.metier !== 'autre' ? ' (' + Metiers.get(p.metier).nom + ')' : ''))).join('\n');
   }
   function listeMetiers(c) {
-    const liste = etat.participants || [];
+    const liste = (moi && moi.metiers) || [];
     const manquent = liste.filter((p) => p.metier_ok === false).length;
     const titre = el('h2', {}, '💼 Les métiers');
     titre.style.marginTop = '18px';
@@ -515,6 +532,7 @@
       ul.appendChild(li);
     });
     c.appendChild(ul);
+    c.appendChild(el('p', { className: 'note' }, '🤫 Seul l’organisateur voit cette liste : les autres ne voient que leur métier et celui de leur receveur, jusqu’à la révélation.'));
     if (manquent) c.appendChild(el('p', { className: 'note' }, manquent + ' participant' + (manquent > 1 ? 's n’ont' : ' n’a') + ' pas encore indiqué son métier.'));
     const l = el('div', { className: 'ligne' });
     l.appendChild(bouton('Copier la liste des métiers', async () => {
