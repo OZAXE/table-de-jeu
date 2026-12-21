@@ -322,19 +322,28 @@
 
   function rejoindre() {
     const c = carte('Participer au tirage');
-    c.appendChild(el('p', {}, 'Choisis ton métier pour ton badge d’employé (purement pour le style), puis inscris-toi. ' +
+    c.appendChild(el('p', {}, 'Choisis ton métier (obligatoire : la personne qui te tire s’en sert pour choisir ton récipient), puis inscris-toi. ' +
       (etat.hote ? etat.hote + ' organise le tirage.' : '')));
     const zone = el('div', { className: 'zone-badge' });
     const apercu = el('div', { className: 'zone-badge' });
-    const majApercu = () => { apercu.textContent = ''; apercu.appendChild(Metiers.badge(Object.assign({ nom: monNom }, monBadgeLocal()))); };
+    const l = el('div', { className: 'ligne' });
+    const participer = bouton('Je participe 🎁', () => { envoyer(Object.assign({ type: 'rcp_rejoindre' }, monBadgeLocal())); });
+    const note = el('p', { className: 'note' });
+    const majApercu = () => {
+      apercu.textContent = '';
+      apercu.appendChild(Metiers.badge(Object.assign({ nom: monNom }, monBadgeLocal())));
+      const ok = Metiers.renseigne(Metiers.monBadge());
+      participer.disabled = !ok;
+      note.textContent = ok ? '' : (Metiers.monBadge() && Metiers.monBadge().metier === 'autre'
+        ? 'Écris ton métier dans le champ pour pouvoir t’inscrire.' : 'Choisis d’abord ton métier.');
+    };
     majApercu();
     const editeur = el('div');
-    Metiers.editeur(editeur, monBadgeLocal(), majApercu);
+    Metiers.editeur(editeur, Metiers.monBadge(), majApercu);
     zone.append(apercu);
     c.append(zone, editeur);
-    const l = el('div', { className: 'ligne' });
-    l.appendChild(bouton('Je participe 🎁', () => { envoyer(Object.assign({ type: 'rcp_rejoindre' }, monBadgeLocal())); }));
-    c.appendChild(l);
+    l.appendChild(participer);
+    c.append(l, note);
   }
 
   // Le tirage est fait et ce prénom n'y est pas : souvent le même joueur avec un prénom tapé autrement.
@@ -382,6 +391,11 @@
     const zone = el('div', { className: 'zone-badge' });
     zone.appendChild(Metiers.badge(infosDe(monNom)));
     c.appendChild(zone);
+    if (infosDe(monNom).metier_ok === false) {
+      const alerte = el('p', {}, '⚠️ Indique ton métier : la personne qui te tire en a besoin pour choisir ton récipient.');
+      alerte.style.color = 'var(--or)';
+      c.appendChild(alerte);
+    }
     if (!editionBadge) {
       const l = el('div', { className: 'ligne' });
       l.appendChild(bouton('Modifier mon badge', () => { editionBadge = true; dessiner(); }, 'discret'));
@@ -462,6 +476,7 @@
       if (etat.revele) l.appendChild(bouton('Recacher', () => envoyer({ type: 'rcp_cacher' }), 'discret'));
     }
     c.appendChild(l);
+    listeMetiers(c);
     const l2 = el('div', { className: 'ligne' });
     if (etat.phase !== 'inscription') {
       l2.appendChild(bouton('Annuler le tirage', () => Soiree.confirmer('Annuler le tirage ? Il faudra le refaire, et chacun aura un nouveau receveur.', 'Annuler le tirage', 'Garder')
@@ -477,6 +492,41 @@
     }
     c.appendChild(l2);
   }
+  // Pour l'organisateur : les métiers de tout le monde, à copier d'un coup
+  // (par exemple pour faire préparer une fiche par métier).
+  function texteMetiers() {
+    return 'Tirage des récipients ' + tirage.code + ' : métiers des participants\n' +
+      (etat.participants || []).map((p) => '- ' + p.nom + ' : ' +
+        (p.metier_ok === false ? 'pas encore indiqué' : Metiers.libelle(p) +
+          (p.libre && p.metier !== 'autre' ? ' (' + Metiers.get(p.metier).nom + ')' : ''))).join('\n');
+  }
+  function listeMetiers(c) {
+    const liste = etat.participants || [];
+    const manquent = liste.filter((p) => p.metier_ok === false).length;
+    const titre = el('h2', {}, '💼 Les métiers');
+    titre.style.marginTop = '18px';
+    c.appendChild(titre);
+    const ul = el('ul');
+    ul.style.cssText = 'margin:0 0 0 18px;color:var(--doux);font-size:.92rem;line-height:1.6';
+    liste.forEach((p) => {
+      const li = el('li');
+      li.append(el('b', {}, p.nom), document.createTextNode(' : ' + (p.metier_ok === false ? 'pas encore indiqué ⚠️'
+        : Metiers.get(p.metier).emoji + ' ' + Metiers.libelle(p))));
+      ul.appendChild(li);
+    });
+    c.appendChild(ul);
+    if (manquent) c.appendChild(el('p', { className: 'note' }, manquent + ' participant' + (manquent > 1 ? 's n’ont' : ' n’a') + ' pas encore indiqué son métier.'));
+    const l = el('div', { className: 'ligne' });
+    l.appendChild(bouton('Copier la liste des métiers', async () => {
+      const texte = texteMetiers();
+      try {
+        if (navigator.share) await navigator.share({ title: 'Métiers du tirage', text: texte });
+        else { await navigator.clipboard.writeText(texte); elErreur.textContent = 'Liste copiée !'; setTimeout(() => { elErreur.textContent = ''; }, 2500); }
+      } catch (e) { /* partage annulé */ }
+    }, 'discret'));
+    c.appendChild(l);
+  }
+
   function passerLaMain(autres) {
     const c = carte('À qui passer l’organisation ?');
     const l = el('div', { className: 'ligne' });
