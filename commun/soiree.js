@@ -15,6 +15,11 @@
 (function () {
   const CLE_NOM = 'shield.nom';
   const CLE_SOIREE = 'shield.soiree';
+  // Le tirage des récipients se fait des jours avant la soirée : son code est
+  // gardé à part, sans l'oubli au bout de 18 h (DUREE_TIRAGE).
+  const CLE_TIRAGE = 'shield.tirage';
+  const DUREE_TIRAGE = 45 * 24 * 3600 * 1000;
+  const ICI = (document.currentScript && document.currentScript.src) || '';
 
   // Une soirée oubliée de la veille ne doit pas renvoyer dans un vieux salon.
   const DUREE_SOIREE = 18 * 3600 * 1000;
@@ -397,6 +402,20 @@
         serveur: SERVEURS[serveur] ? serveur : 'render', vu: Date.now() });
     },
     oublier() { ecrire(CLE_SOIREE, null); },
+
+    // --- Tirage des récipients (tirage.html) : le code reste jusqu'au soir ---
+    tirage() {
+      const t = lire(CLE_TIRAGE);
+      if (!t || !/^[A-Z]{4}$/.test(t.code || '')) return null;
+      if (Date.now() - (t.vu || 0) > DUREE_TIRAGE) { ecrire(CLE_TIRAGE, null); return null; }
+      return { code: t.code, serveur: SERVEURS[t.serveur] ? t.serveur : 'render' };
+    },
+    memoriserTirage(code, serveur) {
+      code = Soiree.soireeDe(String(code || '').toUpperCase());
+      if (!/^[A-Z]{4}$/.test(code)) return;
+      ecrire(CLE_TIRAGE, { code, serveur: SERVEURS[serveur] ? serveur : 'render', vu: Date.now() });
+    },
+    oublierTirage() { ecrire(CLE_TIRAGE, null); },
 
     http(serveur) { return (SERVEURS[serveur] || SERVEURS.render).http; },
 
@@ -788,5 +807,13 @@
   {
     const s = Soiree.actuelle();
     Soiree.reveiller(s ? s.serveur : 'render');
+  }
+
+  // Habillage du Nouvel An (commun/fete.js) : décompte de minuit et « Bonne
+  // année » sur toutes les pages. L'accueil le charge lui-même avant ce script.
+  if (!window.Fete && ICI) {
+    const sc = document.createElement('script');
+    sc.src = ICI.replace(/soiree\.js(\?.*)?$/, 'fete.js');
+    document.head.appendChild(sc);
   }
 })();
