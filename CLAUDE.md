@@ -23,6 +23,8 @@ Le serveur multijoueur est le dépôt `kinito-serveur` (son README décrit tous 
 - `da/mise-en-page.css` est chargé en DERNIER, après le style du jeu et son thème : il garantit
   que rien ne se superpose (téléphone, paysage). `da/cadrage.js` cadre la caméra sur la table
   dans la place qui reste.
+- Salle d'attente : la rangée du bouton de lancement porte la classe `lancement` (elle reste collée en bas du panneau
+  quand les réglages dépassent) ; le thème donne la couleur du bas de son panneau dans `--bas-panneau`.
 - Décors 3D partagés dans `commun/` (`decors3d.js`, `manoir3d.js`). La Tournée pose chaque plateau dans un monde 3D
   (`commun/mondes3d.js` : port ensoleillé, ville de nuit, caves volcaniques) qui remplace la table pendant la partie.
   Le monde suit le relief des cases (`y`) : terrain en hauteur, escaliers, ponts, boutiques, péage, transports.

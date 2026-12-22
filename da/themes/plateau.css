@@ -32,6 +32,7 @@ html, body { background: var(--fond) !important; }
 .joueur.actif { background: linear-gradient(180deg, #ff5cb8, #b8126a) !important; border-color: #ffe0f2 !important; }
 
 #panneau {
+  --bas-panneau: rgb(14, 10, 36);
   background: linear-gradient(180deg, rgba(34, 24, 80, 0.97), rgba(14, 10, 36, 0.98)) !important;
   border: 2px solid rgba(60, 232, 255, 0.6) !important; border-radius: 22px !important;
   box-shadow: 0 0 24px rgba(60, 232, 255, 0.22), 0 0 60px rgba(255, 60, 168, 0.12), 0 18px 40px rgba(0, 0, 0, 0.65) !important;

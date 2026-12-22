@@ -36,6 +36,7 @@ html, body { background: var(--fond) !important; }
 
 /* Panneau : ardoise encadrée de chêne. */
 #panneau {
+  --bas-panneau: #18211c;
   background:
     repeating-linear-gradient(115deg, rgba(255, 255, 255, 0.012) 0 3px, transparent 3px 9px),
     linear-gradient(180deg, #24302a, #18211c) !important;

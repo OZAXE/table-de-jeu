@@ -38,3 +38,20 @@
   #bandeau, #joueurs { max-width: calc(56vw - 24px) !important; }
   #panneau .rangee { gap: 6px; }
 }
+
+/* Bouton de lancement de la salle d'attente : quand les réglages dépassent la
+   hauteur du panneau, il reste collé en bas au lieu de partir hors de l'écran.
+   Sans dépassement, il garde sa place normale. Chaque thème donne la couleur du
+   bas de son panneau (--bas-panneau) pour que les réglages glissent dessous. */
+#panneau .rangee.lancement {
+  position: sticky; bottom: 0; z-index: 2;
+  margin: 6px -10px 0; padding: 14px 10px 6px;
+  background: linear-gradient(180deg, transparent, var(--bas-panneau, rgb(9, 18, 14)) 14px);
+}
+/* La marge basse du panneau, sous le bouton collé : les réglages n'y repassent pas.
+   Les phrases qui suivent le bouton (« Encore 1 joueur... ») restent au-dessus. */
+#panneau .rangee.lancement::after {
+  content: ''; position: absolute; left: 0; right: 0; top: 100%; height: calc(10px + env(safe-area-inset-bottom, 0px));
+  background: var(--bas-panneau, rgb(9, 18, 14)); pointer-events: none;
+}
+#panneau .rangee.lancement ~ * { position: relative; z-index: 3; }

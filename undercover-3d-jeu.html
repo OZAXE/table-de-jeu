@@ -285,7 +285,7 @@
 <script src="commun/soiree.js"></script>
 <script type="importmap">
 { "imports": {
-  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.min.js",
   "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
 } }
 </script>
@@ -1877,7 +1877,7 @@ function panneauAttente() {
     const n = joueursSalon.length;
     p.appendChild(blocReglage(Math.max(n, 3), panneauAttente));
     const r = rangee();
-    r.style.marginTop = '6px';
+    r.classList.add('lancement');
     const trop = n > JOUEURS_MAX;
     const ok = repartitionValide(n, nbUndercover, nbWhite);
     const b = bouton('Démarrer la partie', '', () => Soiree.lancer('undercover', o => envoyerIntention(MOI, { ...messageDemarrer(), ...o })));
