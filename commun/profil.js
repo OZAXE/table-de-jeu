@@ -108,7 +108,8 @@
   zone.append(zoneCompte, zoneAmis, zoneClassement);
 
   let profil = null;            // dernière réponse du serveur
-  let general = false;          // classement affiché
+  let general = false;          // classement affiché : la saison, ou la soirée
+  let saison = '';              // saison regardée ('' : celle en cours)
   const visible = () => !zone.hidden && !document.hidden;
 
   // Le prénom de la soirée et le nom du profil sont le même : un seul à changer.
@@ -330,6 +331,12 @@
 
   // --- Classements ---
   const BAREME = [['Moins de 10 min', 1, 3], ['10 à 25 min', 2, 6], ['25 à 50 min', 4, 10], ['Plus de 50 min', 6, 16]];
+  // « 2026-hiver » -> « Hiver 2026-2027 »
+  function nomSaison(s) {
+    const [annee, nom] = s.split('-');
+    return { hiver: '❄️ Hiver', printemps: '🌸 Printemps', ete: '☀️ Été', automne: '🍂 Automne' }[nom] + ' ' +
+      (nom === 'hiver' ? annee + '-' + (Number(annee) + 1) : annee);
+  }
   function regles() {
     const d = el('details');
     d.id = 'profil-regles';
@@ -342,27 +349,45 @@
     d.append(t,
       el('p', '', 'Quand plus de la moitié de la table gagne (le village au Loup-Garou), la victoire vaut moitié moins.'),
       el('p', '', 'Kinito, Buckshot et Casino n\'ont pas de fin : les comptes se font tous les quarts d\'heure. Gagne celui qui a perdu le moins de manches, bu le moins de gorgées ou raflé le plus de jetons.'),
+      el('p', '', 'Le classement de la saison repart de zéro les 21 décembre, mars, juin et septembre. Les points de ton profil, eux, restent à vie.'),
       el('p', '', 'Il faut être au moins deux, et rien ne compte contre les bots.'));
     return d;
   }
+  let saisonDessinee = null;
   async function dessinerClassement() {
     const s = Soiree.actuelle();
     const p = profil ? lire() : null;
     let r = null, souci = '';
-    try { r = await appel('GET', '/classement?soiree=' + (s ? s.code : ''), null, p); }
+    try { r = await appel('GET', '/classement?soiree=' + (s ? s.code : '') + '&saison=' + saison, null, p); }
     catch (e) { souci = e.detail; }
+    // Liste des saisons ouverte sous le doigt : on redessinera au passage suivant.
+    if (document.activeElement && document.activeElement.id === 'profil-saison' && r && saison === saisonDessinee && general) return;
+    saisonDessinee = saison;
     const ouverts = [...zoneClassement.querySelectorAll('details[open]')].length > 0;
     const c = carte('Classement');
     const b = el('div', 'bascule');
-    [['Cette soirée', false], ['Général', true]].forEach(([texte, valeur]) => {
+    [['Cette soirée', false], ['Saison', true]].forEach(([texte, valeur]) => {
       const x = bouton(texte, () => { general = valeur; return dessinerClassement(); });
       x.setAttribute('aria-pressed', general === valeur ? 'true' : 'false');
       b.appendChild(x);
     });
     c.appendChild(b);
+    if (general && r && r.general) {
+      const choix = el('select');
+      choix.id = 'profil-saison';
+      choix.setAttribute('aria-label', 'Saison');
+      r.saisons.forEach((x, i) => {
+        const o = el('option', '', nomSaison(x) + (i ? '' : ' (en cours)'));
+        o.value = x;
+        o.selected = x === r.saison;
+        choix.appendChild(o);
+      });
+      choix.addEventListener('change', () => { saison = choix.selectedIndex ? choix.value : ''; dessinerClassement(); });
+      c.appendChild(choix);
+    }
     const lignes = r && (general ? r.general : r.soiree);
     if (souci) c.appendChild(el('div', 'erreur', souci));
-    else if (general && !lignes) c.appendChild(el('p', 'etat', 'Crée ton profil pour entrer au classement général.'));
+    else if (general && !lignes) c.appendChild(el('p', 'etat', 'Crée ton profil pour entrer au classement de la saison.'));
     else if (!general && !s) c.appendChild(el('p', 'etat', 'Tu n\'es dans aucune soirée pour l\'instant.'));
     else if (!lignes.length) c.appendChild(el('p', 'etat', 'Aucune partie comptée pour l\'instant. La première lance le classement.'));
     else {
@@ -376,7 +401,7 @@
       });
       c.appendChild(l);
     }
-    const paragraphe = c.querySelector('.bascule + .etat');
+    const paragraphe = c.querySelector('.bascule + .etat, select + .etat');
     if (paragraphe) paragraphe.style.marginTop = '12px';
     const reg = regles();
     reg.open = ouverts;

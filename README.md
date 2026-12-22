@@ -69,7 +69,7 @@ le filtre « Vous êtes combien ? » et le nombre de places par table s'en serve
 Les réglages (version légère, thème Nouvel An) sont sous les jeux.
 
 ## Le profil (`commun/profil.js`, onglet Profil de l'accueil)
-Identifiant unique (`#Enzo26`, gardé dans `shield.profil`), points, classements de la soirée et général, amis à rejoindre.
+Identifiant unique (`#Enzo26`, gardé dans `shield.profil`), points, classements de la soirée et de la saison (avec les saisons passées), amis à rejoindre.
 Facultatif. `soiree.js` charge ce script sur toutes les pages : son signe de vie (30 s) dit au serveur à qui vont les
 points, les jeux n'ont rien à faire. L'identifiant ouvre le compte sans code : ne jamais afficher celui d'un autre.
 Le barème affiché recopie `profils_config.json` du serveur, dont le README décrit toutes les règles.
