@@ -1,7 +1,7 @@
 # Vérifications automatiques du site : sur chaque pull request et à chaque arrivée sur main,
 # les tests navigateur du serveur (dépôt kinito-serveur, main) sont joués sur les pages de ce dépôt.
-# Pour info : un échec met la vérification en rouge, mais la fusion ne l'attend pas (voir CLAUDE.md).
-name: Navigateur (pour info)
+# Bloquants : la fusion attend que tout soit vert (voir CLAUDE.md).
+name: Navigateur
 
 on:
   pull_request:

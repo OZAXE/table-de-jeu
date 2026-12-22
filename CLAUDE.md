@@ -7,7 +7,9 @@ Après chaque modification demandée, sans redemander l'accord :
 3. la fusionner dans `main` (fusion classique) dès que les vérifications passent : le test
    « Hors ligne » doit être vert. Les tests
    « Navigateur » de GitHub Actions (`.github/workflows/tests.yml`, script dans `kinito-serveur`)
-   sont pour info : un échec ne bloque pas, mais le signaler.
+   doivent tous être verts. Un échec se corrige (chercher un vrai bug d'abord), il ne se contourne pas.
+   Si un texte ou un élément vérifié par un test change, adapter d'abord le test dans `kinito-serveur`
+   pour qu'il accepte l'ancien ET le nouveau.
 
 Si le serveur (dépôt `kinito-serveur`) change aussi, fusionner d'abord le serveur, puis ce dépôt :
 les pages appellent le serveur publié sur Render (`Soiree.SERVEURS` dans `commun/soiree.js`).
