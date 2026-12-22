@@ -168,7 +168,7 @@
 
   /* Interrupteur de la version légère (lu par chaque jeu : shield.leger) */
   .leger {
-    display: flex; align-items: center; gap: 14px; margin: -4px 0 16px; padding: 12px 14px;
+    display: flex; align-items: center; gap: 14px; margin: 0 0 12px; padding: 12px 14px;
     background: var(--surface); border: 1px solid var(--bord); border-radius: 18px; cursor: pointer;
   }
   .leger .texte { flex: 1 1 auto; display: flex; flex-direction: column; gap: 2px; }
@@ -186,79 +186,72 @@
   .leger input:checked + .interrupteur { background: linear-gradient(135deg, #facc15, #f59e2e); }
   .leger input:checked + .interrupteur::after { transform: translateX(20px); }
   .leger input:focus-visible + .interrupteur { outline: 2px solid var(--acier); outline-offset: 2px; }
-  .titre-section span { color: var(--texte-pale); font-size: 0.85rem; }
+  .titre-section span { color: #8f9db2; font-size: 0.85rem; }
 
-  .jeux { display: grid; grid-template-columns: 1fr; gap: 16px; }
-  @media (min-width: 720px) { .jeux { grid-template-columns: 1fr 1fr; gap: 20px; } }
+  /* Cartes compactes : une vraie photo du jeu, son nom, une phrase. Deux par ligne sur téléphone. */
+  .jeux { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  @media (min-width: 640px) { .jeux { grid-template-columns: repeat(3, 1fr); gap: 16px; } }
+  @media (min-width: 900px) { .jeux { grid-template-columns: repeat(4, 1fr); } }
 
   .jeu {
     --c1: #888; --c2: #444;
     position: relative; display: flex; flex-direction: column; overflow: hidden;
-    min-height: 228px; padding: 22px; border-radius: var(--rayon);
-    text-decoration: none; color: var(--texte);
-    background:
-      radial-gradient(120% 90% at 100% 0%, color-mix(in srgb, var(--c1) 38%, transparent), transparent 60%),
-      linear-gradient(160deg, color-mix(in srgb, var(--c2) 30%, #0b1322), #080e1a 70%);
-    border: 1px solid color-mix(in srgb, var(--c1) 28%, transparent);
-    box-shadow: 0 18px 40px rgba(0, 0, 0, 0.35);
-    transition: transform 0.25s cubic-bezier(.2, .8, .2, 1), box-shadow 0.25s ease, border-color 0.25s ease;
-    animation: apparait 0.6s cubic-bezier(.2, .8, .2, 1) both;
+    border-radius: 20px; text-decoration: none; color: var(--texte);
+    background: linear-gradient(170deg, color-mix(in srgb, var(--c2) 34%, #0b1322), #0a111f 75%);
+    border: 1px solid color-mix(in srgb, var(--c1) 30%, transparent);
+    box-shadow: 0 10px 26px rgba(0, 0, 0, 0.32);
+    transition: transform 0.2s cubic-bezier(.2, .8, .2, 1), box-shadow 0.2s ease, border-color 0.2s ease;
   }
-  .jeu:nth-child(2) { animation-delay: 0.07s; }
-  .jeu:nth-child(3) { animation-delay: 0.14s; }
-  .jeu:nth-child(4) { animation-delay: 0.21s; }
-  .jeu:nth-child(5) { animation-delay: 0.28s; }
+  .jeu[hidden] { display: none; }
   .jeu:hover {
-    transform: translateY(-4px);
-    border-color: color-mix(in srgb, var(--c1) 55%, transparent);
-    box-shadow: 0 24px 50px rgba(0, 0, 0, 0.45), 0 0 40px color-mix(in srgb, var(--c1) 22%, transparent);
+    transform: translateY(-3px);
+    border-color: color-mix(in srgb, var(--c1) 60%, transparent);
+    box-shadow: 0 16px 36px rgba(0, 0, 0, 0.42), 0 0 30px color-mix(in srgb, var(--c1) 20%, transparent);
   }
   .jeu:active { transform: scale(0.98); }
   .jeu:focus-visible { outline: 3px solid var(--c1); outline-offset: 3px; }
+  .jeu .image { position: relative; aspect-ratio: 16 / 10; overflow: hidden; background: color-mix(in srgb, var(--c2) 50%, #0b1322); }
+  .jeu .image img { display: block; width: 100%; height: 100%; object-fit: cover; transition: transform 0.4s ease; }
+  .jeu:hover .image img { transform: scale(1.04); }
+  .jeu .places {
+    position: absolute; left: 8px; top: 8px; padding: 3px 9px; border-radius: 999px;
+    background: rgba(5, 10, 20, 0.78); color: #fff; font-size: 0.75rem; font-weight: 600;
+  }
+  .jeu .texte { display: flex; flex-direction: column; flex: 1; gap: 3px; padding: 10px 12px 12px; }
+  .jeu h4 { font-size: 1.08rem; font-weight: 700; letter-spacing: -0.02em; line-height: 1.15; }
+  .jeu p { color: var(--texte-doux); font-size: 0.82rem; line-height: 1.35; }
+  .jeu .infos { margin-top: auto; padding-top: 5px; color: #8f9db2; font-size: 0.75rem; }
+  .jeu .fete { display: none; color: #f0d58c; font-size: 0.75rem; font-weight: 600; line-height: 1.3; }
+  .fete-nouvelan .jeu .fete { display: block; }
 
-  /* Grande illustration en filigrane, qui flotte */
-  .jeu .deco {
-    position: absolute; right: 2px; top: 8px; font-size: 6.8rem; line-height: 1;
-    filter: drop-shadow(0 12px 22px rgba(0, 0, 0, 0.5));
-    transform: rotate(12deg);
-    animation: flotte 6s ease-in-out infinite;
-    user-select: none;
-  }
-  .jeu:nth-child(2) .deco { animation-delay: -1.5s; }
-  .jeu:nth-child(3) .deco { animation-delay: -3s; }
-  .jeu:nth-child(4) .deco { animation-delay: -4.5s; }
-  .jeu:nth-child(5) .deco { animation-delay: -6s; }
-  @keyframes flotte {
-    0%, 100% { transform: rotate(12deg) translateY(0); }
-    50% { transform: rotate(6deg) translateY(-8px); }
+  /* En parallèle : trois jeux seulement, la place d'expliquer */
+  .jeux.larges { grid-template-columns: 1fr; }
+  .jeux.larges .jeu { flex-direction: row; }
+  .jeux.larges .image { flex: 0 0 38%; aspect-ratio: auto; min-height: 150px; }
+  .jeux.larges .image img { position: absolute; inset: 0; }
+  @media (min-width: 640px) {
+    .jeux.larges { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
+    .jeux.larges .jeu { flex-direction: column; }
+    .jeux.larges .image { flex: none; aspect-ratio: 16 / 10; min-height: 0; }
   }
 
-  .jeu .haut { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: auto; position: relative; z-index: 1; max-width: 70%; }
-  .etiquette {
-    display: inline-flex; align-items: center; gap: 5px;
-    font-size: 0.75rem; font-weight: 500; color: #e8edf4;
-    background: rgba(0, 0, 0, 0.32); border: 1px solid rgba(255, 255, 255, 0.1);
-    padding: 5px 10px; border-radius: 999px;
-    backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+  /* Filtre : combien vous êtes */
+  .filtre { margin-bottom: 16px; }
+  .filtre .question { display: block; margin: 0 2px 8px; color: var(--texte-doux); font-size: 0.9rem; }
+  .filtre .choix {
+    display: grid; grid-template-columns: 1.5fr repeat(8, 1fr); gap: 2px; padding: 4px; max-width: 520px;
+    background: var(--surface); border: 1px solid var(--bord); border-radius: 16px;
   }
-  .etiquette.vive { background: color-mix(in srgb, var(--c1) 85%, #000); border-color: transparent; color: #fff; font-weight: 600; }
-  .point { width: 7px; height: 7px; border-radius: 50%; background: #5df2a0; box-shadow: 0 0 8px #5df2a0; }
+  .filtre button {
+    min-width: 0; height: 44px; padding: 0; border: 0; border-radius: 12px; cursor: pointer;
+    background: transparent; color: var(--texte-doux); font: 600 0.95rem 'Outfit', sans-serif;
+    transition: background 0.2s ease, color 0.2s ease;
+  }
+  .filtre button[aria-pressed="true"] { background: var(--or); color: #0a1424; }
+  .filtre button:focus-visible { outline: 2px solid var(--acier); outline-offset: 1px; }
 
-  .jeu .bas { position: relative; z-index: 1; margin-top: 28px; }
-  .jeu h4 { font-size: 1.75rem; font-weight: 700; letter-spacing: -0.03em; }
-  .jeu p { color: var(--texte-doux); font-size: 0.93rem; line-height: 1.45; margin-top: 4px; max-width: 40ch; }
-  .jeu .action { display: flex; align-items: center; justify-content: space-between; margin-top: 18px; gap: 12px; }
-  .jeu .infos { color: var(--texte-pale); font-size: 0.82rem; }
-  .jeu .jouer {
-    display: inline-flex; align-items: center; gap: 8px; flex-shrink: 0;
-    padding: 11px 18px 11px 20px; border-radius: 999px;
-    background: linear-gradient(135deg, var(--c1), var(--c2));
-    color: #fff; font-weight: 600; font-size: 0.95rem;
-    box-shadow: 0 8px 22px color-mix(in srgb, var(--c1) 40%, transparent);
-    transition: gap 0.2s ease;
-  }
-  .jeu:hover .jouer { gap: 12px; }
-  .jouer svg { width: 16px; height: 16px; }
+  .reglages { margin-top: 32px; max-width: 520px; }
+  .reglages h3 { margin: 0 2px 12px; font-size: 1.05rem; font-weight: 600; }
 
   .kinito     { --c1: #f59e2e; --c2: #c2410c; }
   .beerbattle { --c1: #2f7a50; --c2: #1f5135; }
@@ -316,9 +309,6 @@
     background: var(--or); color: #0a1424; font: 600 0.88rem 'Outfit', sans-serif;
   }
   .bouton-onglet { margin-top: 10px; }
-  .jeu.bientot { cursor: default; opacity: 0.78; }
-  .jeu.bientot:hover { transform: none; box-shadow: 0 18px 40px rgba(0, 0, 0, 0.35); }
-  .jeu.bientot .jouer { background: rgba(255, 255, 255, 0.1); box-shadow: none; color: var(--texte-doux); }
   .enquete-jeu { --c1: #c9a24a; --c2: #7a1f2b; }
   .bingo       { --c1: #34d399; --c2: #0f766e; }
 
@@ -364,17 +354,10 @@
     background: linear-gradient(135deg, #f6e7b4, #e9c46a); color: #1a1405; font: 700 0.88rem 'Outfit', sans-serif;
   }
   .nouvel-an .na-boutons .discret { background: rgba(255, 255, 255, 0.08); color: var(--texte); border: 1px solid rgba(233, 196, 106, 0.3); font-weight: 600; }
-  .etiquette.fete { display: none; }
-  .fete-nouvelan .etiquette.fete { display: inline-flex; background: rgba(233, 196, 106, 0.16); border-color: rgba(233, 196, 106, 0.45); color: #f6e7b4; }
   .tirage-jeu { --c1: #e9c46a; --c2: #1b2a7a; }
   .soiree .present .metier { margin-right: 4px; }
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { animation: none !important; transition: none !important; }
-  }
-  @media (max-width: 380px) {
-    .jeu { padding: 18px; min-height: 210px; }
-    .jeu .deco { font-size: 5.6rem; }
-    .jeu h4 { font-size: 1.5rem; }
   }
 </style>
 </head>
@@ -429,241 +412,148 @@
 
     <div class="titre-section">
       <h3>Les jeux</h3>
-      <span>13 jeux · en ligne</span>
+      <span id="compteur-jeux" role="status"></span>
     </div>
 
-    <label class="leger" for="mode-leger">
-      <span class="texte">
-        <b>⚡ Version légère</b>
-        <small>Même décor, moins de détails 3D : pour les téléphones qui rament ou chauffent.</small>
-      </span>
-      <input type="checkbox" id="mode-leger" role="switch">
-      <span class="interrupteur" aria-hidden="true"></span>
-    </label>
+    <div class="filtre">
+      <span class="question" id="filtre-question">Vous êtes combien&nbsp;?</span>
+      <div class="choix" id="filtre" role="group" aria-labelledby="filtre-question"></div>
+    </div>
 
-    <label class="leger" for="mode-fete">
-      <span class="texte">
-        <b>🎆 Thème Nouvel An</b>
-        <small>Nuit bleue, or et confettis, décompte de minuit et jeux rebaptisés façon soirée de boîte. Tout seul du 20 décembre au 2 janvier.</small>
-      </span>
-      <input type="checkbox" id="mode-fete" role="switch">
-      <span class="interrupteur" aria-hidden="true"></span>
-    </label>
-
-    <div class="jeux">
-      <a class="jeu kinito" href="kinito-3d-jeu.html">
-        <div class="deco" aria-hidden="true">🎲</div>
-        <div class="haut">
-          <span class="etiquette"><span class="point"></span>En ligne</span>
-          <span class="etiquette">👥 2 à 8</span>
-        </div>
-        <div class="bas">
+    <div class="jeux" id="liste-jeux">
+      <a class="jeu kinito" href="kinito-3d-jeu.html" data-min="2" data-max="8">
+        <div class="image"><img src="icons/jeux/kinito.webp" width="640" height="400" loading="lazy" decoding="async" alt=""><span class="places">👥 2 à 8</span></div>
+        <div class="texte">
           <h4>Kinito</h4>
-          <p>Au bistrot du coin, le jeu de dés où le bluff est roi. Annonce ton score, mens si tu l'oses, démasque les menteurs.</p>
-          <div class="action">
-            <span class="infos">Dés · Bluff</span>
-            <span class="jouer">Jouer <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
-          </div>
+          <p>Annonce ton score aux dés, mens si tu l'oses.</p>
+          <span class="infos">Dés · Bluff</span>
         </div>
       </a>
-
-      <a class="jeu beerbattle" href="beerbattle-3d-jeu.html">
-        <div class="deco" aria-hidden="true">🃏</div>
-        <div class="haut">
-          <span class="etiquette"><span class="point"></span>En ligne</span>
-          <span class="etiquette">👥 3 à 8</span>
-        </div>
-        <div class="bas">
+      <a class="jeu beerbattle" href="beerbattle-3d-jeu.html" data-min="3" data-max="8">
+        <div class="image"><img src="icons/jeux/beerbattle.webp" width="640" height="400" loading="lazy" decoding="async" alt=""><span class="places">👥 3 à 8</span></div>
+        <div class="texte">
           <h4>BeerBattle</h4>
-          <p>Bataille de brasserie&nbsp;: déplace-toi sur le plateau, ramasse des cartes, pose tes armes. Le dernier debout gagne.</p>
-          <div class="action">
-            <span class="infos">Cartes · Stratégie</span>
-            <span class="jouer">Jouer <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
-          </div>
+          <p>Ramasse des cartes, pose tes armes, reste debout.</p>
+          <span class="infos">Cartes · Stratégie</span>
         </div>
       </a>
-
-      <a class="jeu buckshot" href="buckshot-3d-jeu.html">
-        <div class="deco" aria-hidden="true">🤠</div>
-        <div class="haut">
-          <span class="etiquette"><span class="point"></span>En ligne</span>
-          <span class="etiquette">👥 2 à 8</span>
-        </div>
-        <div class="bas">
+      <a class="jeu buckshot" href="buckshot-3d-jeu.html" data-min="2" data-max="8">
+        <div class="image"><img src="icons/jeux/buckshot.webp" width="640" height="400" loading="lazy" decoding="async" alt=""><span class="places">👥 2 à 8</span></div>
+        <div class="texte">
           <h4>Buckshot</h4>
-          <p>Duel au saloon. Réelle ou à blanc&nbsp;? Sers-toi ou sers un adversaire&nbsp;: la réelle fait boire.</p>
-          <div class="action">
-            <span class="infos">Saloon · Hasard · Objets</span>
-            <span class="jouer">Jouer <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
-          </div>
+          <p>Réelle ou à blanc&nbsp;? Sers-toi, ou sers un autre.</p>
+          <span class="infos">Saloon · Hasard</span>
         </div>
       </a>
-
-      <a class="jeu picopoly" href="picolopoly-3d-jeu.html">
-        <div class="deco" aria-hidden="true">🍕</div>
-        <div class="haut">
-          <span class="etiquette"><span class="point"></span>En ligne</span>
-          <span class="etiquette">👥 2 à 8</span>
-        </div>
-        <div class="bas">
+      <a class="jeu picopoly" href="picolopoly-3d-jeu.html" data-min="2" data-max="8">
+        <div class="image"><img src="icons/jeux/picolopoly.webp" width="640" height="400" loading="lazy" decoding="async" alt=""><span class="places">👥 2 à 8</span></div>
+        <div class="texte">
           <h4>Picopoly</h4>
-          <p>Le plateau des bars de Poitiers sur la table basse de la coloc. Achète, construis, fais payer… en gorgées.</p>
-          <div class="action">
-            <span class="infos">Salon de coloc · 1 h chrono</span>
-            <span class="jouer">Jouer <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
-          </div>
+          <p>Achète les bars de Poitiers, fais payer en gorgées.</p>
+          <span class="infos">Plateau · 1 h chrono</span>
         </div>
       </a>
-      <a class="jeu menteur" href="menteur-3d-jeu.html">
-        <div class="deco" aria-hidden="true">⚓</div>
-        <div class="haut">
-          <span class="etiquette"><span class="point"></span>En ligne</span>
-          <span class="etiquette">👥 2 à 8</span>
-        </div>
-        <div class="bas">
+      <a class="jeu menteur" href="menteur-3d-jeu.html" data-min="2" data-max="8">
+        <div class="image"><img src="icons/jeux/menteur.webp" width="640" height="400" loading="lazy" decoding="async" alt=""><span class="places">👥 2 à 8</span></div>
+        <div class="texte">
           <h4>Cal 12</h4>
-          <p>Arrière-salle sur les docks. Pose tes cartes face cachée, bluffe, crie «&nbsp;Menteur&nbsp;!&nbsp;». Le perdant tente sa chance au barillet&nbsp;: clic ou cul sec.</p>
-          <div class="action">
-            <span class="infos">Docks · Bluff · 3 modes</span>
-            <span class="jouer">Jouer <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
-          </div>
+          <p>Pose face cachée, bluffe, crie «&nbsp;Menteur&nbsp;!&nbsp;»</p>
+          <span class="infos">Cartes · Bluff</span>
         </div>
       </a>
-      <a class="jeu casino" href="casino-3d-jeu.html">
-        <div class="deco" aria-hidden="true">🎰</div>
-        <div class="haut">
-          <span class="etiquette"><span class="point"></span>En ligne</span>
-          <span class="etiquette">👥 1 à 8</span>
-        </div>
-        <div class="bas">
+      <a class="jeu casino" href="casino-3d-jeu.html" data-min="1" data-max="8">
+        <div class="image"><img src="icons/jeux/casino.webp" width="640" height="400" loading="lazy" decoding="async" alt=""><span class="places">👥 1 à 8</span></div>
+        <div class="texte">
           <h4>Casino</h4>
-          <p>Grand casino des années 60&nbsp;: roulette, blackjack et poker. Tes jetons te suivent&nbsp;: chaque perte se boit, chaque gros gain se distribue.</p>
-          <div class="action">
-            <span class="infos">3 jeux · Jetons · Gorgées</span>
-            <span class="jouer">Jouer <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
-          </div>
+          <p>Roulette, blackjack, poker&nbsp;: chaque perte se boit.</p>
+          <span class="infos">Jetons · 3 jeux</span>
         </div>
       </a>
-      <a class="jeu undercover" href="undercover-3d-jeu.html">
-        <div class="deco" aria-hidden="true">🕵️</div>
-        <div class="haut">
-          <span class="etiquette"><span class="point"></span>En ligne</span>
-          <span class="etiquette">👥 3 à 15</span>
-        </div>
-        <div class="bas">
+      <a class="jeu undercover" href="undercover-3d-jeu.html" data-min="3" data-max="15">
+        <div class="image"><img src="icons/jeux/undercover.webp" width="640" height="400" loading="lazy" decoding="async" alt=""><span class="places">👥 3 à 15</span></div>
+        <div class="texte">
           <h4>Undercover</h4>
-          <p>Salle d'interrogatoire. Un mot secret chacun, des infiltrés parmi vous&nbsp;: un indice à voix haute, on débat, on vote, avant que Mr White ne trouve le mot.</p>
-          <div class="action">
-            <span class="infos">Espions · Oral · Mots trash en option</span>
-            <span class="jouer">Jouer <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
-          </div>
+          <p>Un mot secret chacun, des infiltrés parmi vous.</p>
+          <span class="infos">Espions · À l'oral</span>
         </div>
       </a>
-      <a class="jeu telephone" href="telephone-jeu.html">
-        <div class="deco" aria-hidden="true">🖍️</div>
-        <div class="haut">
-          <span class="etiquette"><span class="point"></span>En ligne</span>
-          <span class="etiquette">👥 3 à 8</span>
-        </div>
-        <div class="bas">
+      <a class="jeu telephone" href="telephone-jeu.html" data-min="3" data-max="8">
+        <div class="image"><img src="icons/jeux/telephone.webp" width="640" height="400" loading="lazy" decoding="async" alt=""><span class="places">👥 3 à 8</span></div>
+        <div class="texte">
           <h4>Gribouillophone</h4>
-          <p>On écrit une phrase, le suivant la dessine, le suivant devine le dessin… À la fin, on révèle chaque album et on rit de la dérive.</p>
-          <div class="action">
-            <span class="infos">Dessin au doigt · 10 à 20 min · Votes</span>
-            <span class="jouer">Jouer <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
-          </div>
+          <p>On écrit, on dessine, on devine, et tout dérive.</p>
+          <span class="infos">Dessin · 10 à 20 min</span>
         </div>
       </a>
-      <a class="jeu conquete" href="conquete-3d-jeu.html">
-        <div class="deco" aria-hidden="true">🏰</div>
-        <div class="haut">
-          <span class="etiquette"><span class="point"></span>En ligne</span>
-          <span class="etiquette">👥 2 à 8</span>
-        </div>
-        <div class="bas">
+      <a class="jeu conquete" href="conquete-3d-jeu.html" data-min="2" data-max="8">
+        <div class="image"><img src="icons/jeux/conquete.webp" width="640" height="400" loading="lazy" decoding="async" alt=""><span class="places">👥 2 à 8</span></div>
+        <div class="texte">
           <h4>Royaumes</h4>
-          <p>Une carte trop petite pour tout le monde. Choisis un peuple et son pouvoir, conquiers les régions voisines, mets-le en déclin au bon moment. Chaque région perdue se boit.</p>
-          <div class="action">
-            <span class="infos">Conquête · Race + pouvoir · 15 à 40 min</span>
-            <span class="jouer">Jouer <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
-          </div>
+          <p>Conquiers la carte avant que ton peuple décline.</p>
+          <span class="infos">Conquête · 15 à 40 min</span>
         </div>
       </a>
-      <a class="jeu justepinte" href="justepinte-3d-jeu.html">
-        <div class="deco" aria-hidden="true">🎯</div>
-        <div class="haut">
-          <span class="etiquette"><span class="point"></span>En ligne</span>
-          <span class="etiquette">👥 2 à 8</span>
-        </div>
-        <div class="bas">
+      <a class="jeu justepinte" href="justepinte-3d-jeu.html" data-min="2" data-max="8">
+        <div class="image"><img src="icons/jeux/justepinte.webp" width="640" height="400" loading="lazy" decoding="async" alt=""><span class="places">👥 2 à 8</span></div>
+        <div class="texte">
           <h4>Le Juste Pinte</h4>
-          <p>Soir de quiz au pub. Degré d'une Duvel, année de « Y.M.C.A. », bulles dans une coupe : chacun estime en secret, le plus loin boit, le plus proche distribue.</p>
-          <div class="action">
-            <span class="infos">Estimation · Fête et alcool · 10 à 20 min</span>
-            <span class="jouer">Jouer <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
-          </div>
+          <p>Estime en secret&nbsp;: le plus loin boit.</p>
+          <span class="infos">Quiz · 10 à 20 min</span>
         </div>
       </a>
-      <a class="jeu quidenous" href="quidenous-3d-jeu.html">
-        <div class="deco" aria-hidden="true">👉</div>
-        <div class="haut">
-          <span class="etiquette"><span class="point"></span>En ligne</span>
-          <span class="etiquette">👥 3 à 8</span>
-        </div>
-        <div class="bas">
-          <h4>Qui de nous ?</h4>
-          <p>Plateau télé en direct. « Qui de nous finit la soirée sur une table ? » Chacun désigne un pote en secret et parie sur le verdict : le plus désigné boit.</p>
-          <div class="action">
-            <span class="infos">Vote entre potes · Gentil ou épicé · 10 à 20 min</span>
-            <span class="jouer">Jouer <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
-          </div>
+      <a class="jeu quidenous" href="quidenous-3d-jeu.html" data-min="3" data-max="8">
+        <div class="image"><img src="icons/jeux/quidenous.webp" width="640" height="400" loading="lazy" decoding="async" alt=""><span class="places">👥 3 à 8</span></div>
+        <div class="texte">
+          <h4>Qui de nous&nbsp;?</h4>
+          <p>Désigne un pote en secret, parie sur le verdict.</p>
+          <span class="infos">Vote · 10 à 20 min</span>
         </div>
       </a>
-      <a class="jeu tournee" href="tournee-3d-jeu.html">
-        <div class="deco" aria-hidden="true">🏆</div>
-        <div class="haut">
-          <span class="etiquette"><span class="point"></span>En ligne</span>
-          <span class="etiquette">👥 2 à 8</span>
-        </div>
-        <div class="bas">
+      <a class="jeu tournee" href="tournee-3d-jeu.html" data-min="2" data-max="8">
+        <div class="image"><img src="icons/jeux/tournee.webp" width="640" height="400" loading="lazy" decoding="async" alt=""><span class="places">👥 2 à 8</span></div>
+        <div class="texte">
           <h4>La Tournée</h4>
-          <p>Party game sur plateau. Tout le monde lance les dés en même temps, court après la capsule d'or, et s'affronte à chaque tour dans un mini-jeu sur son téléphone.</p>
-          <div class="action">
-            <span class="infos">Plateau + mini-jeux · 15 à 30 min</span>
-            <span class="jouer">Jouer <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
-          </div>
+          <p>Des dés, une capsule d'or, un mini-jeu par tour.</p>
+          <span class="infos">Plateau · 15 à 30 min</span>
         </div>
       </a>
-      <a class="jeu loupgarou" href="loupgarou-3d-jeu.html">
-        <div class="deco" aria-hidden="true">🐺</div>
-        <div class="haut">
-          <span class="etiquette"><span class="point"></span>En ligne</span>
-          <span class="etiquette">👥 4 à 20</span>
-        </div>
-        <div class="bas">
+      <a class="jeu loupgarou" href="loupgarou-3d-jeu.html" data-min="4" data-max="20">
+        <div class="image"><img src="icons/jeux/loupgarou.webp" width="640" height="400" loading="lazy" decoding="async" alt=""><span class="places">👥 4 à 20</span></div>
+        <div class="texte">
           <h4>Loup-Garou</h4>
-          <p>La nuit tombe sur le hameau. Rôle secret sur ton téléphone, les loups dévorent, la Voyante sonde, la Sorcière concocte, Cupidon unit, et au matin le village vote pour éliminer un suspect.</p>
-          <div class="action">
-            <span class="infos">25 rôles · Sans meneur · 15 à 40 min</span>
-            <span class="jouer">Jouer <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
-          </div>
+          <p>Les loups dévorent la nuit, le village vote le jour.</p>
+          <span class="infos">Rôles cachés · 15 à 40 min</span>
         </div>
       </a>
-      <a class="jeu pichenette" href="pichenette-3d-jeu.html">
-        <div class="deco" aria-hidden="true">⚽</div>
-        <div class="haut">
-          <span class="etiquette"><span class="point"></span>En ligne</span>
-          <span class="etiquette">👥 2 à 8</span>
-        </div>
-        <div class="bas">
+      <a class="jeu pichenette" href="pichenette-3d-jeu.html" data-min="2" data-max="8">
+        <div class="image"><img src="icons/jeux/pichenette.webp" width="640" height="400" loading="lazy" decoding="async" alt=""><span class="places">👥 2 à 8</span></div>
+        <div class="texte">
           <h4>Pichenette FC</h4>
-          <p>Du foot sur la table du bistrot : Blondes contre Brunes, des capsules en guise de joueurs et un bouchon pour ballon. Tout le monde vise en secret et tire en même temps. Un but encaissé se boit.</p>
-          <div class="action">
-            <span class="infos">Foot à pichenettes · Équipes · 10 à 20 min</span>
-            <span class="jouer">Jouer <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
-          </div>
+          <p>Du foot avec des capsules&nbsp;: un but encaissé se boit.</p>
+          <span class="infos">Équipes · 10 à 20 min</span>
         </div>
       </a>
+    </div>
+
+    <div class="reglages">
+      <h3>Réglages</h3>
+      <label class="leger" for="mode-leger">
+        <span class="texte">
+          <b>⚡ Version légère</b>
+          <small>Même décor, moins de détails 3D : pour les téléphones qui rament ou chauffent.</small>
+        </span>
+        <input type="checkbox" id="mode-leger" role="switch">
+        <span class="interrupteur" aria-hidden="true"></span>
+      </label>
+
+      <label class="leger" for="mode-fete">
+        <span class="texte">
+          <b>🎆 Thème Nouvel An</b>
+          <small>Nuit bleue, or et confettis, décompte de minuit et jeux rebaptisés façon soirée de boîte. Tout seul du 20 décembre au 2 janvier.</small>
+        </span>
+        <input type="checkbox" id="mode-fete" role="switch">
+        <span class="interrupteur" aria-hidden="true"></span>
+      </label>
     </div>
     </section>
 
@@ -672,62 +562,39 @@
         <h3>En parallèle</h3>
         <span>Toute la soirée</span>
       </div>
-      <p class="intro-section">Ces jeux tournent en fond pendant toute la soirée, en même temps que les jeux de table. Un coup d'œil de temps en temps suffit, sans jamais quitter ta partie.</p>
+      <p class="intro-section">Ces jeux tournent en fond pendant toute la soirée, en même temps que les jeux de table. Un coup d'œil de temps en temps suffit, sans jamais quitter ta partie&nbsp;: une fois lancés, l'Enquête et le Bingo ont leur onglet 🔍 et 🎯 dans chaque jeu de table.</p>
 
       <div class="note-soiree" id="parallele-sans-soiree" hidden>
         <span>Ces jeux se jouent dans une soirée&nbsp;: crée-la ou rejoins-la d'abord.</span>
         <button type="button" data-aller="soiree">Ma soirée</button>
       </div>
 
-      <div class="jeux">
-        <a class="jeu enquete-jeu" href="enquete.html">
-          <div class="deco" aria-hidden="true">🔍</div>
-          <div class="haut">
-            <span class="etiquette"><span class="point"></span>En ligne</span>
-            <span class="etiquette">👥 Toute la soirée</span>
-          </div>
-          <div class="bas">
-            <h4>Enquête</h4>
-            <p>Un meurtre au manoir pendant que vous jouez. Récolte des indices, interroge, accuse avant la fin de la soirée. Accessible aussi par l'onglet 🔍 dans chaque jeu.</p>
-            <div class="action">
-              <span class="infos">Manoir · Indices · Accusation</span>
-              <span class="jouer">Ouvrir <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
-            </div>
-          </div>
-        </a>
-
-        <a class="jeu tirage-jeu" href="tirage.html">
-          <div class="deco" aria-hidden="true">🎁</div>
-          <div class="haut">
-            <span class="etiquette"><span class="point"></span>En ligne</span>
-            <span class="etiquette">👥 3 à 20</span>
-          </div>
-          <div class="bas">
-            <h4>Tirage des récipients</h4>
-            <p>Chacun apporte un récipient à offrir à quelqu'un, qui boira dedans. Tirage au sort secret fait à l'avance, badge d'employé selon ton métier, grande révélation le soir.</p>
-            <div class="action">
-              <span class="infos">Nouvel An · Secret · Révélation</span>
-              <span class="jouer">Ouvrir <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
-            </div>
-          </div>
-        </a>
-
-        <a class="jeu bingo" href="bingo.html">
-          <div class="deco" aria-hidden="true">🎯</div>
-          <div class="haut">
-            <span class="etiquette"><span class="point"></span>En ligne</span>
-            <span class="etiquette">👥 2 et plus</span>
-          </div>
-          <div class="bas">
-            <h4>Bingo de soirée</h4>
-            <p>Une grille privée de petits événements de soirée&nbsp;: quelqu'un dit «&nbsp;bref&nbsp;», un verre se renverse, un fou rire… Coche, aligne, crie BINGO, et un jury vérifie. Accessible aussi par l'onglet 🎯 dans chaque jeu.</p>
-            <div class="action">
-              <span class="infos">Grille · Jury · Zéro concentration</span>
-              <span class="jouer">Ouvrir <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
-            </div>
-          </div>
-        </a>
-      </div>
+    <div class="jeux larges">
+      <a class="jeu enquete-jeu" href="enquete.html">
+        <div class="image"><img src="icons/jeux/enquete.webp" width="640" height="400" loading="lazy" decoding="async" alt=""><span class="places">👥 4 à 12</span></div>
+        <div class="texte">
+          <h4>Enquête</h4>
+          <p>Un meurtre au manoir pendant que vous jouez. Récolte des indices, interroge, accuse avant la fin de la soirée.</p>
+          <span class="infos">Manoir · Indices · Accusation</span>
+        </div>
+      </a>
+      <a class="jeu tirage-jeu" id="carte-tirage" href="tirage.html">
+        <div class="image"><img src="icons/jeux/tirage.webp" width="640" height="400" loading="lazy" decoding="async" alt=""><span class="places">👥 3 à 20</span></div>
+        <div class="texte">
+          <h4>Tirage des récipients</h4>
+          <p>Chacun offre un récipient à quelqu'un, qui boira dedans. Tirage secret à l'avance, révélation le soir.</p>
+          <span class="infos">Nouvel An · Secret · Révélation</span>
+        </div>
+      </a>
+      <a class="jeu bingo" href="bingo.html">
+        <div class="image"><img src="icons/jeux/bingo.webp" width="640" height="400" loading="lazy" decoding="async" alt=""><span class="places">👥 2 et plus</span></div>
+        <div class="texte">
+          <h4>Bingo de soirée</h4>
+          <p>Quelqu'un dit «&nbsp;bref&nbsp;», un verre se renverse… Coche ta grille privée, aligne, crie BINGO, et un jury vérifie.</p>
+          <span class="infos">Grille · Jury · Zéro concentration</span>
+        </div>
+      </a>
+    </div>
     </section>
 
     <footer class="pied">À consommer avec modération · Fait maison entre potes</footer>
@@ -789,6 +656,34 @@
     return { aller };
   })();
 
+  // --- Onglet Jeux : combien vous êtes, et les jeux qui se jouent à ce nombre ---
+  // Le choix tient le temps de la visite (retour d'une partie compris), pas d'une soirée à l'autre.
+  (function () {
+    const CLE = 'shield.filtre';
+    const cartes = [...document.querySelectorAll('#liste-jeux .jeu')];
+    const compteur = document.getElementById('compteur-jeux');
+    const boutons = [0, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = n === 0 ? 'Tous' : n === 9 ? '9+' : n;
+      b.setAttribute('aria-label', n === 0 ? 'Tous les jeux' : n === 9 ? '9 joueurs ou plus' : n + ' joueurs');
+      b.dataset.n = n;
+      b.addEventListener('click', () => filtrer(n));
+      document.getElementById('filtre').appendChild(b);
+      return b;
+    });
+    function filtrer(n) {
+      cartes.forEach((c) => { c.hidden = n > 0 && (n < Number(c.dataset.min) || n > Number(c.dataset.max)); });
+      boutons.forEach((b) => b.setAttribute('aria-pressed', Number(b.dataset.n) === n ? 'true' : 'false'));
+      const visibles = cartes.filter((c) => !c.hidden).length;
+      compteur.textContent = n ? visibles + ' sur ' + cartes.length + ' à ' + (n === 9 ? '9 et plus' : n) : cartes.length + ' jeux';
+      try { sessionStorage.setItem(CLE, n); } catch (e) { /* tant pis */ }
+    }
+    let depart = 0;
+    try { depart = Number(sessionStorage.getItem(CLE)) || 0; } catch (e) { /* tant pis */ }
+    filtrer(boutons.some((b) => Number(b.dataset.n) === depart) ? depart : 0);
+  })();
+
   // --- Version légère : mémorisée sur l'appareil, lue par chaque jeu 3D ---
   (function () {
     const c = document.getElementById('mode-leger');
@@ -811,12 +706,11 @@
     document.querySelectorAll('a.jeu').forEach((a) => {
       const id = parPage[a.getAttribute('href').split('?')[0]];
       const titre = Fete.RENOMMAGES[id];
-      const haut = a.querySelector('.haut');
-      if (!titre || !haut) return;
+      if (!titre) return;
       const e = document.createElement('span');
-      e.className = 'etiquette fete';
+      e.className = 'fete';
       e.textContent = '💼 ' + titre;
-      haut.appendChild(e);
+      a.querySelector('h4').after(e);
     });
 
     const decompte = document.getElementById('na-decompte');
@@ -847,6 +741,13 @@
     document.getElementById('prenom').addEventListener('input', dessinerBadge);
     window.addEventListener('shield-badge', dessinerBadge);
 
+    // Le tirage des récipients : en décembre et jusqu'au 2 janvier, avec le thème, ou si ce téléphone en suit un.
+    function majTirage() {
+      const d = new Date();
+      const saison = d.getMonth() === 11 || (d.getMonth() === 0 && d.getDate() <= 2);
+      document.getElementById('carte-tirage').hidden = !(saison || Fete.active() || Soiree.tirage());
+    }
+
     // Fond de confettis légers tant que le thème est là.
     let arret = null;
     function ambiance() {
@@ -854,6 +755,7 @@
       else if (!Fete.active() && arret) { arret(); arret = null; }
       interrupteur.checked = Fete.active();
       dessinerBadge();
+      majTirage();
       tic();
     }
     window.addEventListener('shield-fete', ambiance);
@@ -1011,7 +913,7 @@
         bloc.appendChild(envoi);
         l2.after(bloc);
       });
-      // Une table a 8 places : au-delà, on en ouvre une autre, avec son jeu.
+      // Une table a 8 places (plus à l'Undercover et au Loup-Garou) : au-delà, on en ouvre une autre, avec son jeu.
       const nouvelle = el('button', { type: 'button', className: 'discret' }, 'Nouvelle table');
       nouvelle.addEventListener('click', async () => {
         try {
@@ -1086,7 +988,7 @@
         texte.appendChild(el('span', {}, (j ? j.icone + ' ' + j.titre : ja ? 'Salle d\'attente · ' + ja.icone + ' ' + ja.titre : 'Salle d\'attente') +
           (t.joueurs.length ? ' · ' + t.joueurs.join(', ') : '')));
         ligne.appendChild(texte);
-        if (!moi && t.joueurs.length < 8) {
+        if (!moi && t.joueurs.length < placesTable(t)) {
           // Toute la ligne est cliquable (avec confirmation), pas seulement le bouton
           ligne.classList.add('cliquable');
           ligne.addEventListener('click', (e) => { if (!e.target.closest('button')) rejoindreTable(s, t); });
@@ -1095,8 +997,8 @@
           const aller = el('button', { type: 'button' }, j ? 'Rejoindre la partie' : 'Rejoindre');
           aller.addEventListener('click', () => { if (prenomOk()) location.href = Soiree.lienJeu(t.jeu || t.attente, t.code); });
           ligne.appendChild(aller);
-        } else if (!moi && t.joueurs.length >= 8) {
-          // 8 places par table : au-delà, on ouvre une nouvelle table.
+        } else if (!moi && t.joueurs.length >= placesTable(t)) {
+          // Table pleine : au-delà, on ouvre une nouvelle table.
           ligne.appendChild(el('button', { type: 'button', className: 'discret', disabled: true }, 'Complète'));
         } else if (!moi) {
           const asseoir = el('button', { type: 'button', className: 'discret' }, 'S\'asseoir ici');
@@ -1111,6 +1013,13 @@
       });
       if (!tables.find((t) => t.code === s.table).jeu) etatTable('Ta table est en salle d\'attente : choisis un jeu dans l’onglet Jeux.', true);
     }
+
+    // Places à une table : le maximum du jeu en cours (15 à l'Undercover, 20 au Loup-Garou), 8 sinon.
+    const placesTable = (t) => {
+      const j = Soiree.JEUX[t.jeu || t.attente];
+      const carte = j && [...document.querySelectorAll('#liste-jeux .jeu')].find((a) => a.getAttribute('href').split('?')[0] === j.page);
+      return Math.max(8, carte ? Number(carte.dataset.max) : 0);
+    };
 
     function etatTable(texte, versJeux) {
       let n = contenu.querySelector('.note-table');
@@ -1144,7 +1053,7 @@
     async function rejoindreTable(s, t, qui) {
       if (!prenomOk()) return;
       if (t.code === s.table) { erreur.textContent = qui ? 'Tu es déjà à la même table que ' + qui + '.' : 'C’est déjà ta table.'; return; }
-      if (t.joueurs && t.joueurs.length >= 8) { erreur.textContent = 'La table ' + t.numero + ' est complète (8 places).'; return; }
+      if (t.joueurs && t.joueurs.length >= placesTable(t)) { erreur.textContent = 'La table ' + t.numero + ' est complète (' + placesTable(t) + ' places).'; return; }
       const j = t.jeu && Soiree.JEUX[t.jeu];
       const ok = await Soiree.confirmer('Rejoindre la table ' + t.numero + (qui ? ' de ' + qui : '') + ' ?\n' +
         (j ? j.icone + ' ' + j.titre + ' est en cours : tu rejoins la partie.' : 'Elle est en salle d’attente.'), 'Rejoindre', 'Annuler');
