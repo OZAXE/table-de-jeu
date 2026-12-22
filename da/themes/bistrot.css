@@ -33,6 +33,7 @@ html, body { background: var(--fond) !important; }
 
 /* Panneau : ardoise de bistrot dans son cadre de bois. */
 #panneau {
+  --bas-panneau: #23271f;
   background:
     radial-gradient(ellipse at 30% 10%, rgba(255, 255, 255, 0.05), transparent 55%),
     linear-gradient(180deg, #2f342e, #23271f) !important;

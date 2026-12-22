@@ -4,7 +4,8 @@
 Après chaque modification demandée, sans redemander l'accord :
 1. commiter et pousser sur la branche de travail ;
 2. ouvrir une pull request vers `main` ;
-3. la fusionner dans `main` (fusion classique) dès que les vérifications passent. Les tests
+3. la fusionner dans `main` (fusion classique) dès que les vérifications passent : le test
+   « Hors ligne » doit être vert. Les tests
    « Navigateur » de GitHub Actions (`.github/workflows/tests.yml`, script dans `kinito-serveur`)
    sont pour info : un échec ne bloque pas, mais le signaler.
 
@@ -37,8 +38,9 @@ Le serveur multijoueur est le dépôt `kinito-serveur` (son README décrit tous 
 Chargé par l'accueil et par chaque page de jeu : prénom saisi une seule fois (`shield.nom`),
 code de soirée commun à tous les jeux (`shield.soiree`). Quand le serveur annonce `salon_jeu`,
 chaque page ouvre le nouveau jeu.
-Une nouvelle page de jeu doit appeler `Soiree.memoriser`, `Soiree.traiterMessage`,
-`Soiree.verifierJeuEnCours` et passer son bouton de lancement par `Soiree.lancer`.
+Une page de jeu doit appeler `Soiree.memoriser`, `Soiree.traiterMessage`,
+`Soiree.verifierJeuEnCours` et passer son bouton de lancement par `Soiree.lancer`
+(`commun/salon.js` s'en charge ; « Rejouer » reste à la page).
 
 `Soiree.lancer` protège la partie en cours : si un autre jeu pas fini tourne à la table, il
 demande confirmation (avec depuis quand et avec qui, via `/salon/{code}`) et n'ajoute
@@ -50,6 +52,15 @@ Serveur endormi (plan gratuit Render, 30 à 60 s de réveil) : `soiree.js` sonne
 (`GET /`) dès l'ouverture de chaque page, et les appels de l'accueil et de création de salon
 passent par `Soiree.appelReveil(url, surAttente)`, qui réessaie jusqu'à 90 s en affichant
 `Soiree.texteReveil(secondes)`. Un pingueur cron-job.org garde aussi le serveur éveillé.
+
+## Le salon, commun aux jeux 3D (`commun/salon.js` et `commun/lien.js`)
+- `commun/lien.js` : la connexion seule (battement, reconnexion, resynchronisation), sans affichage.
+  Test instantané : `node tests/lien_essai.mjs`, à lancer après toute modification.
+- `commun/salon.js` : écran d'accueil, code de salon, salle d'attente, place gardée, « Déconnecté »,
+  QR des règles. Une page appelle `creerSalon({...})` (options expliquées en tête du fichier) puis
+  `salon.demarrer()`. Une correction s'y fait UNE fois pour tous les jeux.
+- Toutes les pages 3D l'utilisent ; un nouveau jeu 3D part donc de `creerSalon`. Seul le Gribouillophone
+  (`telephone-jeu.html`, 2D) a encore sa propre copie.
 
 ## Mode test (pseudo `Admin01`)
 `Soiree.modeTest(jeu)` (appelé par `verifierJeuEnCours`) ajoute l'onglet 🧪 : un panneau qui

@@ -278,6 +278,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { preparerAmbiance, lisser as lisserScene, creerDecorBar, textureBois, POLICE } from './da/bar-moderne.js';
 import { modeLeger, optionsRendu, reglerRendu, surveillerFluidite } from './da/qualite.js';
 import { suivreZoneLibre } from './da/cadrage.js';
+import { creerSalon } from './commun/salon.js';
 
 const LEGER = modeLeger();
 const ACCENT = 0xe0b04a;
@@ -319,7 +320,7 @@ const ECHELLE = 0.42;       // unités de carte du serveur -> unités de la scè
 const elModaleRegles = document.getElementById('modale-regles');
 const elModaleJournal = document.getElementById('modale-journal');
 document.getElementById('btn-regles').addEventListener('click', () => {
-  majQRModale();
+  salon.majQR();
   majReglesCatalogue();
   document.getElementById('quitter-table').classList.toggle('cache', !enPartie);
   elModaleRegles.classList.remove('cache');
@@ -331,11 +332,7 @@ document.getElementById('btn-journal').addEventListener('click', () => { majJour
 document.getElementById('fermer-journal').addEventListener('click', () => elModaleJournal.classList.add('cache'));
 elModaleJournal.addEventListener('click', e => { if (e.target === elModaleJournal) elModaleJournal.classList.add('cache'); });
 document.getElementById('btn-centrer').addEventListener('click', () => recentrer());
-document.getElementById('quitter-table').addEventListener('click', () => {
-  oublierSession();
-  if (ws) { try { ws.close(); } catch (e) { /* deja ferme */ } }
-  location.href = location.pathname;
-});
+document.getElementById('quitter-table').addEventListener('click', () => salon.quitter());
 
 // =====================================================================
 // SCÈNE / CAMÉRA / RENDU
@@ -1033,8 +1030,6 @@ function toucher(x, y) {
 // CLIENT : messages du serveur
 // =====================================================================
 let MOI = 0;
-let mode = 'local';
-let ws = null;
 let etat = null;           // dernier sw_etat
 let cata = null;           // sw_demarree : carte, races, pouvoirs, réglage
 let selection = null;      // région choisie
@@ -1046,7 +1041,7 @@ let choixFin = {};         // fortin, camp, gardiens, sabotage, emissaire, decli
 let sousMode = null;       // 'sabotage'
 let vueFile = false;       // un joueur qui attend regarde la file
 
-function envoyer(msg) { if (ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(msg)); }
+function envoyer(msg) { salon.envoyer(msg); }
 
 const elMessage = document.getElementById('message');
 const elRappel = document.getElementById('rappel');
@@ -1069,21 +1064,18 @@ function clientRecevoir(msg) {
   switch (msg.type) {
     case 'ton_index':
       MOI = msg.index;
-      if (msg.jeton) {
-        monJeton = msg.jeton;
-        ecrireSession({ code: codeSalon, nom: monNom, jeton: monJeton, serveur: serveurChoisi, createur: estCreateur });
-      }
-      if (!enPartie) panneauAttente(); else rafraichir();
+      salon.garderPlace(msg);
+      if (!enPartie) salon.panneauAttente(); else rafraichir();
       break;
     case 'joueur_rejoint':
-      joueursSalon = msg.joueurs;
+      salon.joueurs = msg.joueurs;
       if (enPartie) elRappel.textContent = msg.nom + (msg.retour ? ' est revenu.' : ' rejoint la table.');
-      else panneauAttente();
+      else salon.panneauAttente();
       break;
     case 'joueur_parti':
-      joueursSalon = msg.joueurs;
+      salon.joueurs = msg.joueurs;
       if (enPartie) elRappel.textContent = msg.nom + ' a quitté la table.';
-      else panneauAttente();
+      else salon.panneauAttente();
       break;
     case 'sw_demarree': recevoirCatalogue(msg); break;
     case 'sw_etat': appliquerEtat(msg); break;
@@ -1107,7 +1099,7 @@ function clientRecevoir(msg) {
     case 'erreur':
       elRappel.textContent = msg.message;
       if (enPartie) rafraichir();
-      else if (msg.partie_en_cours) panneauAttente();
+      else if (msg.partie_en_cours) salon.panneauAttente();
       break;
   }
 }
@@ -1595,7 +1587,7 @@ function panneauFin() {
   const g = res.gorgees.map(x => prenom(x.joueur) + (x.boit ? ' boit ' + x.boit : ' distribue ' + x.distribue)).join(' · ');
   if (g) p.appendChild(aide(g));
   const r = rangee();
-  if (estCreateur) {
+  if (salon.createur) {
     r.appendChild(bouton('Rejouer', '', () => Soiree.lancer('conquete', o => envoyer({ ...messageDemarrer(), ...o }))));
   } else {
     p.appendChild(aide('Le créateur du salon peut relancer une partie.'));
@@ -1701,17 +1693,7 @@ function majReglesCatalogue() {
 // =====================================================================
 // ACCUEIL ET SALON
 // =====================================================================
-const SERVEURS = {
-  render: { http: 'https://kinito-serveur.onrender.com', ws: 'wss://kinito-serveur.onrender.com' },
-  local:  { http: 'http://127.0.0.1:8000',               ws: 'ws://127.0.0.1:8000' },
-};
-let serveurChoisi = 'render';
-let monNom = Soiree.nom();
-let codeSalon = '';
-let estCreateur = false;
-let joueursSalon = [];
 let enPartie = false;
-let monJeton = null;
 
 // Réglage de la partie (salle d'attente)
 let vitesseChoisie = null;     // null : conseillée selon le nombre de joueurs
@@ -1719,295 +1701,37 @@ let toursChoisis = null;       // null : ceux de la vitesse
 let aleatoireChoisi = false;
 let vengeanceChoisie = false;
 function vitesseConseillee(n) { return n >= 7 ? 'flash' : 'soiree'; }
+
 function messageDemarrer() {
-  const n = (etat ? etat.joueurs.length : joueursSalon.length) || 2;
+  const n = (etat ? etat.joueurs.length : salon.joueurs.length) || 2;
   const m = { type: 'sw_demarrer', vitesse: vitesseChoisie || vitesseConseillee(n), aleatoire: aleatoireChoisi, vengeance: vengeanceChoisie };
   // Sans choix de l'hôte, le serveur prend le nombre de tours conseillé pour ce nombre de joueurs
   if (toursChoisis) m.tours = toursChoisis;
   return m;
 }
 
-const CLE_SESSION = 'conquete3d.session';
-function lireSession() { try { return JSON.parse(localStorage.getItem(CLE_SESSION) || 'null'); } catch (e) { return null; } }
-function ecrireSession(s) { try { localStorage.setItem(CLE_SESSION, JSON.stringify(s)); } catch (e) { /* tant pis */ } }
-function oublierSession() { lienActif = false; try { localStorage.removeItem(CLE_SESSION); } catch (e) { /* tant pis */ } }
-
-function champTexte(id, placeholder, longueurMax) {
-  const i = document.createElement('input');
-  i.type = 'text'; i.id = id; i.placeholder = placeholder; i.autocomplete = 'off';
-  if (longueurMax) i.maxLength = longueurMax;
-  return i;
-}
-function afficherErreur(texte) { elRappel.textContent = texte; }
-
-function panneauAccueil() {
-  elMessage.textContent = 'Royaumes';
-  elRappel.textContent = 'Conquiers, décline, renais : la carte est trop petite pour tout le monde';
-  elCompteur.innerHTML = '';
-  const p = panneauEnLigne();
-  const s = lireSession();
-  if (s && s.code && s.jeton) {
-    const r2 = rangee();
-    r2.style.marginTop = '12px';
-    r2.appendChild(bouton('Reprendre la partie ' + s.code, 'sombre', () => {
-      monNom = s.nom; codeSalon = s.code; monJeton = s.jeton;
-      serveurChoisi = s.serveur || 'render';
-      estCreateur = !!s.createur;
-      afficherErreur('Reconnexion...');
-      seConnecter();
-    }));
-    p.appendChild(r2);
-  }
-}
-function boutonServeur() {
-  const b = bouton('', 'sombre petit', () => { serveurChoisi = serveurChoisi === 'render' ? 'local' : 'render'; majLibelleServeur(b); });
-  majLibelleServeur(b);
-  return b;
-}
-function majLibelleServeur(b) { b.textContent = serveurChoisi === 'render' ? 'Serveur : Render' : 'Serveur : local'; }
-
-function panneauRejoindreDirect(code) {
-  codeSalon = code;
-  elMessage.textContent = 'Royaumes';
-  elRappel.textContent = 'Salon ' + code;
-  const p = ouvrirPanneau('Rejoindre le salon');
-  const c = document.createElement('div');
-  c.className = 'code-salon';
-  c.textContent = code;
-  p.appendChild(c);
-  const l1 = rangee();
-  const pseudo = champTexte('pseudo', 'Ton prénom', 16);
-  pseudo.value = monNom;
-  l1.appendChild(pseudo);
-  p.appendChild(l1);
-  const l2 = rangee();
-  l2.style.marginTop = '10px';
-  l2.appendChild(bouton('Rejoindre', '', async () => {
-    if (!lireNom()) return;
-    afficherErreur('Connexion au serveur...');
-    try {
-      const rep = await fetch(SERVEURS[serveurChoisi].http + '/salon/' + codeSalon);
-      if (!(await rep.json()).existe) { afficherErreur('Ce salon n’existe plus'); return; }
-      estCreateur = false;
-      seConnecter();
-    } catch (e) { afficherErreur('Serveur injoignable.'); }
-  }));
-  p.appendChild(l2);
-  const l3 = rangee();
-  l3.style.marginTop = '12px';
-  l3.appendChild(boutonServeur());
-  l3.appendChild(bouton('Autre salon', 'sombre petit', panneauAccueil));
-  p.appendChild(l3);
-}
-
-function panneauEnLigne() {
-  const p = ouvrirPanneau('Jouer en ligne');
-  const l1 = rangee();
-  const pseudo = champTexte('pseudo', 'Ton prénom', 16);
-  pseudo.value = monNom;
-  l1.appendChild(pseudo);
-  p.appendChild(l1);
-  const l2 = rangee();
-  l2.style.marginTop = '10px';
-  l2.appendChild(bouton('Créer un salon', '', creerSalon));
-  p.appendChild(l2);
-  const l3 = rangee();
-  l3.style.marginTop = '10px';
-  l3.appendChild(champTexte('code-salon', 'CODE', 4));
-  l3.appendChild(bouton('Rejoindre', 'sombre', rejoindreSalon));
-  p.appendChild(l3);
-  const l4 = rangee();
-  l4.style.marginTop = '14px';
-  l4.appendChild(boutonServeur());
-  p.appendChild(l4);
-  const note = document.createElement('div');
-  note.className = 'note';
-  note.textContent = "Le serveur peut mettre une minute à se réveiller : la page patiente toute seule.";
-  p.appendChild(note);
-  return p;
-}
-
-function lireNom() {
-  const champ = document.getElementById('pseudo');
-  monNom = champ ? champ.value.trim() : '';
-  if (monNom) monNom = Soiree.definirNom(monNom);
-  if (!monNom) { afficherErreur('Entre ton prénom'); return false; }
-  return true;
-}
-async function creerSalon() {
-  if (!lireNom()) return;
-  afficherErreur('Connexion au serveur...');
-  try {
-    const rep = await Soiree.appelReveil(SERVEURS[serveurChoisi].http + '/creer-salon', (s) => afficherErreur(Soiree.texteReveil(s)));
-    codeSalon = (await rep.json()).code;
-    estCreateur = true;
-    seConnecter();
-  } catch (e) { afficherErreur('Serveur injoignable : vérifie ta connexion et réessaie.'); }
-}
-async function rejoindreSalon() {
-  if (!lireNom()) return;
-  const champ = document.getElementById('code-salon');
-  codeSalon = (champ ? champ.value : '').trim().toUpperCase();
-  if (codeSalon.length !== 4) { afficherErreur('Le code fait 4 lettres'); return; }
-  afficherErreur('Connexion au serveur...');
-  try {
-    const rep = await fetch(SERVEURS[serveurChoisi].http + '/salon/' + codeSalon);
-    if (!(await rep.json()).existe) { afficherErreur('Salon introuvable'); return; }
-    estCreateur = false;
-    seConnecter();
-  } catch (e) { afficherErreur('Serveur injoignable.'); }
-}
-
-// --- Connexion : reconnexion automatique et battement de cœur (comme les autres jeux) ---
-let lienActif = false;
-let tentativesLien = 0;
-let minuteurLien = null;
-let dernierSignal = 0;
-let cacheeDepuis = 0;
-
-function seConnecter() {
-  Soiree.memoriser(codeSalon, serveurChoisi);
-  if (!monJeton) {
-    const s = lireSession();
-    if (s && s.code === codeSalon && s.jeton) monJeton = s.jeton;
-  }
-  clearTimeout(minuteurLien);
-  minuteurLien = null;
-  lienActif = true;
-  let url = SERVEURS[serveurChoisi].ws + '/ws/' + codeSalon + '/' + encodeURIComponent(monNom) + '?bat=1&page=conquete';
-  if (monJeton) url += '&jeton=' + encodeURIComponent(monJeton);
-  const socket = new WebSocket(url);
-  ws = socket;
-  dernierSignal = Date.now();
-  socket.onopen = () => {
-    if (ws !== socket) return;
-    if (tentativesLien > 0) afficherErreur('Reconnecté.');
-    tentativesLien = 0;
-    dernierSignal = Date.now();
-    mode = 'ligne';
-    if (!enPartie) panneauAttente();
-    Soiree.verifierJeuEnCours('conquete');
-  };
-  socket.onmessage = e => {
-    if (ws !== socket) return;
-    dernierSignal = Date.now();
-    const msg = JSON.parse(e.data);
-    if (msg.type === 'pong') return;
-    if (Soiree.traiterMessage(msg, 'conquete')) return;
-    if (msg.type === 'remplace') { lienActif = false; panneauRemplace(); return; }
-    clientRecevoir(msg);
-  };
-  socket.onerror = () => { if (ws === socket && !lienActif) afficherErreur('Erreur de connexion au serveur'); };
-  socket.onclose = () => { if (ws === socket && lienActif) programmerReconnexion(); };
-}
-function programmerReconnexion() {
-  if (!lienActif || minuteurLien) return;
-  tentativesLien++;
-  if (tentativesLien > 14) { lienActif = false; panneauReconnexion(); return; }
-  afficherErreur('Connexion perdue, reconnexion…');
-  const delai = Math.min(1000 * tentativesLien, 5000);
-  minuteurLien = setTimeout(() => { minuteurLien = null; if (lienActif) seConnecter(); }, delai);
-}
-function verifierLien() {
-  if (!lienActif) return;
-  const absence = cacheeDepuis ? Date.now() - cacheeDepuis : 0;
-  cacheeDepuis = 0;
-  if (!ws || ws.readyState === WebSocket.CLOSED || ws.readyState === WebSocket.CLOSING) {
-    clearTimeout(minuteurLien);
-    minuteurLien = null;
-    tentativesLien = 0;
-    seConnecter();
-  } else if (ws.readyState === WebSocket.OPEN && absence > 2000) {
-    try { ws.send('{"type":"ping"}'); ws.send('{"type":"resync"}'); } catch (e) { /* elle se fermera */ }
-  }
-}
-document.addEventListener('visibilitychange', () => { if (document.hidden) cacheeDepuis = Date.now(); else verifierLien(); });
-window.addEventListener('pageshow', verifierLien);
-window.addEventListener('online', verifierLien);
-setInterval(() => {
-  if (!lienActif || !ws || ws.readyState !== WebSocket.OPEN) return;
-  try { ws.send('{"type":"ping"}'); } catch (e) { /* elle se fermera */ }
-  if (!document.hidden && Date.now() - dernierSignal > 15000) seConnecter();
-}, 5000);
-
-function panneauRemplace() {
-  elMessage.textContent = 'Partie reprise ailleurs';
-  const p = ouvrirPanneau('Tu joues sur un autre écran');
-  p.appendChild(aide('Ta place a été reprise depuis un autre onglet ou un autre téléphone, avec le même prénom.'));
-  const r = rangee();
-  r.appendChild(bouton('Reprendre ici', '', () => { cacherPanneau(); tentativesLien = 0; seConnecter(); }));
-  r.appendChild(bouton('Tous les jeux', 'sombre', () => { location.href = 'index.html'; }));
-  p.appendChild(r);
-}
-function panneauReconnexion() {
-  elMessage.textContent = 'Connexion perdue';
-  const p = ouvrirPanneau('Déconnecté');
-  p.appendChild(aide('Ta place est gardée ; en attendant, le minuteur joue ton tour. Reconnecte-toi pour la reprendre.'));
-  const r = rangee();
-  r.appendChild(bouton('Reconnecter', '', () => { cacherPanneau(); tentativesLien = 0; seConnecter(); }));
-  r.appendChild(bouton('Quitter', 'sombre', () => { enPartie = false; oublierSession(); monJeton = null; location.href = location.pathname; }));
-  p.appendChild(r);
-}
-
-const SITE_PUBLIE = 'https://ozaxe.github.io/table-de-jeu/conquete-3d-jeu.html';
-function lienSalon(code) {
-  const fichierLocal = location.protocol === 'file:';
-  const base = fichierLocal ? SITE_PUBLIE : location.origin + location.pathname;
-  return { url: base + '?salon=' + encodeURIComponent(code), repli: fichierLocal };
-}
-function majQRModale() {
-  const bloc = document.getElementById('bloc-qr-regles');
-  if (mode !== 'ligne' || !codeSalon) { bloc.className = 'cache'; return; }
-  bloc.className = '';
-  document.getElementById('qr-code-salon').textContent = codeSalon;
-  const lien = lienSalon(codeSalon);
-  const cv = document.getElementById('qr-regles');
-  const note = document.getElementById('qr-note-regles');
-  cv.style.display = 'none';
-  if (typeof QRious !== 'undefined') {
-    try {
-      new QRious({ element: cv, value: lien.url, size: 340, level: 'M', background: '#f4ebe0', foreground: '#26100e' });
-      cv.style.display = '';
-    } catch (e) { /* le code suffit */ }
-  }
-  note.textContent = enPartie ? 'Partie en cours : celui qui rejoint regarde et entre à la partie suivante. Pour quelqu’un qui s’est fait couper, ce lien lui rend sa place.' : '';
-  document.getElementById('copier-lien-regles').onclick = async () => {
-    try { await navigator.clipboard.writeText(lien.url); note.textContent = 'Lien copié : ' + lien.url; }
-    catch (e) { note.textContent = lien.url; }
-  };
-}
-
-function panneauAttente() {
-  elMessage.textContent = 'Royaumes';
-  const p = ouvrirPanneau('Salle d’attente');
-  const invite = document.createElement('p');
-  invite.className = 'invitation-soiree';
-  invite.textContent = 'De 2 à 8 joueurs (idéal : 3 à 6). Une carte par nombre de joueurs : 18 régions à 2, 9 de plus par joueur, 66 à 8. Le QR de la soirée est sur l’accueil.';
-  p.appendChild(invite);
-  const liste = document.createElement('div');
-  liste.className = 'liste-attente';
-  liste.textContent = joueursSalon.length ? joueursSalon.map((n, i) => (i === MOI ? n + ' (toi)' : n)).join(' · ') : 'En attente de joueurs...';
-  p.appendChild(liste);
-  const n = joueursSalon.length;
-  if (estCreateur) {
-    p.appendChild(blocReglage(n));
-    const r = rangee();
-    r.classList.add('lancement');
-    const b = bouton('Démarrer la partie', 'gros', () => Soiree.lancer('conquete', o => envoyer({ ...messageDemarrer(), ...o })));
-    b.disabled = n < JOUEURS_MIN || n > JOUEURS_MAX;
-    r.appendChild(b);
-    p.appendChild(r);
-    if (n < JOUEURS_MIN) p.appendChild(aide('Encore ' + (JOUEURS_MIN - n) + ' joueur avant de pouvoir lancer.'));
-    else if (n > JOUEURS_MAX) {
-      const al = document.createElement('div');
-      al.className = 'alerte';
-      al.textContent = 'Vous êtes ' + n + ' : Royaumes se joue à 8 au plus. Ouvrez une deuxième table.';
-      p.appendChild(al);
-    }
-  } else {
-    p.appendChild(aide('En attente du créateur du salon (il règle la vitesse et lance la partie)...'));
-  }
-}
+// Écran d'accueil, connexion, salle d'attente et QR : communs à tous les jeux.
+const salon = creerSalon({
+  jeu: 'conquete',
+  titre: 'Royaumes',
+  accroche: 'Conquiers, décline, renais : la carte est trop petite pour tout le monde',
+  joueursMin: JOUEURS_MIN,
+  joueursMax: JOUEURS_MAX,
+  ui: { ouvrirPanneau, cacherPanneau, bouton, aide, message: elMessage, rappel: elRappel, compteur: elCompteur },
+  enPartie: () => enPartie,
+  moi: () => MOI,
+  recevoir: clientRecevoir,
+  attente: {
+    invitation: 'De 2 à 8 joueurs (idéal : 3 à 6). Une carte par nombre de joueurs : 18 régions à 2, 9 de plus par joueur, 66 à 8. Le QR de la soirée est sur l’accueil.',
+    reglages: (p, n) => p.appendChild(blocReglage(n)),
+    bouton: 'Démarrer la partie',
+    demarrer: messageDemarrer,
+    trop: (n) => 'Vous êtes ' + n + ' : Royaumes se joue à ' + JOUEURS_MAX + ' au plus. Ouvrez une deuxième table.',
+    invite: 'En attente du créateur du salon (il règle la vitesse et lance la partie)...',
+  },
+  deconnecte: 'Ta place est gardée ; en attendant, le minuteur joue ton tour. Reconnecte-toi pour la reprendre.',
+  qrEnPartie: 'Partie en cours : celui qui rejoint regarde et entre à la partie suivante. Pour quelqu’un qui s’est fait couper, ce lien lui rend sa place.',
+});
 
 function blocReglage(n) {
   const d = document.createElement('div');
@@ -2019,7 +1743,7 @@ function blocReglage(n) {
     const m = document.createElement('div');
     m.className = 'mode' + (cle === v ? ' choisi' : '');
     m.innerHTML = '<b>' + x.titre + '</b><span>' + toursConseilles(nj, cle) + ' tours · ' + x.minuteur + ' s · gorgées ' + x.mult + '</span>';
-    m.addEventListener('click', () => { vitesseChoisie = cle; toursChoisis = null; panneauAttente(); });
+    m.addEventListener('click', () => { vitesseChoisie = cle; toursChoisis = null; salon.panneauAttente(); });
     modes.appendChild(m);
   });
   d.appendChild(modes);
@@ -2031,16 +1755,16 @@ function blocReglage(n) {
   const lib = document.createElement('span');
   lib.className = 'aide';
   lib.textContent = 'Tours chacun :';
-  const moins = bouton('−', 'sombre petit', () => { toursChoisis = Math.max(TOURS_MIN, tours - 1); panneauAttente(); });
+  const moins = bouton('−', 'sombre petit', () => { toursChoisis = Math.max(TOURS_MIN, tours - 1); salon.panneauAttente(); });
   moins.disabled = tours <= TOURS_MIN;
   const val = document.createElement('b');
   val.textContent = tours;
   val.style.minWidth = '24px';
   val.style.fontSize = '18px';
-  const plus = bouton('+', 'sombre petit', () => { toursChoisis = Math.min(TOURS_MAX, tours + 1); panneauAttente(); });
+  const plus = bouton('+', 'sombre petit', () => { toursChoisis = Math.min(TOURS_MAX, tours + 1); salon.panneauAttente(); });
   plus.disabled = tours >= TOURS_MAX;
   r.append(lib, moins, val, plus);
-  if (toursChoisis && toursChoisis !== conseil) r.appendChild(bouton('Conseillé (' + conseil + ')', 'sombre petit', () => { toursChoisis = null; panneauAttente(); }));
+  if (toursChoisis && toursChoisis !== conseil) r.appendChild(bouton('Conseillé (' + conseil + ')', 'sombre petit', () => { toursChoisis = null; salon.panneauAttente(); }));
   d.appendChild(r);
   const duree = Math.round(tours * nj * VITESSES[v].minuteur / 60);
   d.appendChild(aide((toursChoisis && toursChoisis !== conseil ? 'Réglage perso. ' : 'Conseillé pour ' + nj + ' joueurs. ')
@@ -2115,19 +1839,7 @@ function boucle() {
 // =====================================================================
 // DÉMARRAGE
 // =====================================================================
-if (/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)) serveurChoisi = 'local';
-const salonDansUrl = new URLSearchParams(location.search).get('salon');
-if (salonDansUrl && /^[A-Za-z]{4}(-[2-9])?$/.test(salonDansUrl)) {
-  if (monNom) {
-    codeSalon = salonDansUrl.toUpperCase();
-    estCreateur = true;
-    seConnecter();
-  } else {
-    panneauRejoindreDirect(salonDansUrl.toUpperCase());
-  }
-} else {
-  panneauAccueil();
-}
+salon.demarrer();
 // Pour les tests navigateur (lecture seule) : où tombe une région à l'écran.
 window.royaumesEssai = {
   ecran(r) {
