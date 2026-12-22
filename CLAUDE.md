@@ -59,8 +59,8 @@ passent par `Soiree.appelReveil(url, surAttente)`, qui réessaie jusqu'à 90 s e
 - `commun/salon.js` : écran d'accueil, code de salon, salle d'attente, place gardée, « Déconnecté »,
   QR des règles. Une page appelle `creerSalon({...})` (options expliquées en tête du fichier) puis
   `salon.demarrer()`. Une correction s'y fait UNE fois pour tous les jeux.
-- Pages déjà dessus : kinito, buckshot, menteur, casino, undercover, justepinte, quidenous, pichenette.
-  Les autres ont encore leur copie. Un nouveau jeu 3D doit partir de `creerSalon`.
+- Toutes les pages 3D l'utilisent ; un nouveau jeu 3D part donc de `creerSalon`. Seul le Gribouillophone
+  (`telephone-jeu.html`, 2D) a encore sa propre copie.
 
 ## Mode test (pseudo `Admin01`)
 `Soiree.modeTest(jeu)` (appelé par `verifierJeuEnCours`) ajoute l'onglet 🧪 : un panneau qui

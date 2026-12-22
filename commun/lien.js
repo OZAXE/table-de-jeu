@@ -25,8 +25,11 @@ const DELAI_MAX = 5000;       // attente la plus longue entre deux essais
 // o.erreur()       facultatif : erreur alors qu'on ne cherche plus à se connecter
 // o.essaisMax      14 par défaut, soit une minute : le temps que le serveur
 //                  gratuit se réveille
+// o.silenceMax     15 s par défaut (en ms) ; plus long pour un jeu dont l'état,
+//                  lourd, met du temps à arriver sur un réseau qui rame
 export function creerLien(o) {
   const essaisMax = o.essaisMax || 14;
+  const silenceMax = o.silenceMax || SILENCE_MAX;
   let ws = null;
   let actif = false;          // on est dans un salon : il faut y rester connecté
   let essais = 0;
@@ -108,7 +111,7 @@ export function creerLien(o) {
     if (!actif || !estOuvert()) return;
     envoyerTexte('{"type":"ping"}');
     // Connexion morte sans le dire (Wi-Fi changé...) : on en ouvre une neuve.
-    if (!document.hidden && Date.now() - dernierSignal > SILENCE_MAX) connecter();
+    if (!document.hidden && Date.now() - dernierSignal > silenceMax) connecter();
   }, BATTEMENT);
 
   return {

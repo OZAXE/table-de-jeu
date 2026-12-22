@@ -26,12 +26,19 @@
 //       invite: texte,                    // vu par ceux qui n'ont pas créé le salon
 //     },
 //     deconnecte: texte,                  // ce que devient la place pendant l'absence
-//     qrEnPartie: texte,                  // sous le QR des règles, partie en cours
+//     qrEnPartie: texte,                  // sous le QR des règles, partie en cours (ou fonction)
 //   });
 //
-// Facultatif aussi : qrCouleurs { fond, encre }, essaisMax (lien.js),
-// avantMessage(msg) (vrai = message traité, on s'arrête là),
-// avantDeconnecte() (avant le panneau « Déconnecté »).
+// Facultatif aussi :
+//   qrCouleurs { fond, encre }
+//   essaisMax, silenceMax     voir lien.js
+//   avantMessage(msg)         vrai = message traité, on s'arrête là
+//   avantDeconnecte()         juste avant le panneau « Déconnecté »
+//   ecranConnexion()          affiché à la connexion au lieu de la salle d'attente
+//   avantCreation()           async, vrai = ne pas créer de salon finalement
+//   confirmerQuitter()        async, faux = rester sur le panneau « Déconnecté »
+//   ui.rappeler(texte, alerte)  à la place d'écrire dans ui.rappel
+//   ui.secondaire             classe des boutons secondaires (« sombre » par défaut)
 //
 // Puis, tout en bas de la page : salon.demarrer().
 import { creerLien } from './lien.js';
@@ -62,7 +69,11 @@ export function champTexte(id, placeholder, longueurMax) {
 export function creerSalon(o) {
   const { ui, jeu } = o;
   const { ouvrirPanneau, cacherPanneau, bouton, aide } = ui;
-  const rappeler = (texte) => { ui.rappel.textContent = texte; };
+  const secondaire = ui.secondaire || 'sombre';
+  // alerte : tout ce qui n'est pas la simple présentation du jeu ou du salon.
+  const rappeler = (texte, alerte = true) => {
+    if (ui.rappeler) ui.rappeler(texte, alerte); else ui.rappel.textContent = texte;
+  };
 
   let nom = Soiree.nom();     // prénom de la soirée, saisi une seule fois
   let code = '';
@@ -89,6 +100,7 @@ export function creerSalon(o) {
   // --- Connexion ---
   const lien = creerLien({
     essaisMax: o.essaisMax,
+    silenceMax: o.silenceMax,
     adresse() {
       // bat=1 : cette page envoie des battements de cœur.
       return Soiree.SERVEURS[serveur].ws + '/ws/' + code + '/' + encodeURIComponent(nom) + '?bat=1&page=' + jeu +
@@ -97,7 +109,7 @@ export function creerSalon(o) {
     ouvert(retour) {
       if (retour) rappeler('Reconnecté.');
       enLigne = true;
-      if (!o.enPartie()) panneauAttente();
+      if (!o.enPartie()) (o.ecranConnexion || panneauAttente)();
       Soiree.verifierJeuEnCours(jeu);
     },
     recu(msg) {
@@ -143,7 +155,7 @@ export function creerSalon(o) {
   }
   function boutonServeur() {
     const libelle = () => (serveur === 'render' ? 'Serveur : Render' : 'Serveur : local');
-    const b = bouton(libelle(), 'sombre petit', () => {
+    const b = bouton(libelle(), secondaire + ' petit', () => {
       serveur = serveur === 'render' ? 'local' : 'render';
       b.textContent = libelle();
     });
@@ -152,7 +164,7 @@ export function creerSalon(o) {
 
   function panneauAccueil() {
     ui.message.textContent = o.titre;
-    rappeler(o.accroche);
+    rappeler(o.accroche, false);
     if (ui.compteur) ui.compteur.innerHTML = '';
     const p = ouvrirPanneau('Jouer en ligne');
     lignePrenom(p);
@@ -163,7 +175,7 @@ export function creerSalon(o) {
 
     const l3 = rangee('10px');
     l3.appendChild(champTexte('code-salon', 'CODE', 6));
-    l3.appendChild(bouton('Rejoindre', 'sombre', () => {
+    l3.appendChild(bouton('Rejoindre', secondaire, () => {
       if (!lireNom()) return;
       const saisi = document.getElementById('code-salon').value.trim().toUpperCase();
       if (!Soiree.estTable(saisi)) { rappeler('Le code fait 4 lettres'); return; }
@@ -181,7 +193,7 @@ export function creerSalon(o) {
     const s = lireSession();
     if (s && s.code && s.jeton) {
       const l5 = rangee('12px');
-      l5.appendChild(bouton('Reprendre la partie ' + s.code, 'sombre', () => {
+      l5.appendChild(bouton('Reprendre la partie ' + s.code, secondaire, () => {
         nom = s.nom; code = s.code; jeton = s.jeton;
         serveur = s.serveur || 'render';
         // Le créateur garde son bouton « Démarrer » après une coupure : sinon
@@ -198,7 +210,7 @@ export function creerSalon(o) {
   function panneauRejoindreDirect(codeLien) {
     code = codeLien;
     ui.message.textContent = o.titre;
-    rappeler('Salon ' + code);
+    rappeler('Salon ' + code, false);
     const p = ouvrirPanneau('Rejoindre le salon');
     p.appendChild(element('div', 'code-salon', code));
     lignePrenom(p);
@@ -209,12 +221,13 @@ export function creerSalon(o) {
 
     const l3 = rangee('12px');
     l3.appendChild(boutonServeur());
-    l3.appendChild(bouton('Autre salon', 'sombre petit', panneauAccueil));
+    l3.appendChild(bouton('Autre salon', secondaire + ' petit', panneauAccueil));
     p.appendChild(l3);
   }
 
   async function nouveauSalon() {
     if (!lireNom()) return;
+    if (o.avantCreation && await o.avantCreation()) return;
     rappeler('Connexion au serveur...');
     try {
       const rep = await Soiree.appelReveil(Soiree.http(serveur) + '/creer-salon', (s) => rappeler(Soiree.texteReveil(s)));
@@ -241,6 +254,7 @@ export function creerSalon(o) {
   function panneauAttente() {
     const a = o.attente;
     const n = joueurs.length;
+    ui.message.textContent = o.titre;   // efface un « Connexion perdue »
     const p = ouvrirPanneau('Salle d’attente');
     // Le code et le QR de la soirée sont sur l'accueil : inutile de les répéter ici.
     p.appendChild(element('p', 'invitation-soiree', a.invitation));
@@ -280,7 +294,7 @@ export function creerSalon(o) {
     p.appendChild(element('p', '', 'Ta place a été reprise depuis un autre onglet ou un autre téléphone, avec le même prénom.'));
     const r = rangee();
     r.appendChild(boutonReprendre('Reprendre ici'));
-    r.appendChild(bouton('Tous les jeux', 'sombre', () => { location.href = 'index.html'; }));
+    r.appendChild(bouton('Tous les jeux', secondaire, () => { location.href = 'index.html'; }));
     p.appendChild(r);
   }
   function panneauDeconnecte() {
@@ -290,7 +304,9 @@ export function creerSalon(o) {
     p.appendChild(aide(o.deconnecte));
     const r = rangee();
     r.appendChild(boutonReprendre('Reconnecter'));
-    r.appendChild(bouton('Quitter', 'sombre', quitter));
+    r.appendChild(bouton('Quitter', secondaire, async () => {
+      if (!o.confirmerQuitter || await o.confirmerQuitter()) quitter();
+    }));
     p.appendChild(r);
   }
 
@@ -326,7 +342,7 @@ export function creerSalon(o) {
       avertissements.push('Ce QR mène au site en ligne : la page est ouverte en fichier local, il n’y a pas d’adresse à partager.');
       if (serveur === 'local') avertissements.push('Tu joues sur le serveur local : ceux qui scannent arriveront sur le serveur en ligne.');
     }
-    if (o.enPartie()) avertissements.push(o.qrEnPartie);
+    if (o.enPartie()) avertissements.push(typeof o.qrEnPartie === 'function' ? o.qrEnPartie() : o.qrEnPartie);
     note.textContent = avertissements.join(' ');
 
     // onclick plutôt qu'addEventListener : la modale peut être rouverte dix
@@ -343,6 +359,7 @@ export function creerSalon(o) {
 
   return {
     get code() { return code; },
+    get createur() { return createur; },
     get joueurs() { return joueurs; },
     set joueurs(liste) { joueurs = liste; },
     envoyer: lien.envoyer,
@@ -357,6 +374,8 @@ export function creerSalon(o) {
     panneauAttente,
     majQR,
     quitter,
+    // Quitter le salon sans recharger la page (retour au menu des jeux).
+    oublier() { lien.arreter(); oublierSession(); },
     // Ouverture de la page : par un lien de salon (?salon=ABCD, ou ABCD-2 à
     // ABCD-9 pour les autres tables de la soirée), sinon l'écran d'accueil.
     demarrer() {
