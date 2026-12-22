@@ -268,7 +268,7 @@
 <script src="commun/soiree.js"></script>
 <script type="importmap">
 { "imports": {
-  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.min.js",
   "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
 } }
 </script>
@@ -1992,7 +1992,7 @@ function panneauAttente() {
   if (estCreateur) {
     p.appendChild(blocReglage(n));
     const r = rangee();
-    r.style.marginTop = '6px';
+    r.classList.add('lancement');
     const b = bouton('Démarrer la partie', 'gros', () => Soiree.lancer('conquete', o => envoyer({ ...messageDemarrer(), ...o })));
     b.disabled = n < JOUEURS_MIN || n > JOUEURS_MAX;
     r.appendChild(b);

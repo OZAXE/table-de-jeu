@@ -147,8 +147,10 @@ export function creerDecorBrasserie(scene, { nom = '', solY = -1.2, leger = fals
     decor.add(lat);
   }
 
-  // Poutres au plafond.
-  for (const z of [-5.5, -3, -0.5, 2]) {
+  // Poutres au plafond, seulement derrière la table : sur un téléphone en
+  // portrait la caméra monte au-dessus du plafond, et une poutre placée
+  // au-dessus de la table ou devant elle cachait le haut du plateau.
+  for (const z of [-5.5, -3]) {
     const poutre = new THREE.Mesh(new THREE.BoxGeometry(22, 0.35, 0.35), bois);
     poutre.position.set(0, solY + 6.2, z);
     decor.add(poutre);

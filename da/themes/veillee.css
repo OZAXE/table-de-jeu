@@ -32,6 +32,7 @@ html, body { background: var(--fond) !important; }
 .joueur.mort { opacity: 0.55; text-decoration: line-through; text-decoration-color: rgba(224, 65, 58, 0.7); }
 
 #panneau {
+  --bas-panneau: rgb(10, 12, 24);
   background: linear-gradient(180deg, rgba(24, 28, 52, 0.97), rgba(10, 12, 24, 0.98)) !important;
   border: 2px solid rgba(255, 179, 71, 0.55) !important; border-radius: 18px !important;
   box-shadow: 0 0 24px rgba(255, 150, 60, 0.16), 0 18px 40px rgba(0, 0, 0, 0.65) !important;

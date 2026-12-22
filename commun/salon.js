@@ -254,7 +254,10 @@ export function creerSalon(o) {
     if (a.reglages) a.reglages(p, n, panneauAttente);
     const trop = !!o.joueursMax && n > o.joueursMax;
     const manque = o.joueursMin - n;
-    const r = rangee('6px');
+    // Avec des réglages au-dessus, la rangée reste collée en bas du panneau
+    // quand ils dépassent (classe « lancement », da/mise-en-page.css).
+    const r = a.reglages ? rangee() : rangee('6px');
+    if (a.reglages) r.classList.add('lancement');
     const b = bouton(a.bouton, '', () => Soiree.lancer(jeu, (options) => lien.envoyer({ ...a.demarrer(), ...options })));
     b.disabled = manque > 0 || trop || (!!a.peutLancer && !a.peutLancer(n));
     r.appendChild(b);

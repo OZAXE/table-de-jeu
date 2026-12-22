@@ -41,6 +41,7 @@ html, body { background: var(--fond) !important; }
 
 /* Panneau : plaque d'acier brossé, quatre rivets, liseré de rouille. */
 #panneau {
+  --bas-panneau: #141a21;
   background:
     radial-gradient(circle at 12px 12px, #8a96a3 0 3px, transparent 4px),
     radial-gradient(circle at calc(100% - 12px) 12px, #8a96a3 0 3px, transparent 4px),
