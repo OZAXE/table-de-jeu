@@ -614,7 +614,7 @@
     });
     c.appendChild(ul);
     c.appendChild(el('p', { className: 'note' }, '🤫 Seul l’organisateur voit cette liste : les autres ne voient que leur métier et celui de leur receveur, jusqu’à la révélation.'));
-    if (manquent) c.appendChild(el('p', { className: 'note' }, manquent + ' participant' + (manquent > 1 ? 's n’ont' : ' n’a') + ' pas encore indiqué son métier.'));
+    if (manquent) c.appendChild(el('p', { className: 'note' }, manquent + ' participant' + (manquent > 1 ? 's n’ont pas encore indiqué leur métier.' : ' n’a pas encore indiqué son métier.')));
     const l = el('div', { className: 'ligne' });
     l.appendChild(bouton('Copier la liste des métiers', async () => {
       const texte = texteMetiers();
