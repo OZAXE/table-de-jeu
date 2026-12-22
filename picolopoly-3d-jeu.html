@@ -1942,9 +1942,29 @@ let pompeActive = false;
 
 function animationsEnCours() { return animations.length > 0; }
 
-function quandLibre(fn, delai) {
-  fileActions.push({ fn, delai: delai || 0 });
+function quandLibre(fn, delai, genre) {
+  fileActions.push({ fn, delai: delai || 0, genre });
   pomper();
+}
+
+// Termine d'un coup les animations en cours (et celles qu'elles enchaînent).
+function toutFinir() {
+  for (let tour = 0; tour < 200 && animations.length; tour++) {
+    animations.splice(0).forEach(a => {
+      a.t = a.duree;
+      try { if (a.maj) a.maj(a); if (a.fin) a.fin(); } catch (e) { console.error(e); }
+    });
+  }
+}
+const ETATS_EN_RETARD = 6;
+// Trop de retard (page restée en arrière-plan, téléphone très lent) : rejouer
+// chaque animation une à une faisait courir le chrono sans qu'on ait la main.
+// Seul le dernier état compte : on y va directement.
+function rattraperRetard() {
+  if (fileActions.filter(t => t.genre === 'etat').length < ETATS_EN_RETARD) return;
+  const debut = fileActions.filter(t => t.genre === 'debut').slice(-1);
+  fileActions.splice(0, fileActions.length, ...debut);
+  toutFinir();
 }
 
 function pomper() {
@@ -1956,7 +1976,8 @@ function pomper() {
     // La file a pu être vidée entre-temps (partie solo relancée).
     if (!tache) { pompeActive = false; return; }
     setTimeout(() => {
-      tache.fn();
+      // Une erreur d'affichage ne doit pas bloquer la file : la page resterait figée.
+      try { tache.fn(); } catch (e) { console.error(e); }
       pompeActive = false;
       pomper();
     }, tache.delai);
@@ -2948,10 +2969,12 @@ function clientRecevoir(msg) {
       break;
 
     case 'pp_demarree':
-      quandLibre(() => demarrerScene(msg.joueurs));
+      quandLibre(() => demarrerScene(msg.joueurs), 0, 'debut');
       break;
     case 'pp_etat':
-      quandLibre(() => appliquerEtat(msg));
+      msg.recu = performance.now();
+      rattraperRetard();
+      quandLibre(() => appliquerEtat(msg), 0, 'etat');
       break;
     case 'erreur':
       // Un refus ne produit pas d'état : on rouvre le panneau, sinon ses
@@ -3118,8 +3141,10 @@ function appliquerEtat(e) {
   const avant = etatCourant;
   etatCourant = e;
   joueursPartie = e.joueurs.slice();
-  chronoBase = { restant: e.temps_restant, recuA: performance.now() };
-  delaiBase = e.delai_restant === null ? null : { restant: e.delai_restant, recuA: performance.now() };
+  // Les délais courent depuis la réception, pas depuis la fin des animations.
+  const recuA = e.recu || performance.now();
+  chronoBase = { restant: e.temps_restant, recuA };
+  delaiBase = e.delai_restant === null ? null : { restant: e.delai_restant, recuA };
 
   // Un arrivant en cours de partie : un pion de plus.
   while (pions.length < e.joueurs.length) {
@@ -3402,7 +3427,7 @@ function construirePanneau() {
   if (e.dette && e.dette.joueur === MOI) { panneauDette(e); return; }
   if (e.courant === MOI && (e.phase === 'tour' || e.phase === 'fin_tour')) {
     if (vuePanneau === 'gestion') { panneauGestion(e); return; }
-    if (vuePanneau === 'echange' && e.phase === 'tour' && !e.a_lance) { panneauEchange(e); return; }
+    if (vuePanneau === 'echange' && e.phase === 'tour' && !e.a_lance && autresPresents(e).length) { panneauEchange(e); return; }
     if (vuePanneau === 'roulette' && !e.roulette_jouee) { panneauRoulette(e); return; }
     panneauTour(e);
     return;
@@ -4321,7 +4346,7 @@ const salon = creerSalon({
     invite: 'En attente du créateur du salon...',
   },
   deconnecte: 'Ta place est gardée : tes tours sont sautés et on choisit pour toi en attendant. Reconnecte-toi pour la reprendre.',
-  qrEnPartie: 'Partie en cours : jusqu’à six, celui qui rejoint s’assoit tout de suite (1500 €, case Départ). Pour quelqu’un qui s’est fait couper, ce lien lui rend sa place.',
+  qrEnPartie: 'Partie en cours : tant qu’il reste une place (8 au plus), celui qui rejoint s’assoit tout de suite (1500 €, case Départ). Pour quelqu’un qui s’est fait couper, ce lien lui rend sa place.',
   qrCouleurs: { fond: '#ffffff', encre: '#2b2622' },
 });
 
@@ -4403,7 +4428,10 @@ let dernierChrono = 0;
 
 function boucle() {
   requestAnimationFrame(boucle);
-  const dt = Math.min(clock.getDelta(), 0.033);
+  // Un téléphone lent garde la vraie durée des animations, et accélère s'il a
+  // au moins deux coups de retard : sinon les choix s'affichaient trop tard.
+  const enRetard = fileActions.filter(t => t.genre === 'etat').length >= 2;
+  const dt = Math.min(clock.getDelta(), 0.1) * (enRetard ? 4 : 1);
   const temps = clock.elapsedTime;
 
   for (let i = animations.length - 1; i >= 0; i--) {

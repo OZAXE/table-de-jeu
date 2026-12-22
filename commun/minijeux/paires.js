@@ -7,7 +7,7 @@ import { aleatoire, creerToile, boucle, bandeau, texteCentre, point, fond, pave,
 const MOTIFS = ['🍺', '🍷', '🍸', '🥃', '🍹', '🍾', '🧉', '🍶'];
 const ERREUR = 1000, MANQUE = 4000;
 
-export function jouer({ hote, graine, duree, rapporter }) {
+export function jouer({ hote, graine, duree, deja = 0, rapporter }) {
   const rng = aleatoire(graine);
   const cartes = [...MOTIFS, ...MOTIFS].map(m => ({ m, trouve: false }));
   for (let i = cartes.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [cartes[i], cartes[j]] = [cartes[j], cartes[i]]; }
@@ -19,7 +19,7 @@ export function jouer({ hote, graine, duree, rapporter }) {
     if (fini) return;
     fini = true;
     const manquantes = cartes.filter(c => !c.trouve).length / 2;
-    score = Math.round(Math.min(maintenant, duree) * 1000) + erreurs * ERREUR + manquantes * MANQUE;
+    score = Math.round((deja + Math.min(maintenant, duree)) * 1000) + erreurs * ERREUR + manquantes * MANQUE;
     rapporter(score);
   };
   const cases = () => {

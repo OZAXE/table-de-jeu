@@ -1141,6 +1141,7 @@ let etatCourant = null;
 let monScore = null;          // score envoyé au mini-jeu en cours
 let cleMinijeu = '';          // tour + graine du mini-jeu ouvert sur ce téléphone
 let partieMinijeu = null;     // le mini-jeu en cours ({ arreter })
+let scoreEnAttente = null;    // { cle, msg } : score envoyé dont le serveur n'a pas accusé réception
 let clePanneau = '';
 let echeanceLocale = null;
 let finAnimation = 0;         // les pions avancent : le journal attend la fin
@@ -1212,6 +1213,7 @@ function clientRecevoir(msg) {
       if (msg.index !== MOI && etatCourant) elRappel.textContent = prenom(msg.index) + (msg.objet ? ' achète ' + nomObjet(msg.objet) : ' ne prend rien') + '.';
       break;
     case 'tr_score_recu':
+      scoreEnAttente = null;
       monScore = msg.score;
       if (etatCourant && etatCourant.phase === 'minijeu') rafraichirPanneau(true);
       break;
@@ -1310,6 +1312,11 @@ function ouvrirMinijeu(etat) {
   const m = etat.minijeu;
   if (!m || MOI >= etat.joueurs.length || etat.partis[MOI]) return;
   const cle = etat.tour + '|' + m.graine;
+  if (scoreEnAttente && scoreEnAttente.cle === cle && !etat.a_joue[MOI]) {
+    // Fini pendant une coupure : le score n'est jamais arrivé, on le renvoie.
+    monScore = scoreEnAttente.msg.score;
+    envoyerIntention(MOI, scoreEnAttente.msg);
+  }
   if (cle === cleMinijeu) return;
   cleMinijeu = cle;
   monScore = etat.a_joue[MOI] ? monScore : null;
@@ -1366,15 +1373,23 @@ function ouvrirMinijeu(etat) {
 async function lancerModule(m, cle, duree) {
   if (cleMinijeu !== cle) return;
   let module;
-  try { module = await import('./commun/minijeux/' + m.id + '.js'); }
-  catch (e) { console.error(e); envoyerScore(cle, 0); fermerMinijeu(); return; }
+  const adresse = './commun/minijeux/' + m.id + '.js';
+  try { module = await import(adresse).catch(() => import(adresse + '?essai=2')); }
+  catch (e) {
+    // Mini-jeu introuvable (réseau) : le pire score, pour ne pas faire attendre
+    // la table. Zéro ferait GAGNER les jeux où le plus petit score l'emporte.
+    console.error(e);
+    envoyerScore(cle, m.sens === 'petit' ? 1e9 : 0);
+    if (cleMinijeu === cle) { monScore = null; fermerMinijeu(); rafraichirPanneau(true); }
+    return;
+  }
   if (cleMinijeu !== cle) return;
   elCalque.innerHTML = '';
   const hote = document.createElement('div');
   hote.className = 'jeu';
   elCalque.appendChild(hote);
   let rapporte = false;
-  partieMinijeu = module.jouer({ hote, graine: m.graine, duree, rapporter: (score, extra) => {
+  partieMinijeu = module.jouer({ hote, graine: m.graine, duree, deja: Math.max(0, m.duree - duree), rapporter: (score, extra) => {
     if (rapporte) return;
     rapporte = true;
     envoyerScore(cle, score, extra && extra.gorgees);
@@ -1383,10 +1398,11 @@ async function lancerModule(m, cle, duree) {
   } });
 }
 function envoyerScore(cle, score, gorgees) {
-  if (cleMinijeu !== cle || !etatCourant || etatCourant.phase !== 'minijeu') return;
+  if (cleMinijeu !== cle || (etatCourant && etatCourant.phase !== 'minijeu')) return;
   monScore = Math.round(score);
   const msg = { type: 'tr_score', score: monScore };
   if (gorgees > 0) msg.gorgees = Math.round(gorgees);
+  scoreEnAttente = { cle, msg };
   envoyerIntention(MOI, msg);
   rafraichirPanneau(true);
 }
@@ -1941,9 +1957,8 @@ function demarrerScene(noms) {
   enPartie = true;
   etatCourant = null;
   finAnimation = 0;
-  monScore = null;
-  cleMinijeu = '';
-  fermerMinijeu();
+  // Un mini-jeu ouvert continue après une petite coupure : c'est l'état qui
+  // suit qui dit s'il est toujours en cours (sinon il le ferme).
   cacherPanneau();
   construireTable(noms);
   camObjectifPos = CAM_POS.clone();
@@ -1961,7 +1976,8 @@ function boucle() {
   requestAnimationFrame(boucle);
   // Le mini-jeu couvre tout l'écran : la table ne se dessine pas, le téléphone
   // garde toute sa puissance pour le mini-jeu.
-  if (elCalque.classList.contains('ouvert')) { clock.getDelta(); return; }
+  // Les animations restantes se terminent d'un coup, sinon la file resterait bloquée.
+  if (elCalque.classList.contains('ouvert')) { clock.getDelta(); toutFinir(); return; }
   const rattrapage = fileActions.length > 3 ? 4 : 1;
   const dt = Math.min(clock.getDelta(), 0.1) * rattrapage;
 

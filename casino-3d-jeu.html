@@ -1096,13 +1096,33 @@ function encaisser(i) {
 
 const fileActions = [];
 let pompeActive = false;
-function quandLibre(fn, delai) { fileActions.push({ fn, delai: delai || 0 }); pomper(); }
+function quandLibre(fn, delai, genre) { fileActions.push({ fn, delai: delai || 0, genre }); pomper(); }
+// Termine d'un coup les animations en cours (et celles qu'elles enchaînent).
+function toutFinir() {
+  for (let tour = 0; tour < 200 && animations.length; tour++) {
+    animations.splice(0).forEach(a => {
+      a.t = a.duree;
+      try { if (a.maj) a.maj(a); if (a.fin) a.fin(); } catch (e) { console.error(e); }
+    });
+  }
+}
+const ETATS_EN_RETARD = 6;
+// Trop de retard (page restée en arrière-plan, téléphone très lent) : rejouer
+// chaque animation une à une faisait courir le chrono sans qu'on ait la main.
+// Seul le dernier état compte : on y va directement.
+function rattraperRetard() {
+  if (fileActions.filter(t => t.genre === 'etat').length < ETATS_EN_RETARD) return;
+  const debut = fileActions.filter(t => t.genre === 'debut').slice(-1);
+  fileActions.splice(0, fileActions.length, ...debut);
+  toutFinir();
+}
 function pomper() {
   if (pompeActive || fileActions.length === 0) return;
   pompeActive = true;
   (function patienter() {
     if (animations.length > 0) { setTimeout(patienter, 80); return; }
     const tache = fileActions.shift();
+    if (!tache) { pompeActive = false; return; }
     setTimeout(() => {
       try { tache.fn(); } catch (e) { console.error(e); }
       pompeActive = false;
@@ -1168,10 +1188,12 @@ function clientRecevoir(msg) {
       else salon.panneauAttente();
       break;
     case 'cs_demarree':
-      quandLibre(() => demarrerScene(msg.joueurs));
+      quandLibre(() => demarrerScene(msg.joueurs), 0, 'debut');
       break;
     case 'cs_etat':
-      quandLibre(() => appliquerEtat(msg));
+      msg.recu = Date.now();
+      rattraperRetard();
+      quandLibre(() => appliquerEtat(msg), 0, 'etat');
       break;
     case 'cs_main':
       // Le panneau tout de suite (sans attendre la fin de la donne en 3D),
@@ -1236,7 +1258,7 @@ function appliquerEtat(etat) {
     else construireTable(etat.joueurs);
   }
   etatCourant = etat;
-  echeanceLocale = etat.delai === null || etat.delai === undefined ? null : Date.now() + etat.delai * 1000;
+  echeanceLocale = etat.delai === null || etat.delai === undefined ? null : (etat.recu || Date.now()) + etat.delai * 1000;
   const dessus = etat.jeu === 'blackjack';
   if (dessus !== vueDessus) { vueDessus = dessus; recadrer(); }
   // Nouveau coup : la relance préparée repart du minimum.
