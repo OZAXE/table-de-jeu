@@ -1373,6 +1373,13 @@ function panneauNuit(etat, s) {
   if (genre === 'meute') {
     consigne.innerHTML = '🐺 <b>Choisis la victime</b> avec ta meute. Vous devez tomber d’accord.';
     const proies = vivants.filter(i => !(s.loups || []).includes(i));
+    // Plus que des loups : la meute n'a personne à choisir, seul le Loup Blanc joue.
+    const sansProie = !proies.length;
+    if (sansProie) {
+      consigne.innerHTML = s.solo_possible ? '🤍 <b>Il ne reste que des loups.</b> Choisis celui que tu dévores.'
+        : '🐺 <b>Il ne reste que des loups.</b> Attends que la nuit passe…';
+      if (!s.solo_possible) { p.appendChild(div('compte')); majPanneauLeger(etat); return; }
+    }
     const marques = {};
     Object.entries(s.meute || {}).forEach(([l, c]) => { (marques[c] = marques[c] || []).push(Number(l) === MOI ? 'toi' : prenom(Number(l))); });
     if (choix === null && dejaFait) choix = s.action;
@@ -1384,7 +1391,7 @@ function panneauNuit(etat, s) {
       if (s.role === 'loup_blanc' && s.solo_possible) m.solo = choixSolo;
       return m;
     };
-    const change = () => choix !== null && (choix !== s.action || (s.role === 'infect' && s.infection && choixInfecter !== !!s.infecter)
+    const change = () => sansProie ? choixSolo !== null && choixSolo !== s.solo : choix !== null && (choix !== s.action || (s.role === 'infect' && s.infection && choixInfecter !== !!s.infecter)
       || (s.role === 'loup_blanc' && s.solo_possible && choixSolo !== s.solo));
     const v = valider(message, dejaFait ? 'Changer pour ce choix' : 'Valider');
     p.appendChild(grille(etat, proies, choix, i => { choix = i; v.b.disabled = !change(); },
@@ -1403,7 +1410,7 @@ function panneauNuit(etat, s) {
     }
     if (s.role === 'loup_blanc' && s.solo_possible) {
       p.appendChild(div('consigne'));
-      p.lastChild.innerHTML = '🤍 <b>Loup Blanc</b> : dévorer aussi un loup cette nuit ? (facultatif, retouche pour annuler)';
+      p.lastChild.innerHTML = sansProie ? '' : '🤍 <b>Loup Blanc</b> : dévorer aussi un loup cette nuit ? (facultatif, retouche pour annuler)';
       const autresLoups = (s.loups || []).filter(j => j !== MOI && etat.vivants[j]);
       const g2 = div('choix-joueurs');
       autresLoups.forEach(j => {
@@ -1419,7 +1426,7 @@ function panneauNuit(etat, s) {
     p.appendChild(v.r);
     const choixMeute = new Set(Object.values(s.meute || {}));
     const nbLoups = (s.loups || []).filter(j => etat.vivants[j] && !etat.partis[j]).length;
-    p.appendChild(aide(Object.keys(s.meute || {}).length >= nbLoups && choixMeute.size === 1 ? '✔️ La meute est d’accord. On attend que la nuit passe…'
+    if (!sansProie) p.appendChild(aide(Object.keys(s.meute || {}).length >= nbLoups && choixMeute.size === 1 ? '✔️ La meute est d’accord. On attend que la nuit passe…'
       : 'Pas d’accord à la fin de la nuit : le choix le plus suivi l’emporte (égalité : le sort).'));
   } else if ((genre === 'vision' || genre === 'renard') && !dejaFait) {
     if (genre === 'vision') consigne.innerHTML = '🔮 <b>Sonde un joueur</b> : tu découvriras sa carte.';
