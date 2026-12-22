@@ -69,6 +69,7 @@
   // Bandeau discret en haut de l'écran, au-dessus de tout (scène 3D comprise).
   let bandeau = null;
   function afficherBandeau(texte, boutons) {
+    clearTimeout(finTourInactif);
     if (!bandeau) {
       bandeau = document.createElement('div');
       bandeau.setAttribute('role', 'status');
@@ -321,6 +322,21 @@
     }
   }
 
+  // Kinito, Buckshot, BeerBattle : un joueur qui ne fait rien pendant 90 s perd
+  // son tour. Le serveur le prévient, puis dit à la table pourquoi ça avance.
+  let finTourInactif = null;
+  function suivreInactif(msg) {
+    if (msg.type !== 'tour_bientot_passe' && msg.type !== 'tour_passe') return false;
+    const prevenir = msg.type === 'tour_bientot_passe';
+    afficherBandeau(prevenir
+      ? 'La table t’attend : ton tour passe dans ' + msg.secondes + ' s.'
+      : msg.nom + ' n’a pas joué : son tour passe.');
+    if (prevenir && navigator.vibrate) navigator.vibrate(200);
+    clearTimeout(finTourInactif);
+    finTourInactif = setTimeout(cacherBandeau, prevenir ? 8000 : 4000);
+    return true;
+  }
+
   let annonceCourante = null, minuteurAnnonce = null;
   function annonce(gros, petit, { couleur = '#f4f1ea', duree = 1.8, flash = false, vibrer = null } = {}) {
     stylesResultat();
@@ -516,6 +532,7 @@
       const s = Soiree.actuelle();
       if (msg.type === 'table_resultat') { animerResultat(msg); return true; }
       suivrePartie(msg, jeuPage);
+      if (suivreInactif(msg)) return true;
       if (msg.type === 'salon_jeu') {
         if (msg.jeu === jeuPage) { cacherBandeau(); return true; }
         const titre = msg.titre || (JEUX[msg.jeu] || {}).titre || 'un autre jeu';
