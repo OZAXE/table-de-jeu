@@ -1,7 +1,7 @@
 # Vérifications automatiques du site : sur chaque pull request et à chaque arrivée sur main,
 # les tests navigateur du serveur (dépôt kinito-serveur, main) sont joués sur les pages de ce dépôt.
-# Pour info : un échec met la vérification en rouge, mais la fusion ne l'attend pas (voir CLAUDE.md).
-name: Navigateur (pour info)
+# Bloquants : la fusion attend que tout soit vert (voir CLAUDE.md).
+name: Navigateur
 
 on:
   pull_request:
@@ -32,7 +32,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        test: [presents_navigateur, mode_test_navigateur, menteur_annonces_navigateur, singe_navigateur, solo_navigateur,
+        test: [presents_navigateur, salon_navigateur, mode_test_navigateur, menteur_annonces_navigateur, singe_navigateur, solo_navigateur,
                undercover_navigateur, conquete_navigateur, telephone_navigateur, telephone_modes_navigateur,
                justepinte_navigateur, quidenous_navigateur, tournee_navigateur, loupgarou_navigateur, loupgarou_roles_navigateur, pichenette_navigateur, pichenette_objets_navigateur,
                navigateur, soiree_navigateur, enquete_navigateur]

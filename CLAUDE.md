@@ -7,7 +7,9 @@ Après chaque modification demandée, sans redemander l'accord :
 3. la fusionner dans `main` (fusion classique) dès que les vérifications passent : le test
    « Hors ligne » doit être vert. Les tests
    « Navigateur » de GitHub Actions (`.github/workflows/tests.yml`, script dans `kinito-serveur`)
-   sont pour info : un échec ne bloque pas, mais le signaler.
+   doivent tous être verts. Un échec se corrige (chercher un vrai bug d'abord), il ne se contourne pas.
+   Si un texte ou un élément vérifié par un test change, adapter d'abord le test dans `kinito-serveur`
+   pour qu'il accepte l'ancien ET le nouveau.
 
 Si le serveur (dépôt `kinito-serveur`) change aussi, fusionner d'abord le serveur, puis ce dépôt :
 les pages appellent le serveur publié sur Render (`Soiree.SERVEURS` dans `commun/soiree.js`).
@@ -59,8 +61,8 @@ passent par `Soiree.appelReveil(url, surAttente)`, qui réessaie jusqu'à 90 s e
 - `commun/salon.js` : écran d'accueil, code de salon, salle d'attente, place gardée, « Déconnecté »,
   QR des règles. Une page appelle `creerSalon({...})` (options expliquées en tête du fichier) puis
   `salon.demarrer()`. Une correction s'y fait UNE fois pour tous les jeux.
-- Toutes les pages 3D l'utilisent ; un nouveau jeu 3D part donc de `creerSalon`. Seul le Gribouillophone
-  (`telephone-jeu.html`, 2D) a encore sa propre copie.
+- Toutes les pages 3D l'utilisent ; un nouveau jeu 3D part donc de `creerSalon`. Le Gribouillophone
+  (`telephone-jeu.html`, 2D) a ses propres écrans et n'utilise que `commun/lien.js`.
 
 ## Mode test (pseudo `Admin01`)
 `Soiree.modeTest(jeu)` (appelé par `verifierJeuEnCours`) ajoute l'onglet 🧪 : un panneau qui
