@@ -379,7 +379,7 @@
 <script src="commun/soiree.js"></script>
 <script type="importmap">
 { "imports": {
-  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.min.js",
   "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
 } }
 </script>
@@ -2099,22 +2099,28 @@ function pointCase(k, du, dv, y) {
   return new THREE.Vector3(g.x + g.u[0] * du + g.v[0] * dv, y || 0, g.z + g.u[1] * du + g.v[1] * dv);
 }
 
+// Écrit un texte aussi gros que possible dans un cadre centré sur (cx, cy) :
+// on part de `taille` et on réduit jusqu'à ce que tout tienne. Les lettres
+// peuvent être resserrées en largeur (jusqu'à SERRAGE) : sur le plateau vu
+// d'un téléphone, c'est la hauteur des lettres qui les rend lisibles.
+const SERRAGE = 0.72;
 function ecrireLignes(ctx, texte, cx, cy, largeurMax, hauteurMax, taille, graisse) {
-  // Réduit la police jusqu'à ce que le texte tienne dans le cadre.
   for (let t = taille; t >= 12; t -= 2) {
     ctx.font = (graisse || 600) + ' ' + t + 'px Fredoka, system-ui, sans-serif';
-    const mots = texte.split(' ');
     const lignes = [];
     let ligne = '';
-    for (const m of mots) {
+    for (const m of texte.split(' ')) {
       const essai = ligne ? ligne + ' ' + m : m;
-      if (ctx.measureText(essai).width > largeurMax && ligne) { lignes.push(ligne); ligne = m; } else ligne = essai;
+      if (ctx.measureText(essai).width * SERRAGE > largeurMax && ligne) { lignes.push(ligne); ligne = m; } else ligne = essai;
     }
     if (ligne) lignes.push(ligne);
-    const trop = lignes.some(l => ctx.measureText(l).width > largeurMax);
-    if ((lignes.length * t * 1.12 <= hauteurMax && !trop) || t === 12) {
-      const y0 = cy - (lignes.length - 1) * t * 0.56;
-      lignes.forEach((l, n) => ctx.fillText(l, cx, y0 + n * t * 1.12));
+    const large = Math.max(...lignes.map(l => ctx.measureText(l).width));
+    if ((lignes.length * t * 1.0 <= hauteurMax && large * SERRAGE <= largeurMax) || t === 12) {
+      ctx.save();
+      ctx.translate(cx, cy - (lignes.length - 1) * t * 0.5);
+      ctx.scale(Math.min(1, largeurMax / large), 1);
+      lignes.forEach((l, n) => ctx.fillText(l, 0, n * t));
+      ctx.restore();
       return;
     }
   }
@@ -2124,6 +2130,17 @@ const ICONES_CASES = {
   depart: '➜', caisse: '📦', chance: '❓', taxe: '💰', gare: '🚏', compagnie: '🍷',
   prison: '🔒', parc: '🌳', allez_prison: '👮',
 };
+
+// Noms raccourcis sur la case seulement : la fiche (toucher la case) garde le nom complet.
+const NOMS_COURTS = {
+  'Caisse de communauté': 'Caisse', 'Impôt sur le revenu': 'Impôts',
+  'La Cave de la Grand Rue': 'Cave Grand Rue', "L'Île au Tison / Guinguette Pictave": "L'Île au Tison",
+};
+function ecrirePrix(ctx, prix, x, y, type) {
+  ctx.fillStyle = type === 'taxe' ? '#c4362c' : '#2b2622';
+  ctx.font = '700 36px Fredoka, sans-serif';
+  ctx.fillText(prix, x, y);
+}
 
 function textureCase(k) {
   const c = PP_CASES[k], g = geoCase(k);
@@ -2161,35 +2178,43 @@ function textureCase(k) {
     ctx.font = '84px serif';
     ctx.fillText(EMO, W / 2, H * 0.4);
     ctx.fillStyle = '#2b2622';
-    ecrireLignes(ctx, c.type === 'prison' ? 'Prison · Simple visite' : c.nom, W / 2, H * 0.72, W - 24, H * 0.24, 34, 700);
+    ecrireLignes(ctx, { prison: 'Prison', allez_prison: 'En prison' }[c.type] || c.nom, W / 2, H * 0.72, W - 24, H * 0.24, 62, 700);
     if (c.type === 'depart') {
       ctx.fillStyle = '#2e9a55';
-      ctx.font = '700 28px Fredoka, sans-serif';
+      ctx.font = '700 40px Fredoka, sans-serif';
       ctx.fillText('+' + PP_SALAIRE + ' €', W / 2, H * 0.9);
     }
     return cv;
   }
 
   const prix = c.prix ? c.prix + ' €' : (c.montant ? c.montant + ' €' : '');
+  const nom = NOMS_COURTS[c.nom] || c.nom;
   const icone = c.type === 'propriete' ? null : ICONES_CASES[c.type];
-  // Les cases en longueur (colonnes de gauche et de droite) sont plus larges
-  // que hautes : l'icône et le texte s'y mettent côte à côte.
   const enLargeur = zw > zh;
-  if (icone && !enLargeur) {
-    ctx.font = Math.round(Math.min(zw, zh) * 0.34) + 'px serif';
-    ctx.fillText(icone, cx, zy + zh * 0.26);
-    ecrireLignes(ctx, c.nom, cx, zy + zh * 0.6, zw - marge * 2, zh * 0.28, 28, 700);
-  } else if (icone) {
-    ctx.font = Math.round(zh * 0.42) + 'px serif';
-    ctx.fillText(icone, zx + zh * 0.4, zy + zh * 0.5);
-    ecrireLignes(ctx, c.nom, zx + zh * 0.8 + (zw - zh * 0.8) / 2, zy + zh * 0.4, zw - zh * 0.8 - marge, zh * 0.55, 28, 700);
+  if (c.type === 'propriete') {
+    // Le prix va dans la bande de couleur : le nom garde toute la case. Les
+    // maisons s'y posent plus tard, quand le prix d'achat ne sert plus.
+    ctx.save();
+    if (g.cote === 'bas') ctx.translate(W / 2, H * 0.11);
+    else if (g.cote === 'haut') ctx.translate(W / 2, H * 0.89);
+    else { ctx.translate(W * (g.cote === 'gauche' ? 0.89 : 0.11), H / 2); ctx.rotate(-Math.PI / 2); }
+    ctx.font = '700 42px Fredoka, sans-serif';
+    ctx.fillStyle = ['bleu_clair', 'orange', 'jaune', 'vert'].includes(c.groupe) ? '#2b2622' : '#ffffff';
+    ctx.fillText(prix, 0, 2);
+    ctx.restore();
+    ecrireLignes(ctx, nom, cx, zy + zh / 2, zw - marge * 2, zh - marge * 2, 76, 700);
+  } else if (enLargeur) {
+    // Cases en longueur (colonnes de gauche et de droite) : icône et texte côte à côte.
+    ctx.font = Math.round(zh * 0.4) + 'px serif';
+    ctx.fillText(icone, zx + zh * 0.27, zy + zh * 0.5);
+    const tx = zx + zh * 0.52, tw = zw - zh * 0.52 - marge;
+    ecrireLignes(ctx, nom, tx + tw / 2, zy + zh * (prix ? 0.36 : 0.5), tw, zh * (prix ? 0.6 : 0.88), 64, 700);
+    if (prix) ecrirePrix(ctx, prix, tx + tw / 2, zy + zh * 0.83, c.type);
   } else {
-    ecrireLignes(ctx, c.nom, cx, zy + zh * (enLargeur ? 0.4 : 0.42), zw - marge * 2, zh * 0.6, 34, 700);
-  }
-  if (prix) {
-    ctx.fillStyle = c.type === 'taxe' ? '#c4362c' : '#2b2622';
-    ctx.font = '700 28px Fredoka, sans-serif';
-    ctx.fillText(prix, enLargeur && icone ? zx + zh * 0.8 + (zw - zh * 0.8) / 2 : cx, zy + zh * (enLargeur ? 0.82 : 0.88));
+    ctx.font = Math.round(zw * 0.38) + 'px serif';
+    ctx.fillText(icone, cx, zy + zh * 0.2);
+    ecrireLignes(ctx, nom, cx, zy + zh * (prix ? 0.57 : 0.66), zw - marge * 2, zh * (prix ? 0.42 : 0.56), 64, 700);
+    if (prix) ecrirePrix(ctx, prix, cx, zy + zh * 0.88, c.type);
   }
   return cv;
 }
@@ -2266,7 +2291,7 @@ function creerPlateau() {
     const g = geoCase(k);
     const tex = new THREE.CanvasTexture(textureCase(k));
     tex.colorSpace = THREE.SRGBColorSpace;
-    tex.anisotropy = 4;
+    tex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
     const tuile = new THREE.Mesh(new THREE.PlaneGeometry(g.l, g.p), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.9 }));
     tuile.rotation.x = -Math.PI / 2;
     tuile.position.set(g.x, Y_PLATEAU + 0.004, g.z);
@@ -2329,6 +2354,14 @@ function creerPlateau() {
   }
 }
 creerPlateau();
+// Au premier passage, la police arrive souvent après le dessin des cases :
+// on les redessine alors avec elle (sinon les noms restent en police système).
+if (document.fonts && !document.fonts.check('700 40px Fredoka')) {
+  document.fonts.load('700 40px Fredoka').then(polices => {
+    if (!polices.length) return;
+    tuiles.forEach((t, k) => { t.material.map.image = textureCase(k); t.material.map.needsUpdate = true; });
+  }).catch(() => { /* police indisponible : les noms restent en police système */ });
+}
 
 // Les deux paquets, sur les emplacements dessinés au centre (à 27 % et
 // 73 % de sa largeur, en diagonale).
