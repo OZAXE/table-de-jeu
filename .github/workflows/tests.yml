@@ -1,6 +1,7 @@
 # Vérifications automatiques du site : sur chaque pull request et à chaque arrivée sur main,
 # les tests navigateur du serveur (dépôt kinito-serveur, main) sont joués sur les pages de ce dépôt.
-name: Tests
+# Pour info : un échec met la vérification en rouge, mais la fusion ne l'attend pas (voir CLAUDE.md).
+name: Navigateur (pour info)
 
 on:
   pull_request:
@@ -25,11 +26,9 @@ jobs:
       - run: node tests/lien_essai.mjs
 
   navigateur:
-    name: Navigateur (${{ matrix.test }}, pour info)
+    name: Navigateur (${{ matrix.test }})
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    # Pour info le temps de vérifier leur fiabilité sur GitHub : un échec s'affiche sans bloquer.
-    continue-on-error: true
     strategy:
       fail-fast: false
       matrix:
