@@ -74,7 +74,7 @@
   /* La carte secrète : on la touche pour la retourner. */
   .secret {
     position: relative; display: grid; place-items: center; text-align: center; gap: 8px; min-height: 190px; padding: 18px;
-    border-radius: 18px; cursor: pointer; user-select: none;
+    border-radius: 18px; cursor: pointer; user-select: none; -webkit-user-select: none;
     background: repeating-linear-gradient(45deg, rgba(233, 196, 106, 0.08) 0 12px, transparent 12px 24px), linear-gradient(160deg, #18204a, #0b1030);
     border: 1px solid var(--or); box-shadow: 0 0 30px rgba(233, 196, 106, 0.15);
   }
@@ -529,7 +529,7 @@
     champ.dataset.garder = '1';
     l.append(champ,
       bouton('Valider', () => {
-        const n = champ.value.split(/\s+/).join(' ').trim();
+        const n = Soiree.propre(champ.value);
         if (!n || n === p.nom) { dessiner(); return; }
         envoyer({ type: 'rcp_renommer', qui: p.nom, nom: n });
         dessiner();
@@ -560,7 +560,7 @@
     champ.dataset.garder = '1';
     l.append(champ,
       bouton('Valider', () => {
-        const n = champ.value.split(/\s+/).join(' ').trim();
+        const n = Soiree.propre(champ.value);
         if (!n || egal(n, monNom) && n === monNom) { dessiner(); return; }
         envoyer({ type: 'rcp_renommer', nom: n });
       }),
