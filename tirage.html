@@ -148,6 +148,12 @@
   let etat = null, moi = null, couches = null;
   let ws = null, tentatives = 0, minuteur = null, dernierSignal = 0;
   let editionBadge = false, secretOuvert = false;
+  // Prénom sous lequel ce téléphone est inscrit au tirage : si le prénom change ailleurs
+  // (accueil), on propose de suivre plutôt que de créer un doublon.
+  const CLE_INSCRIT = 'shield.tirage.nom';
+  let renommerVers = null;
+  function lireInscrit() { try { return JSON.parse(localStorage.getItem(CLE_INSCRIT) || 'null'); } catch (e) { return null; } }
+  function ecrireInscrit(n) { try { localStorage.setItem(CLE_INSCRIT, JSON.stringify(n)); } catch (e) { /* tant pis */ } }
 
   function el(balise, attrs, texte) {
     const e = document.createElement(balise);
@@ -302,7 +308,21 @@
         dessiner();
         return;
       case 'rcp_etat': etat = msg; dessiner(); return;
-      case 'rcp_moi': moi = msg; dessiner(); return;
+      case 'rcp_moi':
+        moi = msg;
+        if (!moi.inscrit && moi.renomme_en) {
+          // Prénom changé entre-temps (par l'organisateur, ou sur un autre téléphone) : on suit.
+          adopterPrenom(moi.renomme_en, null, true);
+          return;
+        }
+        if (moi.inscrit) {
+          ecrireInscrit(moi.nom);
+          if (renommerVers) { const n = renommerVers; renommerVers = null; envoyer({ type: 'rcp_renommer', nom: n }); }
+        }
+        dessiner();
+        return;
+      case 'rcp_renomme': adopterPrenom(msg.nom, msg.par); return;
+      case 'rcp_info': elErreur.textContent = msg.message; setTimeout(() => { elErreur.textContent = ''; }, 5000); return;
       case 'rcp_erreur': elErreur.textContent = msg.message || 'Action refusée.'; setTimeout(() => { elErreur.textContent = ''; }, 6000); return;
       case 'rcp_tirage_fait': secretOuvert = false; Fete.confettis({ duree: 2500 }); return;
       case 'rcp_tirage_annule': secretOuvert = false; return;
@@ -315,6 +335,7 @@
   function dessiner() {
     if (!tirage) return;
     // Pendant qu'on écrit dans l'éditeur du badge, on ne redessine pas tout (le champ perdrait la main).
+    if (document.activeElement && document.activeElement.dataset && document.activeElement.dataset.garder) { majParticipants(); return; }
     if (document.activeElement && document.activeElement.closest && document.activeElement.closest('.editeur-badge')) {
       majParticipants();
       return;
@@ -323,9 +344,12 @@
     if (couches === null) { carte().appendChild(el('p', {}, 'Connexion au tirage ' + tirage.code + '…')); return; }
     if (!etat) return sansTirage();
     if (etat.phase === 'fermee') return sansTirage();
+    const ancien = lireInscrit();
     if (moi && moi.inscrit) {
       if (etat.phase !== 'inscription') secret();
       monBadge();
+    } else if (ancien && !egal(ancien, monNom) && (etat.participants || []).some((p) => egal(p.nom, ancien))) {
+      prenomChange(ancien);
     } else if (etat.phase === 'inscription') {
       rejoindre();
     } else {
@@ -421,7 +445,7 @@
     c.appendChild(s);
   }
 
-  // « Pompier » -> « pompier », mais « DJ » reste « DJ ».
+  // Première lettre en minuscule, sauf pour un sigle (deux majuscules au début).
   function enMinuscule(t) { return /^.[A-ZÀ-Ý]/.test(t) ? t : t.charAt(0).toLowerCase() + t.slice(1); }
 
   function decouvrir() {
@@ -482,6 +506,70 @@
     })();
   }
 
+  // Le tirage a suivi un changement de prénom : ce téléphone prend le nouveau (jeux compris) et se reconnecte avec.
+  function adopterPrenom(nouveau, par, entreTemps) {
+    monNom = Soiree.definirNom(nouveau) || nouveau;
+    ecrireInscrit(monNom);
+    seConnecter();
+    // Après la reconnexion (qui efface les messages) : on confirme.
+    setTimeout(() => {
+      elErreur.textContent = (par ? par + ' t’a renommé : tu t’appelles maintenant '
+        : entreTemps ? 'Ton prénom a été changé dans le tirage : tu t’appelles maintenant ' : 'C’est fait : tu t’appelles maintenant ') +
+        monNom + ', ton tirage est gardé.';
+      setTimeout(() => { elErreur.textContent = ''; }, 6000);
+    }, 800);
+  }
+
+  // L'organisateur corrige le prénom de quelqu'un (faute de frappe, surnom…).
+  function renommerParticipant(p) {
+    const c = carte('✏️ Renommer ' + p.nom);
+    const l = el('div', { className: 'ligne' });
+    const champ = el('input', { type: 'text', maxLength: 16, value: p.nom, placeholder: 'Nouveau prénom' });
+    champ.setAttribute('aria-label', 'Nouveau prénom de ' + p.nom);
+    champ.dataset.garder = '1';
+    l.append(champ,
+      bouton('Valider', () => {
+        const n = champ.value.split(/\s+/).join(' ').trim();
+        if (!n || n === p.nom) { dessiner(); return; }
+        envoyer({ type: 'rcp_renommer', qui: p.nom, nom: n });
+        dessiner();
+      }),
+      bouton('Annuler', () => dessiner(), 'discret'));
+    c.appendChild(l);
+    c.appendChild(el('p', { className: 'note' }, 'Sa place, son badge et son tirage restent les mêmes. Son téléphone prend le nouveau prénom tout seul.'));
+    c.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    champ.focus();
+  }
+
+  // Inscrit sous « ancien », ce téléphone s'appelle maintenant autrement.
+  function prenomChange(ancien) {
+    const c = carte('Tu as changé de prénom ?');
+    c.appendChild(el('p', {}, 'Tu es inscrit au tirage sous « ' + ancien + ' », mais ce téléphone t’appelle maintenant « ' + monNom + ' ».'));
+    const l = el('div', { className: 'ligne' });
+    l.append(
+      bouton('Passer à « ' + monNom + ' » dans le tirage', () => { renommerVers = monNom; monNom = ancien; seConnecter(); }),
+      bouton('Garder « ' + ancien + ' »', () => { monNom = Soiree.definirNom(ancien) || ancien; seConnecter(); }, 'discret'));
+    c.appendChild(l);
+    c.appendChild(el('p', { className: 'note' }, 'Ton badge, ton receveur et ta place restent les mêmes dans les deux cas.'));
+  }
+
+  function changerPrenom(c) {
+    const l = el('div', { className: 'ligne' });
+    const champ = el('input', { type: 'text', maxLength: 16, value: monNom, placeholder: 'Nouveau prénom' });
+    champ.setAttribute('aria-label', 'Nouveau prénom');
+    champ.dataset.garder = '1';
+    l.append(champ,
+      bouton('Valider', () => {
+        const n = champ.value.split(/\s+/).join(' ').trim();
+        if (!n || egal(n, monNom) && n === monNom) { dessiner(); return; }
+        envoyer({ type: 'rcp_renommer', nom: n });
+      }),
+      bouton('Annuler', () => dessiner(), 'discret'));
+    c.appendChild(l);
+    c.appendChild(el('p', { className: 'note' }, 'Ton badge, ton receveur et ta place dans le tirage restent les mêmes. Le nouveau prénom sert aussi dans les jeux.'));
+    champ.focus();
+  }
+
   function monBadge() {
     const c = carte('Ton badge d’employé');
     const zone = el('div', { className: 'zone-badge' });
@@ -495,6 +583,7 @@
     if (!editionBadge) {
       const l = el('div', { className: 'ligne' });
       l.appendChild(bouton('Modifier mon badge', () => { editionBadge = true; dessiner(); }, 'discret'));
+      l.appendChild(bouton('Changer de prénom', () => { l.remove(); changerPrenom(c); }, 'discret'));
       if (etat.phase === 'inscription') {
         l.appendChild(bouton('Me retirer du tirage', () => Soiree.confirmer('Te retirer du tirage ?', 'Me retirer', 'Rester')
           .then((ok) => { if (ok) envoyer({ type: 'rcp_quitter' }); }), 'danger'));
@@ -536,6 +625,12 @@
       if (p.hote) extras.push('👑');
       if (etat.phase !== 'inscription' && p.vu) extras.push('✓');
       if (extras.length) ligne.appendChild(el('span', { className: 'etat' }, extras.join(' ')));
+      if (moi && moi.hote) {
+        const crayon = bouton('✏️', () => renommerParticipant(p), 'discret');
+        crayon.title = 'Renommer ' + p.nom;
+        crayon.setAttribute('aria-label', 'Renommer ' + p.nom);
+        ligne.appendChild(crayon);
+      }
       if (moi && moi.hote && etat.phase === 'inscription' && !p.hote) {
         ligne.appendChild(bouton('✕', () => Soiree.confirmer('Retirer ' + p.nom + ' du tirage ?', 'Retirer', 'Non')
           .then((ok) => { if (ok) envoyer({ type: 'rcp_exclure', nom: p.nom }); }), 'discret'));
