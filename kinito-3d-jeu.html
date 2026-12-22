@@ -914,7 +914,8 @@ function pomper() {
     if (animationEnCours || !gobeletArrive) { setTimeout(attendre, 100); return; }
     const tache = fileActions.shift();
     setTimeout(() => {
-      tache.fn();
+      // Une action qui échoue ne doit pas arrêter la file : l'écran resterait figé.
+      try { tache.fn(); } catch (e) { console.error(e); }
       pompeActive = false;
       pomper();
     }, tache.delai);
@@ -1830,10 +1831,8 @@ function demarrerScene(noms) {
 // =====================================================================
 const clock = new THREE.Clock();
 
-function animer() {
-  requestAnimationFrame(animer);
-  const dt = Math.min(clock.getDelta(), 0.033);
-
+// Les dés, le gobelet et l'annonce avancent de dt secondes.
+function avancer(dt) {
   // --- physique des dés ---
   if (enLancer) {
     rollTimer += dt;
@@ -1905,6 +1904,14 @@ function animer() {
     annonceSprite.position.set(0, 1.45 + Math.min(k, 0.5) * 0.3, 0);
     if (k >= D) { annonceSprite.visible = false; annonceAnim = null; }
   }
+}
+
+function animer() {
+  requestAnimationFrame(animer);
+  const dt = Math.min(clock.getDelta(), 0.033);
+  // Au retour d'une veille, les coups en retard défilent vite (par petits pas,
+  // pour la physique des dés) : sinon l'écran reste des tours derrière la table.
+  for (let pas = fileActions.length > 3 ? 4 : 1; pas > 0; pas--) avancer(dt);
 
   // --- caméra ---
   camera.position.lerp(camObjectifPos, CAM_VITESSE);
