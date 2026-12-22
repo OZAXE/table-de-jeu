@@ -134,8 +134,14 @@
   button:disabled { opacity: 0.45; cursor: default; transform: none; }
   input[type=text], select, textarea {
     border-radius: 12px; border: 1px solid var(--bord); background: rgba(0, 0, 0, 0.3); color: var(--texte);
-    padding: 9px 11px; font: 500 0.93rem 'Outfit', sans-serif; min-width: 0;
+    padding: 9px 11px; font: 500 1rem 'Outfit', sans-serif; min-width: 0;
   }
+  /* flèche dessinée : sans cela, Safari peut garder son menu blanc et rendre le texte illisible */
+  select {
+    -webkit-appearance: none; appearance: none; padding-right: 32px;
+    background: rgba(0, 0, 0, 0.3) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23bbb' stroke-width='2'/%3E%3C/svg%3E") no-repeat right 12px center;
+  }
+  select option { color: #111; background: #fff; }
   textarea { width: 100%; min-height: 70px; resize: vertical; }
   label.case { display: inline-flex; align-items: center; gap: 6px; font-size: 0.85rem; padding: 5px 9px; border: 1px solid var(--bord); border-radius: 999px; }
   .etiquette { color: var(--doux); font-size: 0.74rem; text-transform: uppercase; letter-spacing: 0.06em; margin: 10px 0 5px; }
@@ -531,6 +537,26 @@
     }
   }
 
+  // ---------------- Hôte parti : un inscrit reprend la main ----------------
+  let hoteAbsent = false;
+  async function verifierHote() {
+    const utile = !document.hidden && etat && moi && moi.inscrit && !moi.hote && (etat.phase === 'lobby' || etat.phase === 'fin');
+    const absent = utile ? await Soiree.hoteAbsent(etat.hote, s.code, s.serveur) : false;
+    if (absent !== hoteAbsent) { hoteAbsent = absent; afficher(); }
+  }
+  setInterval(verifierHote, 10000);
+  function repriseMain() {
+    if (!hoteAbsent || !moi || !moi.inscrit || moi.hote) return;
+    const c = carte(etat.hote + ' n’est plus là');
+    c.appendChild(el('p', {}, 'Tu peux devenir l’hôte à sa place, pour lancer ou fermer la partie.'));
+    const l = el('div', { className: 'ligne' });
+    const b = el('button', { type: 'button' }, 'Reprendre la main');
+    b.addEventListener('click', () => Soiree.confirmer('Devenir l’hôte à la place de ' + etat.hote + ' ?', 'Reprendre la main', 'Non')
+      .then((ok) => { if (ok) envoyer({ type: 'enq_main' }); }));
+    l.appendChild(b);
+    c.appendChild(l);
+  }
+
   // ---------------- Cadre : bandeau et onglets ----------------
   function cacherCadre() {
     ecran.textContent = '';
@@ -559,7 +585,7 @@
   function afficher() {
     // On ne redessine pas un écran identique : un appui long ou une saisie
     // en cours ne doivent pas être interrompus.
-    const cle = JSON.stringify([couches.includes('enq'), etat && Object.assign({}, etat, { maintenant: 0 }), moi, pack && pack.id, onglet]);
+    const cle = JSON.stringify([couches.includes('enq'), etat && Object.assign({}, etat, { maintenant: 0 }), moi, pack && pack.id, onglet, hoteAbsent]);
     if (cle === rendu) return;
     if (appuiRole) { rendreApresRole = true; return; }   // on redessinera quand le doigt sera levé
     rendu = cle;
@@ -572,6 +598,7 @@
     elAide.classList.toggle('masque', !(couches.includes('enq') && etat && pack));
     if (!couches.includes('enq') || !etat) ecranAucune();
     else if (pack && moi) ({ lobby: ecranLobby, ouverture: ecranOuverture, enquete: ecranEnquete, fin: ecranFin }[etat.phase] || ecranAucune)();
+    if (couches.includes('enq') && etat && pack && moi && (etat.phase === 'lobby' || etat.phase === 'fin')) repriseMain();
     ecran.scrollTop = defilement;
     if (dossierOuvert) rendreDossier();
     reglesPremiereFois();
@@ -1684,6 +1711,15 @@
         element('armes', f.solution.arme) + ' · ' + element('lieux', f.solution.lieu)));
       c.appendChild(el('p', { className: 'recit' }, f.recit));
       (f.recap.gorgees || []).forEach((g) => c.appendChild(el('p', { style: 'margin-top:8px;color:var(--texte)' }, '🍺 ' + g.qui + ' ' + g.action + ' ' + unite(g.nombre) + '.')));
+      if (moi.hote) {
+        // Sans ça, aucune autre enquête ne pouvait s'ouvrir dans la même soirée.
+        const l = el('div', { className: 'ligne' }); l.style.marginTop = '14px';
+        const b = el('button', { type: 'button', className: 'discret' }, 'Fermer cette enquête');
+        b.addEventListener('click', () => demander('Fermer cette enquête pour tout le monde ? Le récapitulatif disparaît, et une nouvelle enquête peut être ouverte.', 'Fermer')
+          .then((ok) => { if (ok) envoyer({ type: 'enq_annuler' }); }));
+        l.appendChild(b);
+        c.appendChild(l);
+      }
     } else {
       const a = carte('Accusations');
       if (!f.recap.accusations.length) a.appendChild(el('p', {}, 'Aucune accusation.'));

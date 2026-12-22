@@ -263,7 +263,8 @@ export function creerSalon(o) {
       : 'En attente de joueurs...'));
     const note = a.note && a.note(n);
     if (note) p.appendChild(aide(note));
-    if (!createur) { p.appendChild(aide(a.invite)); return; }
+    // Créateur parti : le premier de la liste prend la main, sinon plus personne ne pourrait lancer.
+    if (!createur && !(n && o.moi() === 0)) { p.appendChild(aide(a.invite)); return; }
 
     if (a.reglages) a.reglages(p, n, panneauAttente);
     const trop = !!o.joueursMax && n > o.joueursMax;

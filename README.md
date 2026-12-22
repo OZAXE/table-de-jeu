@@ -60,6 +60,10 @@ passent par `Soiree.appelReveil(url, surAttente)`, qui réessaie jusqu'à 90 s e
   `salon.demarrer()`. Une correction s'y fait UNE fois pour tous les jeux.
 - Toutes les pages 3D l'utilisent ; un nouveau jeu 3D part donc de `creerSalon`. Le Gribouillophone
   (`telephone-jeu.html`, 2D) a ses propres écrans et n'utilise que `commun/lien.js`.
+- Créateur parti de la salle d'attente : le premier joueur de la liste reçoit le bouton de lancement.
+- Prénoms : `Soiree.propre` nettoie partout pareil (16 caractères, émojis entiers, `/` devient `-`, ni vide ni fait que de points).
+- Enquête et Bingo, hôte parti : `Soiree.hoteAbsent` fait apparaître « Reprendre la main » chez les autres inscrits.
+- iPhone : un champ de saisie fait 16 px au moins, sinon Safari zoome sur la page ; `user-select` s'écrit aussi avec `-webkit-`.
 
 ## L'accueil (`index.html`, onglet Jeux)
 Une carte compacte par jeu : photo `icons/jeux/<jeu>.webp`, une phrase, nombre de joueurs. Un nouveau jeu =

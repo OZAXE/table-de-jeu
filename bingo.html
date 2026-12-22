@@ -57,8 +57,14 @@
   button:active:not(:disabled) { transform: scale(0.97); }
   input, select, textarea {
     width: 100%; border-radius: 12px; border: 1px solid var(--bord); background: rgba(0, 0, 0, 0.3); color: var(--texte);
-    padding: 10px 12px; font: 500 0.95rem 'Outfit', sans-serif;
+    padding: 10px 12px; font: 500 1rem 'Outfit', sans-serif;
   }
+  /* flèche dessinée : sans cela, Safari peut garder son menu blanc et rendre le texte illisible */
+  select {
+    -webkit-appearance: none; appearance: none; padding-right: 32px;
+    background: rgba(0, 0, 0, 0.3) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23bbb' stroke-width='2'/%3E%3C/svg%3E") no-repeat right 12px center;
+  }
+  select option { color: #111; background: #fff; }
   textarea { min-height: 120px; resize: vertical; line-height: 1.4; }
   label.champ { display: grid; gap: 6px; margin-top: 12px; font-size: 0.85rem; color: var(--doux); }
   .puces { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -74,7 +80,7 @@
     position: relative; aspect-ratio: 1; border-radius: 14px; padding: 6px; cursor: pointer; overflow: hidden;
     display: flex; align-items: center; justify-content: center; text-align: center;
     background: var(--surface); border: 1px solid var(--bord); color: var(--texte);
-    font: 500 0.78rem/1.18 'Outfit', sans-serif; white-space: normal; hyphens: auto; overflow-wrap: break-word; user-select: none;
+    font: 500 0.78rem/1.18 'Outfit', sans-serif; white-space: normal; hyphens: auto; overflow-wrap: break-word; user-select: none; -webkit-user-select: none;
     transition: background 0.2s ease, border-color 0.2s ease, transform 0.12s ease;
   }
   .t3 .case { font-size: 0.92rem; }
@@ -176,6 +182,8 @@
   const monNom = Soiree.nom();
   let etat = null, moi = null, couches = [], ecart = 0;
   let ws = null, tentatives = 0, minuteur = null, dernierSignal = 0, dernierJournal = null;
+  let refuse = false;            // « Je ne joue pas » : on ne l'inscrit plus d'office
+  let brouillonCases = null;     // cases de l'hôte en cours de saisie, pas encore enregistrées
   const votesLocaux = {};        // vote en cours (affichage immédiat avant le retour du serveur)
 
   function el(balise, attrs, texte) {
@@ -199,7 +207,11 @@
   const pluriel = (n, mot) => n + ' ' + mot + (n > 1 && !/s$/.test(mot) ? 's' : '');
   function heure(t) { const d = new Date((t + ecart) * 1000); return d.getHours() + 'h' + String(d.getMinutes()).padStart(2, '0'); }
   function duree(sec) { sec = Math.max(0, Math.ceil(sec)); return sec >= 60 ? Math.floor(sec / 60) + ' min ' + String(sec % 60).padStart(2, '0') + ' s' : sec + ' s'; }
-  function envoyer(m) { if (ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(m)); }
+  function envoyer(m) {
+    if (!ws || ws.readyState !== WebSocket.OPEN) return false;
+    ws.send(JSON.stringify(m));
+    return true;
+  }
 
   let toastMinuteur = null;
   function toast(texte, genre, ms) {
@@ -237,7 +249,7 @@
     const socket = new WebSocket(url);
     ws = socket;
     dernierSignal = Date.now();
-    socket.onopen = () => { if (ws !== socket) return; tentatives = 0; elErreur.textContent = ''; if (Soiree.modeTest) Soiree.modeTest('bingo'); };
+    socket.onopen = () => { if (ws !== socket) return; tentatives = 0; elErreur.textContent = ''; if (boutonBingo) delete boutonBingo.dataset.envoye; if (Soiree.modeTest) Soiree.modeTest('bingo'); };
     socket.onmessage = (e) => { if (ws !== socket) return; dernierSignal = Date.now(); recevoir(JSON.parse(e.data), socket); };
     socket.onclose = () => { if (ws === socket) reconnecter(); };
   }
@@ -275,11 +287,11 @@
         ecart = Date.now() / 1000 - msg.maintenant;
         signalerJournal(msg.journal || []);
         etat = msg;
-        if (moi && moi.inscrit === false && etat.phase !== 'fin') envoyer({ type: 'bng_rejoindre' });
+        if (!refuse && moi && moi.inscrit === false && etat.phase !== 'fin') envoyer({ type: 'bng_rejoindre' });
         afficher();
         return;
       case 'bng_moi':
-        if (!moi && !msg.inscrit && etat && (etat.phase === 'lobby' || etat.phase === 'jeu')) envoyer({ type: 'bng_rejoindre' });
+        if (!refuse && !moi && !msg.inscrit && etat && (etat.phase === 'lobby' || etat.phase === 'jeu')) envoyer({ type: 'bng_rejoindre' });
         if (msg.jury && (!moi || !moi.jury || moi.jury.id !== msg.jury.id)) vibrer([60, 60, 60]);
         moi = msg;
         afficher();
@@ -306,6 +318,26 @@
     }
   }
 
+  // ---------------- Hôte parti : un inscrit reprend la main ----------------
+  let hoteAbsent = false;
+  async function verifierHote() {
+    const utile = !document.hidden && etat && moi && moi.inscrit && !moi.hote && etat.phase !== 'fermee';
+    const absent = utile ? await Soiree.hoteAbsent(etat.hote, s.code, s.serveur) : false;
+    if (absent !== hoteAbsent) { hoteAbsent = absent; afficher(); }
+  }
+  setInterval(verifierHote, 10000);
+  function repriseMain() {
+    if (!hoteAbsent || !moi || !moi.inscrit || moi.hote) return;
+    const c = carte(etat.hote + ' n’est plus là');
+    c.appendChild(el('p', {}, 'Tu peux devenir l’hôte à sa place, pour lancer ou fermer la partie.'));
+    const l = el('div', { className: 'ligne' });
+    const b = el('button', { type: 'button' }, 'Reprendre la main');
+    b.addEventListener('click', () => Soiree.confirmer('Devenir l’hôte à la place de ' + etat.hote + ' ?', 'Reprendre la main', 'Non')
+      .then((ok) => { if (ok) envoyer({ type: 'bng_main' }); }));
+    l.appendChild(b);
+    c.appendChild(l);
+  }
+
   // Notification discrète aux autres (BINGO validé ou refusé chez quelqu'un).
   function signalerJournal(journal) {
     const dernier = journal.length ? journal[journal.length - 1].id : 0;
@@ -319,14 +351,19 @@
   // ---------------- Affichage ----------------
   let tic = null;
   function afficher() {
+    // La salle d'attente se redessine à chaque arrivée : le champ en cours de saisie garde son texte et la main.
+    const actif = document.activeElement && ecran.contains(document.activeElement) && document.activeElement.id ? document.activeElement : null;
+    const garde = actif && { id: actif.id, valeur: actif.value, debut: actif.selectionStart, fin: actif.selectionEnd };
     ecran.textContent = '';
     besoinBouton = besoinJury = false;
     elScore.textContent = '';
-    try { dessiner(); } finally {
+    try { dessiner(); if (couches.includes('bng') && etat) repriseMain(); } finally {
       // Le bouton BINGO et la fenêtre du jury restent les mêmes d'un rafraîchissement
       // à l'autre (pas d'animation rejouée, pas de bouton qui saute sous le doigt).
       if (!besoinBouton && boutonBingo) { boutonBingo.remove(); boutonBingo = null; }
       if (!besoinJury && voileJury) { voileJury.remove(); voileJury = null; }
+      const champ = garde && document.getElementById(garde.id);
+      if (champ) { champ.value = garde.valeur; champ.focus(); champ.setSelectionRange(garde.debut, garde.fin); }
     }
   }
   let besoinBouton = false, besoinJury = false, boutonBingo = null, voileJury = null;
@@ -373,6 +410,8 @@
     regles();
   }
 
+  function rejoindre() { refuse = false; envoyer({ type: 'bng_rejoindre' }); }
+
   function salleAttente() {
     const hote = moi && moi.hote;
     const c = carte('Salle d’attente');
@@ -382,11 +421,11 @@
     c.appendChild(js);
     if (moi && !moi.inscrit) {
       const l = el('div', { className: 'ligne' });
-      l.appendChild(bouton('Je joue', () => envoyer({ type: 'bng_rejoindre' }), 'vert'));
+      l.appendChild(bouton('Je joue', rejoindre, 'vert'));
       c.appendChild(l);
     } else if (moi) {
       const l = el('div', { className: 'ligne' });
-      l.appendChild(bouton('Je ne joue pas', () => envoyer({ type: 'bng_quitter' }), 'discret'));
+      l.appendChild(bouton('Je ne joue pas', () => { refuse = true; envoyer({ type: 'bng_quitter' }); }, 'discret'));
       c.appendChild(l);
     }
     if (!hote) {
@@ -427,7 +466,7 @@
       sel.addEventListener('change', () => envoyer({ type: 'bng_config', plafond: Number(sel.value) }));
       lp.appendChild(sel);
       const lu = el('label', { className: 'champ' }, 'Unité de pénalité');
-      const u = el('input', { type: 'text', maxLength: 20, value: etat.unite });
+      const u = el('input', { type: 'text', id: 'unite-bingo', maxLength: 20, value: etat.unite });
       u.addEventListener('change', () => envoyer({ type: 'bng_config', unite: u.value }));
       lu.appendChild(u);
       r.appendChild(lp);
@@ -437,12 +476,18 @@
 
     const lc = el('label', { className: 'champ' }, 'Cases à vous (une par ligne, ' + etat.perso_max + ' max, ' + etat.perso_longueur + ' caractères)');
     const ta = el('textarea', { placeholder: 'Paul parle de son chat\nQuelqu’un dit « wesh »' });
-    ta.value = (moi.perso || []).join('\n');
+    ta.value = brouillonCases !== null ? brouillonCases : (moi.perso || []).join('\n');
+    ta.id = 'cases-perso';
+    ta.addEventListener('input', () => { brouillonCases = ta.value; });
     lc.appendChild(ta);
     r.appendChild(lc);
     r.appendChild(el('p', { className: 'note' }, 'Jusqu’à 3 par grille, tirées en priorité. Restez bienveillants : pas de case qui vise quelqu’un ou pousse à boire.'));
     const lr = el('div', { className: 'ligne' });
-    lr.appendChild(bouton('Enregistrer les cases', () => { envoyer({ type: 'bng_config', perso: ta.value.split('\n') }); toast('Cases enregistrées.', 'ok', 2000); }, 'discret'));
+    lr.appendChild(bouton('Enregistrer les cases', () => {
+      if (!envoyer({ type: 'bng_config', perso: ta.value.split('\n') })) { toast('Connexion perdue : réessaie dans un instant.', 'ko', 3000); return; }
+      brouillonCases = null;
+      toast('Cases enregistrées.', 'ok', 2000);
+    }, 'discret'));
     r.appendChild(lr);
 
     const l = el('div', { className: 'ligne' });
@@ -474,7 +519,7 @@
       const c = carte('Le bingo est en cours');
       c.appendChild(el('p', {}, 'Rejoins la partie : tu reçois ta grille tout de suite.'));
       const l = el('div', { className: 'ligne' });
-      l.appendChild(bouton('Je joue', () => envoyer({ type: 'bng_rejoindre' }), 'vert'));
+      l.appendChild(bouton('Je joue', rejoindre, 'vert'));
       c.appendChild(l);
       return classement();
     }
@@ -515,7 +560,7 @@
       besoinBouton = true;
       if (!boutonBingo) {
         boutonBingo = el('button', { type: 'button', className: 'bingo-bouton' });
-        boutonBingo.addEventListener('click', () => { boutonBingo.disabled = true; boutonBingo.dataset.envoye = '1'; envoyer({ type: 'bng_bingo' }); });
+        boutonBingo.addEventListener('click', () => { if (!envoyer({ type: 'bng_bingo' })) return; boutonBingo.disabled = true; boutonBingo.dataset.envoye = '1'; });
         flottants.appendChild(boutonBingo);
       }
       const texte = attente ? 'BINGO possible dans ' + duree(attente) : (moi.annonce === 'grille' ? '🏆 GRILLE PLEINE !' : '🎯 BINGO !');

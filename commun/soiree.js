@@ -62,8 +62,12 @@
       else localStorage.setItem(cle, JSON.stringify(valeur));
     } catch (e) { /* tant pis */ }
   }
+  // Le prénom voyage dans l'adresse de connexion : une barre « / » ou un prénom fait
+  // seulement de points n'y passe pas. On coupe par caractères entiers : un emoji
+  // coupé en deux rendait l'adresse illisible.
   function propre(nom) {
-    return String(nom || '').replace(/\s+/g, ' ').trim().slice(0, 16);
+    const n = Array.from(String(nom || '').replace(/\s+/g, ' ').trim().replace(/\//g, '-')).slice(0, 16).join('').trim();
+    return /^\.*$/.test(n) || !/[^\s\u200b-\u200f\u2060\ufeff]/.test(n) ? '' : n;
   }
 
   // Bandeau discret en haut de l'écran, au-dessus de tout (scène 3D comprise).
@@ -401,6 +405,7 @@
   // pu rater l'annonce « salon_jeu » (connexion restée ouverte mais muette),
   // et la page croirait encore jouer à l'ancien jeu.
   let jeuDeLaPage = null;
+  let questionPosee = false;     // « Remplacer la partie ? » déjà à l'écran
 
   const Soiree = {
     JEUX,
@@ -411,6 +416,7 @@
     annonce,
 
     // --- Prénom ---
+    propre,
     nom() { return propre(lire(CLE_NOM)); },
     definirNom(nom) {
       nom = propre(nom);
@@ -513,6 +519,13 @@
         (nom ? '?nom=' + encodeURIComponent(nom) + (table ? '&table=' + encodeURIComponent(table) : '') : ''));
       return rep.json();
     },
+    // L'hôte d'un jeu en parallèle est-il parti de la soirée (ni table, ni page, ni accueil) ?
+    async hoteAbsent(hote, code, serveur) {
+      try {
+        const info = await Soiree.infoSoiree(code, serveur);
+        return !!info.existe && Array.isArray(info.presents) && !info.presents.some((x) => egal(x.nom, hote));
+      } catch (e) { return false; }
+    },
     async nouvelleTable(code, serveur) {
       const rep = await fetch(Soiree.http(serveur) + '/soiree/' + encodeURIComponent(code) + '/nouvelle-table');
       return rep.json();
@@ -585,14 +598,17 @@
         try {
           const info = await Soiree.info(s.table, s.serveur);
           if (info.existe && info.jeu && info.jeu !== jeuPage && JEUX[info.jeu]) {
+            if (questionPosee) return;      // double appui : une seule question
             const titre = JEUX[info.jeu].titre;
             const min = info.depuis ? Math.round(info.depuis / 60) : 0;
             const depuis = min >= 1 ? ' depuis ' + (min >= 60 ? Math.floor(min / 60) + ' h ' + String(min % 60).padStart(2, '0') : min + ' min') : '';
             const qui = (info.joueurs || []).length ? ' avec ' + info.joueurs.join(', ') : '';
+            questionPosee = true;
             const ok = await confirmer((info.fini ? 'La partie de ' + titre + ' est finie à ta table.\n'
               : '⚠️ Une partie de ' + titre + ' est en cours à ta table' + depuis + qui + '.\n') +
               'La remplacer par ' + (JEUX[jeuPage] || {}).titre + ' pour toute la table ?' +
               (info.fini ? '' : ' Elle sera perdue pour tout le monde.'), 'Remplacer', 'Garder ' + titre);
+            questionPosee = false;
             if (!ok) return;
             options = { remplacer: true };
           }

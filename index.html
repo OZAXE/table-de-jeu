@@ -708,7 +708,7 @@
   (function () {
     const interrupteur = document.getElementById('mode-fete');
     interrupteur.checked = Fete.active();
-    interrupteur.addEventListener('change', () => Fete.definir(interrupteur.checked ? 'oui' : 'non'));
+    interrupteur.addEventListener('change', () => Fete.basculer(interrupteur.checked));
 
     // Un sous-titre « soirée de boîte » sur chaque carte de jeu (visible seulement avec le thème).
     const parPage = { 'enquete.html': 'enquete', 'bingo.html': 'bingo', 'tirage.html': 'tirage' };
@@ -882,7 +882,7 @@
       contenu.appendChild(note);
     }
 
-    async function avecSoiree(s) {
+    async function avecSoiree(s, perime) {
       majLiens(s.table);
       contenu.textContent = '';
       const l1 = el('div', { className: 'ligne' });
@@ -947,6 +947,7 @@
 
       // Appli rouverte après une pause : le serveur s'est peut-être endormi.
       if (!await Soiree.attendreServeur(s.serveur, (sec) => { etat.textContent = Soiree.texteReveil(sec); })) {
+        if (perime()) return;
         etat.textContent = 'Serveur injoignable pour le moment.';
         return;
       }
@@ -957,11 +958,13 @@
         etat.textContent = 'Serveur injoignable pour le moment.';
         return;
       }
+      if (perime()) return;
       if (!info.existe) {
         // Le serveur a redémarré (mise à jour, mise en veille) et a oublié
         // les tables : on rouvre la soirée sous le même code.
         try {
           const r = await (await fetch(Soiree.http(s.serveur) + '/soiree/' + s.code + '/rouvrir')).json();
+          if (perime()) return;
           if (r.existe) {
             erreur.textContent = '';
             const n = el('p', { className: 'etat' }, 'Le serveur a redémarré : la soirée repart à vide, avec le même code et le même QR.');
@@ -1048,14 +1051,18 @@
     const signer = (tables) => JSON.stringify((tables || []).map((t) => [t.code, t.jeu, t.attente, t.joueurs]));
     // Quand ma table change de jeu pendant que je suis sur l'accueil, on me propose de suivre.
     const jeuVu = {};
+    let propose = false;       // une seule question à la fois
     async function proposerJeuTable(s, tables) {
+      if (propose) return;
       const t = (tables || []).find((x) => x.code === s.table);
       const cible = t && (t.jeu || t.attente);
       const avant = jeuVu[s.table];
       jeuVu[s.table] = cible || null;
       if (avant === undefined || !cible || cible === avant || !Soiree.JEUX[cible]) return;
       const j = Soiree.JEUX[cible];
+      propose = true;
       const ok = await Soiree.confirmer(j.icone + ' Ta table passe à ' + j.titre + (t.joueurs.length ? ' (' + t.joueurs.join(', ') + ')' : '') + '.\nTu la rejoins ?', 'Rejoindre', 'Plus tard');
+      propose = false;
       const encore = Soiree.actuelle();
       if (ok && encore && encore.table === s.table && prenomOk()) location.href = Soiree.lienJeu(cible, s.table);
     }
@@ -1118,11 +1125,15 @@
       }, 8000);
     }
 
+    // Une réponse lente du serveur ne doit pas écrire par-dessus un affichage plus récent
+    // (soirée quittée entre-temps, par exemple).
+    let affichage = 0;
     function afficher() {
       const s = Soiree.actuelle();
+      const numero = ++affichage;
       document.getElementById('parallele-sans-soiree').hidden = !!s;
       document.getElementById('pastille-soiree').hidden = !s;
-      return s ? avecSoiree(s) : sansSoiree();
+      return s ? avecSoiree(s, () => numero !== affichage) : sansSoiree();
     }
 
     // Lien d'invitation : l'accueil avec le code de la soirée. Ouvert en
