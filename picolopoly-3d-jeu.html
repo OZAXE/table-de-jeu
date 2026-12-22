@@ -387,6 +387,7 @@
 import * as THREE from 'three';
 import { modeLeger, optionsRendu, reglerRendu, surveillerFluidite } from './da/qualite.js';
 import { suivreZoneLibre } from './da/cadrage.js';
+import { creerSalon } from './commun/salon.js';
 import { FOND, preparerAmbianceSalon, creerSalon as creerDecorSalon } from './da/themes/salon.js';
 const LEGER = modeLeger();
 
@@ -1924,22 +1925,13 @@ const serveur = {
 // solo : en ligne c'est le serveur qui donne l'index (ton_index).
 // =====================================================================
 let MOI = 0;
-let mode = 'local';   // 'local' = bots dans la page, 'ligne' = WebSocket
-let ws = null;
 
 function livrer(index, msg) {
   if (index === MOI) clientRecevoir(msg);
   else botRecevoir(index, msg);
 }
 
-// Unique point de bascule entre le moteur local et le vrai serveur.
-function envoyerIntention(index, msg) {
-  if (mode === 'ligne') {
-    if (ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(msg));
-    return;
-  }
-  serveur.traiter(index, msg);
-}
+function envoyerIntention(index, msg) { salon.envoyer(msg); }
 
 // File ordonnée : un lancer arrive en rafale (pp_des, pp_deplacement,
 // pp_gorgees, pp_carte..., puis pp_etat). Chaque message attend la fin des
@@ -2939,21 +2931,18 @@ function clientRecevoir(msg) {
       // Le serveur nous dit qui nous sommes : deux homonymes ne se
       // mélangent plus, et le jeton permet de reprendre sa place.
       MOI = msg.index;
-      if (msg.jeton) {
-        monJeton = msg.jeton;
-        ecrireSession({ code: codeSalon, nom: monNom, jeton: monJeton, serveur: serveurChoisi, createur: estCreateur });
-      }
+      salon.garderPlace(msg);
       // Un serveur pas encore à jour n'envoie pas « jeu » : on retombe sur la salle d'attente.
       jeuTable = 'jeu' in msg ? msg.jeu : null;
       if (!enPartie) panneauAttenteOuReprise();
       break;
     case 'joueur_rejoint':
-      joueursSalon = msg.joueurs;
+      salon.joueurs = msg.joueurs;
       if (enPartie) rappel(msg.nom + (msg.retour ? ' est revenu.' : ' rejoint la table.'));
       else panneauAttenteOuReprise();
       break;
     case 'joueur_parti':
-      joueursSalon = msg.joueurs;
+      salon.joueurs = msg.joueurs;
       if (enPartie) rappel(msg.nom + ' a quitté la table.');
       else panneauAttenteOuReprise();
       break;
@@ -3900,11 +3889,11 @@ function panneauFin(e) {
   const r = rangee();
   // La relance pouvait seulement rejouer la même difficulté : le créateur
   // la choisit ici, comme en salle d'attente.
-  if (estCreateur) p.appendChild(rangeeDifficulte(() => panneauFin(e)));
-  if (estCreateur) r.appendChild(bouton('Relancer une partie', '', () => envoyer({ type: 'pp_demarrer', difficulte: difficulteChoisie })));
+  if (salon.createur) p.appendChild(rangeeDifficulte(() => panneauFin(e)));
+  if (salon.createur) r.appendChild(bouton('Relancer une partie', '', () => envoyer({ type: 'pp_demarrer', difficulte: difficulteChoisie })));
   else p.appendChild(aide('Le créateur du salon peut relancer une partie.'));
-  r.appendChild(bouton('Quitter', 'clair', () => { oublierSession(); if (ws) { try { ws.close(); } catch (x) { /* déjà fermée */ } } location.href = location.pathname; }));
-  r.appendChild(bouton('🎲 Tous les jeux', 'clair', () => { oublierSession(); location.href = 'index.html'; }));
+  r.appendChild(bouton('Quitter', 'clair', salon.quitter));
+  r.appendChild(bouton('🎲 Tous les jeux', 'clair', () => { salon.oublier(); location.href = 'index.html'; }));
   p.appendChild(r);
 }
 
@@ -4230,17 +4219,6 @@ function botChoix(index, e, a) {
 // =====================================================================
 const NOMS_BOTS = ['Fury', 'Romanoff', 'Barton', 'Coulson', 'Hill', 'Banner', 'Wilson'];
 
-const SERVEURS = {
-  render: { http: 'https://kinito-serveur.onrender.com', ws: 'wss://kinito-serveur.onrender.com' },
-  local:  { http: 'http://127.0.0.1:8000',               ws: 'ws://127.0.0.1:8000' },
-};
-let serveurChoisi = 'render';
-
-let monNom = Soiree.nom();   // prénom de la soirée, saisi une seule fois
-let codeSalon = '';
-let estCreateur = false;
-let joueursSalon = [];
-let monJeton = null;
 let difficulteChoisie = 'normal';
 
 const LIBELLES_DIFFICULTE = {
@@ -4266,369 +4244,6 @@ function rangeeDifficulte(redessiner) {
   return bloc;
 }
 
-// Le jeton permet de retrouver sa place après une coupure ou un rechargement.
-// localStorage peut lever (navigation privée, données bloquées) : tout est gardé.
-const CLE_SESSION = 'picolopoly3d.session';
-
-function lireSession() {
-  try { return JSON.parse(localStorage.getItem(CLE_SESSION) || 'null'); }
-  catch (e) { return null; }
-}
-function ecrireSession(s) {
-  try { localStorage.setItem(CLE_SESSION, JSON.stringify(s)); } catch (e) { /* tant pis */ }
-}
-function oublierSession() {
-  // Oublier la session, c'est quitter le salon : plus de reconnexion auto.
-  lienActif = false;
-  try { localStorage.removeItem(CLE_SESSION); } catch (e) { /* tant pis */ }
-}
-
-function champTexte(id, placeholder, longueurMax) {
-  const i = document.createElement('input');
-  i.type = 'text';
-  i.id = id;
-  i.placeholder = placeholder;
-  if (longueurMax) i.maxLength = longueurMax;
-  return i;
-}
-
-function afficherErreur(texte) { rappel(texte, true); }
-
-function panneauAccueil() {
-  elMessage.textContent = '🍻 Picopoly';
-  rappel('Le Monopoly à boire, dans les bars de Poitiers');
-  // Plus de mode solo : on arrive directement sur le jeu en ligne.
-  const p = panneauEnLigne();
-
-  const s = lireSession();
-  if (s && s.code && s.jeton) {
-    const r2 = rangee();
-    r2.style.marginTop = '12px';
-    r2.appendChild(bouton('Reprendre la partie ' + s.code, 'clair', () => {
-      monNom = s.nom; codeSalon = s.code; monJeton = s.jeton;
-      serveurChoisi = s.serveur || 'render';
-      // Le créateur garde ses droits (démarrer, relancer) après une coupure :
-      // sinon plus personne ne pouvait relancer la partie.
-      estCreateur = !!s.createur;
-      afficherErreur('Reconnexion...');
-      seConnecter();
-    }));
-    p.appendChild(r2);
-  }
-}
-
-// --- En ligne ---
-function boutonServeur() {
-  const b = bouton('', 'clair petit', () => {
-    serveurChoisi = serveurChoisi === 'render' ? 'local' : 'render';
-    majLibelleServeur(b);
-  });
-  majLibelleServeur(b);
-  return b;
-}
-
-function majLibelleServeur(b) {
-  b.textContent = serveurChoisi === 'render' ? 'Serveur : Render' : 'Serveur : local';
-}
-
-function panneauRejoindreDirect(code) {
-  codeSalon = code;
-  elMessage.textContent = '🍻 Picopoly';
-  rappel('Salon ' + code);
-  const p = ouvrirPanneau('Rejoindre le salon');
-  const c = document.createElement('div');
-  c.className = 'code-salon';
-  c.textContent = code;
-  p.appendChild(c);
-  const l1 = rangee();
-  const pseudo = champTexte('pseudo', 'Ton prénom', 16);
-  pseudo.value = monNom;
-  l1.appendChild(pseudo);
-  p.appendChild(l1);
-  const l2 = rangee();
-  l2.appendChild(bouton('Rejoindre', '', async () => {
-    if (!lireNom()) return;
-    afficherErreur('Connexion au serveur...');
-    try {
-      const rep = await fetch(SERVEURS[serveurChoisi].http + '/salon/' + codeSalon);
-      if (!(await rep.json()).existe) { afficherErreur('Ce salon n’existe plus'); return; }
-      estCreateur = false;
-      seConnecter();
-    } catch (e) {
-      afficherErreur('Serveur injoignable.');
-    }
-  }));
-  p.appendChild(l2);
-  const l3 = rangee();
-  l3.style.marginTop = '12px';
-  l3.appendChild(boutonServeur());
-  l3.appendChild(bouton('Autre salon', 'clair petit', panneauAccueil));
-  p.appendChild(l3);
-}
-
-function panneauEnLigne() {
-  const p = ouvrirPanneau('Jouer en ligne');
-  const l1 = rangee();
-  const pseudo = champTexte('pseudo', 'Ton prénom', 16);
-  pseudo.value = monNom;
-  l1.appendChild(pseudo);
-  p.appendChild(l1);
-  const l2 = rangee();
-  l2.appendChild(bouton('Créer un salon', '', creerSalon));
-  p.appendChild(l2);
-  const l3 = rangee();
-  l3.appendChild(champTexte('code-salon', 'CODE', 4));
-  l3.appendChild(bouton('Rejoindre', 'clair', rejoindreSalon));
-  p.appendChild(l3);
-  const l4 = rangee();
-  l4.style.marginTop = '12px';
-  l4.appendChild(boutonServeur());
-  p.appendChild(l4);
-  const note = document.createElement('div');
-  note.className = 'note';
-  note.textContent = "Le serveur peut mettre une minute à se réveiller : la page patiente toute seule.";
-  p.appendChild(note);
-  return p;
-}
-
-function lireNom() {
-  const champ = document.getElementById('pseudo');
-  monNom = champ ? champ.value.trim() : '';
-  if (monNom) monNom = Soiree.definirNom(monNom);
-  if (!monNom) { afficherErreur('Entre ton prénom'); return false; }
-  return true;
-}
-
-async function creerSalon() {
-  if (!lireNom()) return;
-  // Une partie tourne déjà à ta table de la soirée : la rejoindre plutôt que
-  // d'ouvrir un salon à part (et d'y entraîner les autres).
-  const s = Soiree.actuelle();
-  if (s) {
-    try {
-      const info = await Soiree.info(s.table, s.serveur);
-      if (info.existe && info.jeu && !info.fini && Soiree.JEUX[info.jeu]) {
-        const titre = Soiree.JEUX[info.jeu].titre;
-        const ok = await Soiree.confirmer('⚠️ Une partie de ' + titre + ' est en cours à ta table' +
-          ((info.joueurs || []).length ? ' (' + info.joueurs.join(', ') + ')' : '') + '.\nTu la rejoins plutôt ?',
-          'Rejoindre la partie', 'Créer un autre salon');
-        if (ok) { location.href = Soiree.lienJeu(info.jeu, s.table); return; }
-      }
-    } catch (e) { /* serveur injoignable : on tente la création */ }
-  }
-  afficherErreur('Connexion au serveur...');
-  try {
-    const rep = await Soiree.appelReveil(SERVEURS[serveurChoisi].http + '/creer-salon', (s) => afficherErreur(Soiree.texteReveil(s)));
-    codeSalon = (await rep.json()).code;
-    estCreateur = true;
-    seConnecter();
-  } catch (e) {
-    afficherErreur('Serveur injoignable : vérifie ta connexion et réessaie.');
-  }
-}
-
-async function rejoindreSalon() {
-  if (!lireNom()) return;
-  const champ = document.getElementById('code-salon');
-  codeSalon = (champ ? champ.value : '').trim().toUpperCase();
-  if (codeSalon.length !== 4) { afficherErreur('Le code fait 4 lettres'); return; }
-  afficherErreur('Connexion au serveur...');
-  try {
-    const rep = await fetch(SERVEURS[serveurChoisi].http + '/salon/' + codeSalon);
-    if (!(await rep.json()).existe) { afficherErreur('Salon introuvable'); return; }
-    estCreateur = false;
-    seConnecter();
-  } catch (e) {
-    afficherErreur('Serveur injoignable.');
-  }
-}
-
-// --- Connexion au serveur : reconnexion automatique et battement de cœur ---
-// Un téléphone qui se verrouille, change de réseau ou passe en arrière-plan
-// perd souvent sa connexion sans que la page le sache. Avant, il fallait
-// remarquer le panneau « Déconnecté » et appuyer sur « Reconnecter », et la
-// table attendait ce joueur pendant ce temps. Maintenant la page :
-//  - envoie un battement de cœur toutes les 5 s : le serveur sait ainsi qu'un
-//    téléphone muet est parti, et la partie continue sans lui ;
-//  - se reconnecte toute seule dès que la connexion tombe ;
-//  - au retour sur la page, vérifie sa connexion et redemande l'état de la
-//    partie, pour ne rien rater de ce qui s'est passé pendant la veille.
-let lienActif = false;      // on est dans un salon : il faut y rester connecté
-let tentativesLien = 0;
-let minuteurLien = null;
-let dernierSignal = 0;
-let cacheeDepuis = 0;
-
-function seConnecter() {
-  Soiree.memoriser(codeSalon, serveurChoisi);
-  if (!monJeton) {
-    const s = lireSession();
-    if (s && s.code === codeSalon && s.jeton) monJeton = s.jeton;
-  }
-
-  clearTimeout(minuteurLien);
-  minuteurLien = null;
-  lienActif = true;
-  // bat=1 : cette page envoie des battements de cœur (voir plus bas).
-  let url = SERVEURS[serveurChoisi].ws + '/ws/' + codeSalon + '/' + encodeURIComponent(monNom) + '?bat=1&page=picolopoly';
-  if (monJeton) url += '&jeton=' + encodeURIComponent(monJeton);
-  const socket = new WebSocket(url);
-  // L'ancienne connexion (morte ou muette) n'est pas fermée ici : le serveur
-  // s'en charge en voyant arriver celle-ci. Ses messages sont ignorés.
-  ws = socket;
-  dernierSignal = Date.now();
-  socket.onopen = () => {
-    if (ws !== socket) return;
-    if (tentativesLien > 0) afficherErreur('Reconnecté.');
-    tentativesLien = 0;
-    dernierSignal = Date.now();
-    mode = 'ligne';
-    // Le serveur dit d'abord quel jeu tourne (ton_index) : en attendant, pas
-    // de salle d'attente, qui ferait croire que la partie est perdue.
-    if (!enPartie) panneauConnexionTable();
-    Soiree.verifierJeuEnCours('picolopoly');
-  };
-  socket.onmessage = e => {
-    if (ws !== socket) return;
-    dernierSignal = Date.now();
-    const msg = JSON.parse(e.data);
-    if (msg.type === 'pong') return;
-    if (Soiree.traiterMessage(msg, 'picolopoly')) return;
-    if (msg.type === 'remplace') { lienActif = false; panneauRemplace(); return; }
-    clientRecevoir(msg);
-  };
-  socket.onerror = () => { if (ws === socket && !lienActif) afficherErreur('Erreur de connexion au serveur'); };
-  // Seule la connexion en cours compte : une ancienne qui se ferme après coup
-  // ne doit rien déclencher.
-  socket.onclose = () => { if (ws === socket && lienActif) programmerReconnexion(); };
-}
-
-function programmerReconnexion() {
-  if (!lienActif || minuteurLien) return;
-  tentativesLien++;
-  // Le serveur gratuit peut mettre 30 à 60 s à se réveiller, et un réseau
-  // saturé (soirée, 4G qui rame) coupe souvent : au-delà, on rend la main.
-  // Trois minutes d'essais : la place est gardée, autant insister pour un
-  // téléphone qui capte mal plutôt que de lui proposer de quitter.
-  if (tentativesLien > 40) { lienActif = false; panneauReconnexion(); return; }
-  afficherErreur('Connexion perdue, reconnexion…');
-  const delai = Math.min(1000 * tentativesLien, 5000);
-  minuteurLien = setTimeout(() => { minuteurLien = null; if (lienActif) seConnecter(); }, delai);
-}
-
-// Retour sur la page (téléphone déverrouillé, appli rouverte, réseau revenu).
-function verifierLien() {
-  if (!lienActif) return;
-  const absence = cacheeDepuis ? Date.now() - cacheeDepuis : 0;
-  cacheeDepuis = 0;
-  if (!ws || ws.readyState === WebSocket.CLOSED || ws.readyState === WebSocket.CLOSING) {
-    clearTimeout(minuteurLien);
-    minuteurLien = null;
-    tentativesLien = 0;
-    seConnecter();
-  } else if (ws.readyState === WebSocket.OPEN && absence > 2000) {
-    // Connexion encore ouverte, mais des messages ont pu se perdre pendant
-    // la veille : on redemande où en est la partie.
-    try { ws.send('{"type":"ping"}'); ws.send('{"type":"resync"}'); } catch (e) { /* elle se fermera */ }
-  }
-}
-document.addEventListener('visibilitychange', () => {
-  if (document.hidden) cacheeDepuis = Date.now(); else verifierLien();
-});
-window.addEventListener('pageshow', verifierLien);
-window.addEventListener('online', verifierLien);
-
-setInterval(() => {
-  if (!lienActif || !ws || ws.readyState !== WebSocket.OPEN) return;
-  try { ws.send('{"type":"ping"}'); } catch (e) { /* elle se fermera */ }
-  // Plus rien reçu depuis 30 s malgré nos battements : la connexion est
-  // morte sans le dire (Wi-Fi changé...). On en ouvre une neuve. Pas avant :
-  // sur un réseau qui rame, l'état de la partie peut mettre 15 s à arriver,
-  // et rouvrir une connexion à chaque fois le faisait renvoyer sans fin.
-  if (!document.hidden && Date.now() - dernierSignal > 30000) seConnecter();
-}, 5000);
-
-// Notre place a été reprise depuis un autre onglet ou un autre appareil
-// (même prénom) : surtout ne pas se reconnecter tout seul, sinon les deux
-// écrans se la voleraient à tour de rôle.
-function panneauRemplace() {
-  elMessage.textContent = 'Partie reprise ailleurs';
-  const p = ouvrirPanneau('Tu joues sur un autre écran');
-  const t = document.createElement('p');
-  t.textContent = 'Ta place a été reprise depuis un autre onglet ou un autre téléphone, avec le même prénom.';
-  p.appendChild(t);
-  const r = document.createElement('div');
-  r.className = 'rangee';
-  r.appendChild(bouton('Reprendre ici', '', () => { cacherPanneau(); tentativesLien = 0; seConnecter(); }));
-  r.appendChild(bouton('Tous les jeux', 'clair', () => { location.href = 'index.html'; }));
-  p.appendChild(r);
-}
-
-function panneauReconnexion() {
-  elMessage.textContent = 'Connexion perdue';
-  const p = ouvrirPanneau('Déconnecté');
-  p.appendChild(aide('Ta place est gardée : tes tours sont sautés et on choisit pour toi en attendant. Reconnecte-toi pour la reprendre.'));
-  const r = rangee();
-  r.appendChild(bouton('Reconnecter', '', () => { cacherPanneau(); tentativesLien = 0; seConnecter(); }));
-  r.appendChild(bouton('Quitter', 'clair', async () => {
-    if (enPartie || jeuTable === 'picolopoly') {
-      const ok = await Soiree.confirmer('La partie continue sans toi et ta place est gardée.\n'
-        + 'Quitter quand même ? Pour revenir, rouvre Picopoly depuis l’accueil.', 'Quitter', 'Rester');
-      if (!ok) return;
-    }
-    enPartie = false; oublierSession(); monJeton = null; location.href = location.pathname;
-  }));
-  p.appendChild(r);
-}
-
-// Adresse du site publié, utilisée seulement comme repli : quand la page est
-// ouverte en fichier local (double-clic), un QR vers file:// ne mènerait
-// nulle part sur le téléphone de celui qui scanne.
-const SITE_PUBLIE = 'https://ozaxe.github.io/table-de-jeu/picolopoly-3d-jeu.html';
-
-function lienSalon(code) {
-  const fichierLocal = location.protocol === 'file:';
-  const base = fichierLocal ? SITE_PUBLIE : location.origin + location.pathname;
-  return { url: base + '?salon=' + encodeURIComponent(code), repli: fichierLocal };
-}
-
-function dessinerQR(cv, url) {
-  new QRious({ element: cv, value: url, size: 340, level: 'M', background: '#ffffff', foreground: '#2b2622' });
-}
-
-// Le QR du salon reste joignable en cours de partie, sous les règles : le
-// panneau du bas est pris par le jeu, et c'est justement en cours de partie
-// qu'on a besoin de renvoyer le lien à quelqu'un.
-function majQRModale() {
-  const bloc = document.getElementById('bloc-qr-regles');
-  if (!bloc) return;
-  if (mode !== 'ligne' || !codeSalon) { bloc.className = 'cache'; return; }
-  bloc.className = '';
-  document.getElementById('qr-code-salon').textContent = codeSalon;
-  const lien = lienSalon(codeSalon);
-  const cv = document.getElementById('qr-regles');
-  const note = document.getElementById('qr-note-regles');
-  cv.style.display = 'none';
-  if (typeof QRious !== 'undefined') {
-    try { dessinerQR(cv, lien.url); cv.style.display = ''; } catch (e) { /* le code à 4 lettres suffit */ }
-  }
-  const avert = [];
-  if (lien.repli) {
-    avert.push('Ce QR mène au site en ligne : la page est ouverte en fichier local, il n’y a pas d’adresse à partager.');
-    if (serveurChoisi === 'local') avert.push('Tu joues sur le serveur local : ceux qui scannent arriveront sur le serveur en ligne.');
-  }
-  if (enPartie) {
-    avert.push('Partie en cours : jusqu’à six, celui qui rejoint s’assoit tout de suite (1500 €, case Départ). Pour quelqu’un qui s’est fait couper, ce lien lui rend sa place.');
-  }
-  note.textContent = avert.join(' ');
-  // onclick plutôt qu'addEventListener : la modale peut être rouverte dix
-  // fois, on ne veut pas empiler dix gestionnaires sur le même bouton.
-  document.getElementById('copier-lien-regles').onclick = async () => {
-    try { await navigator.clipboard.writeText(lien.url); note.textContent = 'Lien copié : ' + lien.url; }
-    catch (e) { note.textContent = lien.url; }
-  };
-}
-
 // Jeu qui tourne à la table, d'après le serveur (ton_index). undefined : pas
 // encore su.
 let jeuTable;
@@ -4646,49 +4261,69 @@ function panneauReprise() {
   p.appendChild(aide('Ta place, ton argent et tes propriétés sont gardés. Le plateau arrive dès que le réseau suit : ne relance rien, reste sur cette page.'));
   const liste = document.createElement('div');
   liste.className = 'liste-attente';
-  liste.textContent = joueursSalon.join(' · ');
+  liste.textContent = salon.joueurs.join(' · ');
   p.appendChild(liste);
 }
 
 function panneauAttenteOuReprise() {
   if (jeuTable === undefined) panneauConnexionTable();
   else if (jeuTable === 'picolopoly') panneauReprise();
-  else panneauAttente();
+  else salon.panneauAttente();
 }
 
-function panneauAttente() {
-  const p = ouvrirPanneau('Salle d’attente');
-  // Le code et le QR de la soirée sont sur l'accueil : inutile de les répéter ici.
-  const invite = document.createElement('p');
-  invite.className = 'invitation-soiree';
-  invite.textContent = 'De 2 à 8 joueurs. Pour inviter du monde : le QR de la soirée est sur l’accueil.';
-  p.appendChild(invite);
-  const liste = document.createElement('div');
-  liste.className = 'liste-attente';
-  liste.textContent = joueursSalon.length
-    ? joueursSalon.map((n, i) => (i === MOI ? n + ' (toi)' : n)).join(' · ')
-    : 'En attente de joueurs...';
-  p.appendChild(liste);
-  const r = rangee();
-  if (estCreateur) {
-    p.appendChild(rangeeDifficulte(panneauAttente));
-    const trop = joueursSalon.length > PP_JOUEURS_MAX;
-    const b = bouton('Démarrer la partie', '', () => Soiree.lancer('picolopoly', o => envoyerIntention(MOI, { type: 'pp_demarrer', difficulte: difficulteChoisie, ...o })));
-    b.disabled = joueursSalon.length < PP_JOUEURS_MIN || trop;
-    r.appendChild(b);
-    if (joueursSalon.length < PP_JOUEURS_MIN) {
-      p.appendChild(aide('Encore ' + (PP_JOUEURS_MIN - joueursSalon.length) + ' joueur avant de pouvoir lancer.'));
-    } else if (trop) {
-      const al = document.createElement('div');
-      al.className = 'alerte';
-      al.textContent = 'Vous êtes ' + joueursSalon.length + ' : Picopoly se joue à ' + PP_JOUEURS_MAX + ' au plus.';
-      p.appendChild(al);
-    }
-  } else {
-    p.appendChild(aide('En attente du créateur du salon...'));
-  }
-  p.appendChild(r);
+// Une partie tourne déjà à ta table de la soirée : la rejoindre plutôt que
+// d'ouvrir un salon à part (et d'y entraîner les autres). Vrai = on y va.
+async function rejoindrePartieEnCours() {
+  const s = Soiree.actuelle();
+  if (!s) return false;
+  try {
+    const info = await Soiree.info(s.table, s.serveur);
+    if (!info.existe || !info.jeu || info.fini || !Soiree.JEUX[info.jeu]) return false;
+    const titre = Soiree.JEUX[info.jeu].titre;
+    const ok = await Soiree.confirmer('⚠️ Une partie de ' + titre + ' est en cours à ta table' +
+      ((info.joueurs || []).length ? ' (' + info.joueurs.join(', ') + ')' : '') + '.\nTu la rejoins plutôt ?',
+      'Rejoindre la partie', 'Créer un autre salon');
+    if (ok) location.href = Soiree.lienJeu(info.jeu, s.table);
+    return ok;
+  } catch (e) { return false; /* serveur injoignable : on tente la création */ }
 }
+
+// Écran d'accueil, connexion, salle d'attente et QR : communs à tous les jeux.
+const salon = creerSalon({
+  jeu: 'picolopoly',
+  titre: '🍻 Picopoly',
+  accroche: 'Le Monopoly à boire, dans les bars de Poitiers',
+  joueursMin: PP_JOUEURS_MIN,
+  joueursMax: PP_JOUEURS_MAX,
+  ui: { ouvrirPanneau, cacherPanneau, bouton, aide, message: elMessage, rappeler: rappel, secondaire: 'clair' },
+  enPartie: () => enPartie,
+  moi: () => MOI,
+  recevoir: clientRecevoir,
+  // Trois minutes d'essais : la place est gardée, autant insister pour un
+  // téléphone qui capte mal plutôt que de lui proposer de quitter.
+  essaisMax: 40,
+  // L'état de la partie peut mettre 15 s à arriver sur un réseau qui rame :
+  // rouvrir une connexion avant le ferait renvoyer sans fin.
+  silenceMax: 30000,
+  // Le serveur dit d'abord quel jeu tourne (ton_index) : en attendant, pas de
+  // salle d'attente, qui ferait croire que la partie est perdue.
+  ecranConnexion: panneauConnexionTable,
+  avantCreation: rejoindrePartieEnCours,
+  confirmerQuitter: async () => !(enPartie || jeuTable === 'picolopoly') || Soiree.confirmer(
+    'La partie continue sans toi et ta place est gardée.\n'
+      + 'Quitter quand même ? Pour revenir, rouvre Picopoly depuis l’accueil.', 'Quitter', 'Rester'),
+  attente: {
+    invitation: 'De 2 à 8 joueurs. Pour inviter du monde : le QR de la soirée est sur l’accueil.',
+    reglages: (p, n, redessiner) => p.appendChild(rangeeDifficulte(redessiner)),
+    bouton: 'Démarrer la partie',
+    demarrer: () => ({ type: 'pp_demarrer', difficulte: difficulteChoisie }),
+    trop: (n) => 'Vous êtes ' + n + ' : Picopoly se joue à ' + PP_JOUEURS_MAX + ' au plus.',
+    invite: 'En attente du créateur du salon...',
+  },
+  deconnecte: 'Ta place est gardée : tes tours sont sautés et on choisit pour toi en attendant. Reconnecte-toi pour la reprendre.',
+  qrEnPartie: 'Partie en cours : jusqu’à six, celui qui rejoint s’assoit tout de suite (1500 €, case Départ). Pour quelqu’un qui s’est fait couper, ce lien lui rend sa place.',
+  qrCouleurs: { fond: '#ffffff', encre: '#2b2622' },
+});
 
 // Règles
 // Les chiffres des gorgées viennent de PP_DIFFICULTES : ceux de la partie en
@@ -4749,7 +4384,7 @@ function majReglesDifficulte() {
 const elModaleRegles = document.getElementById('modale-regles');
 document.getElementById('btn-regles').addEventListener('click', () => {
   majReglesDifficulte();
-  majQRModale();
+  salon.majQR();
   document.getElementById('quitter-table').classList.toggle('cache', !enPartie);
   elModaleRegles.classList.remove('cache');
 });
@@ -4758,11 +4393,7 @@ document.getElementById('btn-regles').addEventListener('click', () => {
 document.getElementById('menu-jeux').addEventListener('click', () => { location.href = 'index.html'; });
 document.getElementById('fermer-regles').addEventListener('click', () => elModaleRegles.classList.add('cache'));
 elModaleRegles.addEventListener('click', e => { if (e.target === elModaleRegles) elModaleRegles.classList.add('cache'); });
-document.getElementById('quitter-table').addEventListener('click', () => {
-  oublierSession();
-  if (ws) { try { ws.close(); } catch (e) { /* déjà fermée */ } }
-  location.href = location.pathname;
-});
+document.getElementById('quitter-table').addEventListener('click', () => salon.quitter());
 
 // =====================================================================
 // BOUCLE DE RENDU
@@ -4848,25 +4479,7 @@ function boucle() {
 // =====================================================================
 // DÉMARRAGE
 // =====================================================================
-// Page servie en local : on vise le serveur local par défaut.
-if (/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)) serveurChoisi = 'local';
-
-const salonDansUrl = new URLSearchParams(location.search).get('salon');
-// Code de table : ABCD (table 1 de la soirée) ou ABCD-2 ... ABCD-9.
-if (salonDansUrl && /^[A-Za-z]{4}(-[2-9])?$/.test(salonDansUrl)) {
-  if (monNom) {
-    // Prénom déjà connu (soirée en cours, lien de l'accueil) : on rejoint
-    // directement le salon, sans repasser par le panneau. Dans une soirée,
-    // chacun peut lancer le jeu suivant.
-    codeSalon = salonDansUrl.toUpperCase();
-    estCreateur = true;
-    seConnecter();
-  } else {
-    panneauRejoindreDirect(salonDansUrl.toUpperCase());
-  }
-} else {
-  panneauAccueil();
-}
+salon.demarrer();
 zone.mesurer();
 boucle();
 surveillerFluidite();
