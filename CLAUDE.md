@@ -25,6 +25,8 @@ Le serveur multijoueur est le dépôt `kinito-serveur` (son README décrit tous 
   dans la place qui reste.
 - Décors 3D partagés dans `commun/` (`decors3d.js`, `manoir3d.js`). La Tournée pose chaque plateau dans un monde 3D
   (`commun/mondes3d.js` : port ensoleillé, ville de nuit, caves volcaniques) qui remplace la table pendant la partie.
+  Une fois construit, le monde est regroupé en quelques dizaines d'ordres de dessin (`commun/fusion3d.js`) : tout objet
+  animé doit être marqué `mobile(...)` à sa création, sinon il reste figé.
   Le monde suit le relief des cases (`y`) : terrain en hauteur, escaliers, ponts, boutiques, péage, transports.
   Sur la page, poche d'objets avant le dé (dé de 10) et panneau boutique ; les états `boutique` et `minijeu`
   passent devant les animations des pions (temps compté).

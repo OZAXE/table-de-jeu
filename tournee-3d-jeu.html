@@ -322,6 +322,7 @@ import { lisser as lisserScene, creerSousVerre, POLICE, quandPoliceChargee } fro
 import { modeLeger, optionsRendu, reglerRendu, surveillerFluidite } from './da/qualite.js';
 import { suivreZoneLibre } from './da/cadrage.js';
 import { creerMonde } from './commun/mondes3d.js';
+import { fusionner } from './commun/fusion3d.js';
 import {
   FOND as FOND_SALLE, preparerAmbianceTournee, creerTableTournee, creerDecorTournee, creerTabouretTournee,
   dessinerEtiquetteTournee, quandPolicesTournee,
@@ -469,7 +470,7 @@ function typeAffiche(c) { return c.type === 'transport' && c.moyen ? 'transport_
 const plateauGroupe = new THREE.Group();
 plateauGroupe.position.y = 0.012;
 scene.add(plateauGroupe);
-let casesPlateau = [];       // {mesh, pos, type}
+let casesPlateau = [];       // {pos, type}
 let nbCases = 24;
 let carteCourante = null;    // le plateau envoyé par le serveur ({id, cases: [{x, z, suivants...}]})
 let clePlateau = '';
@@ -503,6 +504,10 @@ function textureCase(type) {
   tex.colorSpace = THREE.SRGBColorSpace;
   texturesCases[type] = tex;
   return tex;
+}
+const materiauxCases = {};   // un matériau par type : les cases du même type se dessinent ensemble
+function materiauCase(type) {
+  return materiauxCases[type] || (materiauxCases[type] = new THREE.MeshStandardMaterial({ map: textureCase(type), roughness: 0.5 }));
 }
 const MAT_CASE_COTE = new THREE.MeshStandardMaterial({ color: 0x1a1210, roughness: 0.6 });
 const MAT_CHEMIN = new THREE.MeshStandardMaterial({ color: 0xf2d9a8, roughness: 0.8, transparent: true, opacity: 0.55 });
@@ -558,7 +563,7 @@ function construirePlateau(carte, types) {
   if (cle === clePlateau) return;
   clePlateau = cle;
   carteCourante = carte || null;
-  while (plateauGroupe.children.length) plateauGroupe.remove(plateauGroupe.children[0]);
+  plateauGroupe.children.slice().forEach(o => { plateauGroupe.remove(o); o.geometry.dispose(); });
   const liste = carte ? carte.cases.map(typeAffiche) : types;
   nbCases = liste.length;
   installerMonde(carte);
@@ -574,7 +579,7 @@ function construirePlateau(carte, types) {
     tailleCase = 2 * Math.PI * R_PLATEAU / nbCases * 0.86;
   }
   casesPlateau = liste.map((type, k) => {
-    const dessus = new THREE.MeshStandardMaterial({ map: textureCase(type), roughness: 0.5 });
+    const dessus = materiauCase(type);
     const m = new THREE.Mesh(new THREE.BoxGeometry(tailleCase, 0.03, tailleCase), [MAT_CASE_COTE, MAT_CASE_COTE, dessus, MAT_CASE_COTE, MAT_CASE_COTE, MAT_CASE_COTE]);
     const p = posCase(k);
     m.position.set(p.x, p.y + 0.015, p.z);
@@ -586,9 +591,9 @@ function construirePlateau(carte, types) {
     }
     m.receiveShadow = true;
     plateauGroupe.add(m);
-    return { mesh: m, pos: p, type };
+    return { pos: p, type };
   });
-  if (!carte) return;
+  if (!carte) { fusionner(THREE, plateauGroupe); return; }
   // Les chemins entre les cases (le monde 3D a sa propre route), et une
   // flèche à chaque embranchement.
   carte.cases.forEach(c => {
@@ -620,6 +625,8 @@ function construirePlateau(carte, types) {
     r.position.set(p.x, p.y + 0.035, p.z);
     plateauGroupe.add(r);
   });
+  // Les cases ne bougent plus : un ordre de dessin par type de case, pas six par case.
+  fusionner(THREE, plateauGroupe);
 }
 
 // Les destinations proposées au joueur (choix du chemin) : un anneau qui pulse.
@@ -721,6 +728,7 @@ function creerPions(n) {
     tete.position.y = 0.14;
     [socle, corps, tete].forEach(x => { x.castShadow = true; });
     g.add(socle, corps, tete);
+    fusionner(THREE, g);
     g.userData.caseActuelle = 0;
     g.scale.setScalar(monde ? ECHELLE_PION_MONDE : 1);
     scene.add(g);
