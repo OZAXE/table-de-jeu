@@ -6,7 +6,7 @@ import { creerToile, boucle, bandeau, texteCentre, point, fond, pave, emoji } fr
 
 const BOUTEILLES = 3, TOURS = 6, RESTE = 5000;
 
-export function jouer({ hote, duree, rapporter }) {
+export function jouer({ hote, duree, deja = 0, rapporter }) {
   const toile = creerToile(hote);
   const { canvas, ctx } = toile;
   let n = 0, angle = 0, dernier = null, maintenant = 0, fini = false, pop = -10, score = 0;
@@ -14,7 +14,7 @@ export function jouer({ hote, duree, rapporter }) {
   const finir = () => {
     if (fini) return;
     fini = true;
-    score = Math.round(Math.min(maintenant, duree) * 1000) + (BOUTEILLES - n) * RESTE;
+    score = Math.round((deja + Math.min(maintenant, duree)) * 1000) + (BOUTEILLES - n) * RESTE;
     rapporter(score);
   };
   const centre = () => ({ x: toile.l / 2, y: toile.h * 0.5 });

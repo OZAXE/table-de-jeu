@@ -1,10 +1,12 @@
 // Outils communs des mini-jeux de La Tournée.
 // Chaque mini-jeu est un module commun/minijeux/<id>.js qui exporte
-//   jouer({ hote, graine, duree, rapporter }) -> { arreter() }
+//   jouer({ hote, graine, duree, deja, rapporter }) -> { arreter() }
 // Il dessine dans un canvas plein cadre posé dans `hote`, se joue en local
 // (même graine pour tous les téléphones : même partie pour tous) et appelle
 // rapporter(score, { gorgees }) UNE fois, au plus tard à la fin de `duree` secondes
-// (gorgees : petites gorgées bues pendant le jeu, jamais de cul sec ; plafonnées
+// (deja : secondes déjà écoulées si la page a été rechargée en plein jeu, à
+// compter dans les jeux au temps, sinon recharger remettrait le chrono à zéro ;
+// gorgees : petites gorgées bues pendant le jeu, jamais de cul sec ; plafonnées
 // par `gorgees_max` côté serveur).
 
 // Générateur pseudo-aléatoire déterministe (mulberry32).
