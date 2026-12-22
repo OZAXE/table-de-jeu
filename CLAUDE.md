@@ -59,6 +59,13 @@ ajoute ou retire des bots à la table (`/salon/{code}/bots/ajouter|retirer?par=A
 vivent sur le serveur (`bots.py`, un cerveau par jeu) et jouent tout seuls ; plus de contrôle manuel.
 Test : `node tests/mode_test_navigateur.js` (dépôt serveur).
 
+## L'accueil (`index.html`, onglet Jeux)
+Une carte compacte par jeu : photo `icons/jeux/<jeu>.webp`, une phrase, nombre de joueurs. Un nouveau jeu =
+une carte `<a class="jeu ..." data-min data-max>` dans `#liste-jeux` (mêmes bornes que le serveur) : le compteur,
+le filtre « Vous êtes combien ? » et le nombre de places par table s'en servent. Les photos viennent de vraies parties :
+`node tests/vignettes_accueil.js ../table-de-jeu/icons/jeux [jeu]` (dépôt serveur), à relancer quand un décor change.
+Les réglages (version légère, thème Nouvel An) sont sous les jeux.
+
 ## Les jeux en parallèle (onglet « En parallèle » de l'accueil)
 Enquête (`enquete.html`) et Bingo de soirée (`bingo.html`) tournent pendant toute la soirée, à côté
 des jeux de table. Ils parlent au serveur par `/ws-soiree` (le Bingo avec `?page=bingo`), jamais par
