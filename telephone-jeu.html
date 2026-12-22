@@ -210,6 +210,7 @@ let etat = null;        // dernier td_etat
 let tache = null;       // dernière td_tache (privée)
 let galerie = null;     // tous les albums (vote final et fin)
 let travail = null;     // ce que je prépare à l'étape en cours
+let travailCoupe = null; // le même, gardé le temps d'une reconnexion : { travail, tache }
 let finLocale = null;   // échéance de l'étape, en heure du téléphone
 let ecranCourant = '';
 let monVote = null;
@@ -244,6 +245,13 @@ function envoyer(msg) {
   if (lien.envoyer(msg)) return true;
   toast('Pas de connexion, réessaie dans un instant.');
   return false;
+}
+
+// La même tâche qu'avant la coupure (et pas celle d'une nouvelle partie) ?
+// Knock-Off : le modèle ne revient plus après le visionnage, on ne le compare pas.
+function memeTache(a, b) {
+  return a.etape === b.etape && a.nature === b.nature && a.suggestion === b.suggestion
+    && (b.copie ? a.copie : JSON.stringify(a.modele) === JSON.stringify(b.modele));
 }
 
 function toast(texte, moi) {
@@ -432,14 +440,18 @@ function dessinDepuisServeur(traits) {
 // =====================================================================
 function recevoir(msg) {
   switch (msg.type) {
-    case 'ton_index':
+    case 'ton_index': {
+      const change = MOI !== msg.index;
       MOI = msg.index;
       if (msg.jeton) {
         monJeton = msg.jeton;
         ecrireLocal('telephone.session', { code: codeSalon, nom: monNom, jeton: monJeton, serveur: serveurChoisi });
       }
-      rendre(true);
+      // Ce message part à toute la table dès que quelqu'un arrive ou revient :
+      // refaire l'écran fermait le clavier et coupait le trait des autres.
+      rendre(change);
       break;
+    }
     case 'joueur_rejoint':
     case 'joueur_parti':
       joueursSalon = msg.joueurs || joueursSalon;
@@ -448,6 +460,9 @@ function recevoir(msg) {
       break;
     case 'td_demarree':
       joueursSalon = msg.joueurs;
+      // Reçu aussi après une simple coupure : on garde le travail en cours de
+      // côté, td_tache le reprend si c'est bien la même tâche.
+      travailCoupe = travail && tache && { travail, tache };
       etat = null; tache = null; travail = null;
       galerie = null;
       monVote = null;
@@ -465,6 +480,11 @@ function recevoir(msg) {
     }
     case 'td_tache':
       tache = msg;
+      if (!travail && travailCoupe && memeTache(travailCoupe.tache, msg)) {
+        travail = travailCoupe.travail;
+        travail.modifie = true;        // le brouillon a pu se perdre avec la connexion
+      }
+      travailCoupe = null;
       if (!travail || travail.etape !== msg.etape) {
         travail = {
           etape: msg.etape, nature: msg.nature, envoye: msg.envoye, modifie: false,
@@ -475,7 +495,7 @@ function recevoir(msg) {
           finVision: msg.copie && msg.modele ? Date.now() + (msg.vision || 0) * 1000 : 0,
         };
       } else {
-        travail.envoye = travail.envoye || msg.envoye;
+        travail.envoye = msg.envoye;   // un envoi perdu dans une coupure : on rend la main
         if (msg.copie) travail.finVision = msg.modele ? Math.min(travail.finVision || Infinity, Date.now() + (msg.vision || 0) * 1000) : 0;
       }
       rendre(true);
@@ -720,7 +740,8 @@ function contenuTravail() {
 
 function valider(auto) {
   if (!travail || travail.envoye || !etat || etat.phase !== 'etape') return;
-  if (envoyer({ type: 'td_contribuer', contenu: contenuTravail(), auto: !!auto })) {
+  // Envoi automatique : sans avertissement en cas de coupure (il est retenté 4 fois par seconde).
+  if ((auto ? lien.envoyer : envoyer)({ type: 'td_contribuer', etape: travail.etape, contenu: contenuTravail(), auto: !!auto })) {
     travail.envoye = true;
     rendre(true);
   }
@@ -729,8 +750,7 @@ function valider(auto) {
 // Brouillon toutes les 4 s : si le téléphone se coupe, le serveur le prend.
 setInterval(() => {
   if (!travail || travail.envoye || !travail.modifie || !etat || etat.phase !== 'etape') return;
-  travail.modifie = false;
-  envoyer({ type: 'td_brouillon', contenu: contenuTravail() });
+  if (lien.envoyer({ type: 'td_brouillon', etape: travail.etape, contenu: contenuTravail() })) travail.modifie = false;
 }, 4000);
 
 // Minuteur : à zéro, la page envoie d'elle-même ce qui est prêt.
