@@ -344,6 +344,7 @@ import * as THREE from 'three';
 import { lisser as lisserScene, POLICE, quandPoliceChargee } from './da/bar-moderne.js';
 import { modeLeger, optionsRendu, reglerRendu, surveillerFluidite } from './da/qualite.js';
 import { suivreZoneLibre } from './da/cadrage.js';
+import { creerSalon } from './commun/salon.js';
 import {
   FOND_NUIT, preparerAmbianceVeillee, creerTableVeillee, creerDecorVeillee, creerTabouretVeillee,
   creerBougie, allumerBougie, creerTombe, dessinerEtiquetteVeillee, quandPolicesVeillee,
@@ -354,18 +355,14 @@ const LEGER = modeLeger();
 
 const elModaleRegles = document.getElementById('modale-regles');
 document.getElementById('btn-regles').addEventListener('click', () => {
-  majQRModale();
+  salon.majQR();
   document.getElementById('quitter-table').classList.toggle('cache', !enPartie);
   elModaleRegles.classList.remove('cache');
 });
 document.getElementById('fermer-regles').addEventListener('click', () => elModaleRegles.classList.add('cache'));
 document.getElementById('menu-jeux').addEventListener('click', () => { location.href = 'index.html'; });
 elModaleRegles.addEventListener('click', e => { if (e.target === elModaleRegles) elModaleRegles.classList.add('cache'); });
-document.getElementById('quitter-table').addEventListener('click', () => {
-  oublierSession();
-  if (ws) { try { ws.close(); } catch (e) { /* deja ferme */ } }
-  location.href = location.pathname;
-});
+document.getElementById('quitter-table').addEventListener('click', () => salon.quitter());
 
 // =====================================================================
 // LES RÔLES (mêmes identifiants que loupgarou.py côté serveur ; noms officiels.
@@ -811,11 +808,9 @@ function pomper() {
 // CLIENT : messages du serveur
 // =====================================================================
 let MOI = 0;
-let mode = 'local';
-let ws = null;
 
 function envoyerIntention(index, msg) {
-  if (ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(msg));
+  salon.envoyer(msg);
 }
 
 const elMessage = document.getElementById('message');
@@ -860,21 +855,18 @@ function clientRecevoir(msg) {
   switch (msg.type) {
     case 'ton_index':
       MOI = msg.index;
-      if (msg.jeton) {
-        monJeton = msg.jeton;
-        ecrireSession({ code: codeSalon, nom: monNom, jeton: monJeton, serveur: serveurChoisi, createur: estCreateur });
-      }
-      if (!enPartie) panneauAttente();
+      salon.garderPlace(msg);
+      if (!enPartie) salon.panneauAttente();
       break;
     case 'joueur_rejoint':
-      joueursSalon = msg.joueurs;
+      salon.joueurs = msg.joueurs;
       if (enPartie) elRappel.textContent = msg.nom + (msg.retour ? ' est revenu.' : ' rejoint la table.');
-      else panneauAttente();
+      else salon.panneauAttente();
       break;
     case 'joueur_parti':
-      joueursSalon = msg.joueurs;
+      salon.joueurs = msg.joueurs;
       if (enPartie) elRappel.textContent = msg.nom + ' a quitté la table.';
-      else panneauAttente();
+      else salon.panneauAttente();
       break;
     case 'lg_demarree':
       quandLibre(() => demarrerScene(msg.joueurs));
@@ -1780,18 +1772,14 @@ function panneauSpectateur(etat) {
   const p = ouvrirPanneau('Spectateur');
   p.appendChild(aide('La partie a commencé sans toi : tu la suis en direct (sans voir les rôles), et tu t’assois à la suivante.'));
   const r = rangee();
-  r.appendChild(bouton('Quitter le salon', 'sombre', () => {
-    enPartie = false; oublierSession(); monJeton = null;
-    if (ws) { try { ws.close(); } catch (e) { /* deja ferme */ } }
-    location.href = location.pathname;
-  }));
+  r.appendChild(bouton('Quitter le salon', 'sombre', salon.quitter));
   p.appendChild(r);
 }
 
 // --- Réglage : nombre de loups, rôles spéciaux, Capitaine ---
 function joueursProchainePartie(etat) {
   const absents = (etat.partis || []).filter(Boolean).length;
-  return Math.max(0, (joueursSalon.length || etat.joueurs.length) - absents);
+  return Math.max(0, (salon.joueurs.length || etat.joueurs.length) - absents);
 }
 function messageDemarrer() {
   const m = { type: 'lg_demarrer' };
@@ -1854,320 +1842,34 @@ function blocReglage(n, redessiner) {
 // =====================================================================
 // ACCUEIL ET SALON
 // =====================================================================
-const SERVEURS = {
-  render: { http: 'https://kinito-serveur.onrender.com', ws: 'wss://kinito-serveur.onrender.com' },
-  local:  { http: 'http://127.0.0.1:8000',               ws: 'ws://127.0.0.1:8000' },
-};
-let serveurChoisi = 'render';
-let monNom = Soiree.nom();
-let codeSalon = '';
-let estCreateur = false;
-let joueursSalon = [];
 let enPartie = false;
-let monJeton = null;
+
 const JOUEURS_MIN = 4;
 const JOUEURS_MAX = 20;
-const CLE_SESSION = 'loupgarou3d.session';
-function lireSession() {
-  try { return JSON.parse(localStorage.getItem(CLE_SESSION) || 'null'); }
-  catch (e) { return null; }
-}
-function ecrireSession(s) {
-  try { localStorage.setItem(CLE_SESSION, JSON.stringify(s)); } catch (e) { /* tant pis */ }
-}
-function oublierSession() {
-  lienActif = false;
-  try { localStorage.removeItem(CLE_SESSION); } catch (e) { /* tant pis */ }
-}
-function champTexte(id, placeholder, longueurMax) {
-  const i = document.createElement('input');
-  i.type = 'text';
-  i.id = id;
-  i.placeholder = placeholder;
-  i.autocomplete = 'off';
-  if (longueurMax) i.maxLength = longueurMax;
-  return i;
-}
-function afficherErreur(texte) { elRappel.textContent = texte; }
-function panneauAccueil() {
-  elMessage.textContent = 'Loup-Garou';
-  elRappel.textContent = 'Des loups se cachent parmi vous. La nuit ils dévorent, le jour le village vote.';
-  elCompteur.innerHTML = '';
-  const p = panneauEnLigne();
-  const s = lireSession();
-  if (s && s.code && s.jeton) {
-    const r2 = rangee();
-    r2.style.marginTop = '12px';
-    r2.appendChild(bouton('Reprendre la partie ' + s.code, 'sombre', () => {
-      monNom = s.nom; codeSalon = s.code; monJeton = s.jeton;
-      serveurChoisi = s.serveur || 'render';
-      estCreateur = !!s.createur;
-      afficherErreur('Reconnexion...');
-      seConnecter();
-    }));
-    p.appendChild(r2);
-  }
-}
-function boutonServeur() {
-  const b = bouton('', 'sombre petit', () => {
-    serveurChoisi = serveurChoisi === 'render' ? 'local' : 'render';
-    majLibelleServeur(b);
-  });
-  majLibelleServeur(b);
-  return b;
-}
-function panneauRejoindreDirect(code) {
-  codeSalon = code;
-  elMessage.textContent = 'Loup-Garou';
-  elRappel.textContent = 'Salon ' + code;
-  const p = ouvrirPanneau('Rejoindre le salon');
-  const c = div('code-salon', code);
-  p.appendChild(c);
-  const l1 = rangee();
-  const pseudo = champTexte('pseudo', 'Ton prénom', 16);
-  pseudo.value = monNom;
-  l1.appendChild(pseudo);
-  p.appendChild(l1);
-  const l2 = rangee();
-  l2.style.marginTop = '10px';
-  l2.appendChild(bouton('Rejoindre', '', async () => {
-    if (!lireNom()) return;
-    afficherErreur('Connexion au serveur...');
-    try {
-      const rep = await fetch(SERVEURS[serveurChoisi].http + '/salon/' + codeSalon);
-      if (!(await rep.json()).existe) { afficherErreur('Ce salon n’existe plus'); return; }
-      estCreateur = false;
-      seConnecter();
-    } catch (e) {
-      afficherErreur('Serveur injoignable.');
-    }
-  }));
-  p.appendChild(l2);
-  const l3 = rangee();
-  l3.style.marginTop = '12px';
-  l3.appendChild(boutonServeur());
-  l3.appendChild(bouton('Autre salon', 'sombre petit', panneauAccueil));
-  p.appendChild(l3);
-}
-function panneauEnLigne() {
-  const p = ouvrirPanneau('Jouer en ligne');
-  const l1 = rangee();
-  const pseudo = champTexte('pseudo', 'Ton prénom', 16);
-  pseudo.value = monNom;
-  l1.appendChild(pseudo);
-  p.appendChild(l1);
-  const l2 = rangee();
-  l2.style.marginTop = '10px';
-  l2.appendChild(bouton('Créer un salon', '', creerSalon));
-  p.appendChild(l2);
-  const l3 = rangee();
-  l3.style.marginTop = '10px';
-  l3.appendChild(champTexte('code-salon', 'CODE', 4));
-  l3.appendChild(bouton('Rejoindre', 'sombre', rejoindreSalon));
-  p.appendChild(l3);
-  const l4 = rangee();
-  l4.style.marginTop = '14px';
-  l4.appendChild(boutonServeur());
-  p.appendChild(l4);
-  p.appendChild(div('note', "Le serveur Render s'endort : la première connexion peut prendre 30 s."));
-  return p;
-}
-function majLibelleServeur(b) {
-  b.textContent = serveurChoisi === 'render' ? 'Serveur : Render' : 'Serveur : local';
-}
-function lireNom() {
-  const champ = document.getElementById('pseudo');
-  monNom = champ ? champ.value.trim() : '';
-  if (monNom) monNom = Soiree.definirNom(monNom);
-  if (!monNom) { afficherErreur('Entre ton prénom'); return false; }
-  return true;
-}
-async function creerSalon() {
-  if (!lireNom()) return;
-  afficherErreur('Connexion au serveur...');
-  try {
-    const rep = await fetch(SERVEURS[serveurChoisi].http + '/creer-salon');
-    codeSalon = (await rep.json()).code;
-    estCreateur = true;
-    seConnecter();
-  } catch (e) {
-    afficherErreur("Serveur injoignable. S'il dort, réessaie dans 30 s.");
-  }
-}
-async function rejoindreSalon() {
-  if (!lireNom()) return;
-  const champ = document.getElementById('code-salon');
-  codeSalon = (champ ? champ.value : '').trim().toUpperCase();
-  if (codeSalon.length !== 4) { afficherErreur('Le code fait 4 lettres'); return; }
-  afficherErreur('Connexion au serveur...');
-  try {
-    const rep = await fetch(SERVEURS[serveurChoisi].http + '/salon/' + codeSalon);
-    if (!(await rep.json()).existe) { afficherErreur('Salon introuvable'); return; }
-    estCreateur = false;
-    seConnecter();
-  } catch (e) {
-    afficherErreur('Serveur injoignable.');
-  }
-}
-// --- Connexion au serveur : reconnexion automatique et battement de cœur ---
-let lienActif = false;
-let tentativesLien = 0;
-let minuteurLien = null;
-let dernierSignal = 0;
-let cacheeDepuis = 0;
-function seConnecter() {
-  Soiree.memoriser(codeSalon, serveurChoisi);
-  if (!monJeton) {
-    const s = lireSession();
-    if (s && s.code === codeSalon && s.jeton) monJeton = s.jeton;
-  }
-  clearTimeout(minuteurLien);
-  minuteurLien = null;
-  lienActif = true;
-  let url = SERVEURS[serveurChoisi].ws + '/ws/' + codeSalon + '/' + encodeURIComponent(monNom) + '?bat=1&page=loupgarou';
-  if (monJeton) url += '&jeton=' + encodeURIComponent(monJeton);
-  const socket = new WebSocket(url);
-  ws = socket;
-  dernierSignal = Date.now();
-  socket.onopen = () => {
-    if (ws !== socket) return;
-    if (tentativesLien > 0) afficherErreur('Reconnecté.');
-    tentativesLien = 0;
-    dernierSignal = Date.now();
-    mode = 'ligne';
-    if (!enPartie) panneauAttente();
-    Soiree.verifierJeuEnCours('loupgarou');
-  };
-  socket.onmessage = e => {
-    if (ws !== socket) return;
-    dernierSignal = Date.now();
-    const msg = JSON.parse(e.data);
-    if (msg.type === 'pong') return;
-    if (Soiree.traiterMessage(msg, 'loupgarou')) return;
-    if (msg.type === 'remplace') { lienActif = false; panneauRemplace(); return; }
-    clientRecevoir(msg);
-  };
-  socket.onerror = () => { if (ws === socket && !lienActif) afficherErreur('Erreur de connexion au serveur'); };
-  socket.onclose = () => { if (ws === socket && lienActif) programmerReconnexion(); };
-}
-function programmerReconnexion() {
-  if (!lienActif || minuteurLien) return;
-  tentativesLien++;
-  if (tentativesLien > 14) { lienActif = false; panneauReconnexion(); return; }
-  afficherErreur('Connexion perdue, reconnexion…');
-  const delai = Math.min(1000 * tentativesLien, 5000);
-  minuteurLien = setTimeout(() => { minuteurLien = null; if (lienActif) seConnecter(); }, delai);
-}
-function verifierLien() {
-  if (!lienActif) return;
-  const absence = cacheeDepuis ? Date.now() - cacheeDepuis : 0;
-  cacheeDepuis = 0;
-  if (!ws || ws.readyState === WebSocket.CLOSED || ws.readyState === WebSocket.CLOSING) {
-    clearTimeout(minuteurLien);
-    minuteurLien = null;
-    tentativesLien = 0;
-    seConnecter();
-  } else if (ws.readyState === WebSocket.OPEN && absence > 2000) {
-    try { ws.send('{"type":"ping"}'); ws.send('{"type":"resync"}'); } catch (e) { /* elle se fermera */ }
-  }
-}
-document.addEventListener('visibilitychange', () => {
-  if (document.hidden) cacheeDepuis = Date.now(); else verifierLien();
+
+// Écran d'accueil, connexion, salle d'attente et QR : communs à tous les jeux.
+const salon = creerSalon({
+  jeu: 'loupgarou',
+  titre: 'Loup-Garou',
+  accroche: 'Des loups se cachent parmi vous. La nuit ils dévorent, le jour le village vote.',
+  joueursMin: JOUEURS_MIN,
+  joueursMax: JOUEURS_MAX,
+  ui: { ouvrirPanneau, cacherPanneau, bouton, aide, message: elMessage, rappel: elRappel, compteur: elCompteur },
+  enPartie: () => enPartie,
+  moi: () => MOI,
+  recevoir: clientRecevoir,
+  attente: {
+    invitation: 'De 4 à 20 joueurs (le plus drôle à partir de 8) : chacun reçoit un rôle secret sur son téléphone, le téléphone fait le conteur. Le QR de la soirée est sur l’accueil.',
+    reglages: (p, n, redessiner) => p.appendChild(blocReglage(n, redessiner)),
+    bouton: 'Démarrer la partie',
+    demarrer: messageDemarrer,
+    trop: (n) => 'Vous êtes ' + n + ' : le Loup-Garou se joue à ' + JOUEURS_MAX + ' au plus. Ouvrez une deuxième table.',
+    invite: 'En attente du créateur du salon (il choisit les rôles)...',
+  },
+  deconnecte: 'Ta place est gardée ; en attendant, la partie avance sans toi. Reconnecte-toi pour la reprendre.',
+  qrEnPartie: 'Partie en cours : celui qui rejoint regarde et entre à la partie suivante. Pour quelqu’un qui s’est fait couper, ce lien lui rend sa place.',
+  qrCouleurs: { fond: '#f2e2bc', encre: '#2a1a0a' },
 });
-window.addEventListener('pageshow', verifierLien);
-window.addEventListener('online', verifierLien);
-setInterval(() => {
-  if (!lienActif || !ws || ws.readyState !== WebSocket.OPEN) return;
-  try { ws.send('{"type":"ping"}'); } catch (e) { /* elle se fermera */ }
-  if (!document.hidden && Date.now() - dernierSignal > 15000) seConnecter();
-}, 5000);
-function panneauRemplace() {
-  elMessage.textContent = 'Partie reprise ailleurs';
-  const p = ouvrirPanneau('Tu joues sur un autre écran');
-  p.appendChild(aide('Ta place a été reprise depuis un autre onglet ou un autre téléphone, avec le même prénom.'));
-  const r = rangee();
-  r.appendChild(bouton('Reprendre ici', '', () => { cacherPanneau(); tentativesLien = 0; seConnecter(); }));
-  r.appendChild(bouton('Tous les jeux', 'sombre', () => { location.href = 'index.html'; }));
-  p.appendChild(r);
-}
-function panneauReconnexion() {
-  elMessage.textContent = 'Connexion perdue';
-  const p = ouvrirPanneau('Déconnecté');
-  p.appendChild(aide('Ta place est gardée ; en attendant, la partie avance sans toi. Reconnecte-toi pour la reprendre.'));
-  const r = rangee();
-  r.appendChild(bouton('Reconnecter', '', () => { cacherPanneau(); tentativesLien = 0; seConnecter(); }));
-  r.appendChild(bouton('Quitter', 'sombre', () => {
-    enPartie = false; oublierSession(); monJeton = null; location.href = location.pathname;
-  }));
-  p.appendChild(r);
-}
-const SITE_PUBLIE = 'https://ozaxe.github.io/table-de-jeu/loupgarou-3d-jeu.html';
-function lienSalon(code) {
-  const fichierLocal = location.protocol === 'file:';
-  const base = fichierLocal ? SITE_PUBLIE : location.origin + location.pathname;
-  return { url: base + '?salon=' + encodeURIComponent(code), repli: fichierLocal };
-}
-function majQRModale() {
-  const bloc = document.getElementById('bloc-qr-regles');
-  if (!bloc) return;
-  if (mode !== 'ligne' || !codeSalon) { bloc.className = 'cache'; return; }
-  bloc.className = '';
-  document.getElementById('qr-code-salon').textContent = codeSalon;
-  const lien = lienSalon(codeSalon);
-  const cv = document.getElementById('qr-regles');
-  const note = document.getElementById('qr-note-regles');
-  cv.style.display = 'none';
-  if (typeof QRious !== 'undefined') {
-    try {
-      new QRious({ element: cv, value: lien.url, size: 340, level: 'M', background: '#f2e2bc', foreground: '#2a1a0a' });
-      cv.style.display = '';
-    } catch (e) { /* pas de QR : le code à 4 lettres suffit */ }
-  }
-  const avertissements = [];
-  if (lien.repli) {
-    avertissements.push('Ce QR mène au site en ligne : la page est ouverte en fichier local, il n’y a pas d’adresse à partager.');
-    if (serveurChoisi === 'local') avertissements.push('Tu joues sur le serveur local : ceux qui scannent arriveront sur le serveur en ligne.');
-  }
-  if (enPartie) avertissements.push('Partie en cours : celui qui rejoint regarde et entre à la partie suivante. Pour quelqu’un qui s’est fait couper, ce lien lui rend sa place.');
-  note.textContent = avertissements.join(' ');
-  document.getElementById('copier-lien-regles').onclick = async () => {
-    try {
-      await navigator.clipboard.writeText(lien.url);
-      note.textContent = 'Lien copié : ' + lien.url;
-    } catch (e) {
-      note.textContent = lien.url;
-    }
-  };
-}
-function panneauAttente() {
-  const p = ouvrirPanneau('Salle d’attente');
-  const invite = document.createElement('p');
-  invite.className = 'invitation-soiree';
-  invite.textContent = 'De 4 à 20 joueurs (le plus drôle à partir de 8) : chacun reçoit un rôle secret sur son téléphone, le téléphone fait le conteur. Le QR de la soirée est sur l’accueil.';
-  p.appendChild(invite);
-  const liste = div('liste-attente', joueursSalon.length
-    ? joueursSalon.map((n, i) => (i === MOI ? n + ' (toi)' : n)).join(' · ')
-    : 'En attente de joueurs...');
-  p.appendChild(liste);
-  if (estCreateur) {
-    const n = joueursSalon.length;
-    p.appendChild(blocReglage(n, panneauAttente));
-    const r = rangee();
-    r.classList.add('lancement');
-    const trop = n > JOUEURS_MAX;
-    const b = bouton('Démarrer la partie', '', () => Soiree.lancer('loupgarou', o => envoyerIntention(MOI, { ...messageDemarrer(), ...o })));
-    b.disabled = n < JOUEURS_MIN || trop;
-    r.appendChild(b);
-    p.appendChild(r);
-    if (n < JOUEURS_MIN) {
-      p.appendChild(aide('Encore ' + (JOUEURS_MIN - n) + ' joueur' + (JOUEURS_MIN - n > 1 ? 's' : '') + ' avant de pouvoir lancer.'));
-    } else if (trop) {
-      p.appendChild(div('alerte', 'Vous êtes ' + n + ' : le Loup-Garou se joue à ' + JOUEURS_MAX + ' au plus. Ouvrez une deuxième table.'));
-    }
-  } else {
-    p.appendChild(aide('En attente du créateur du salon (il choisit les rôles)...'));
-  }
-}
 // =====================================================================
 // MISE EN PLACE DE LA TABLE
 // =====================================================================
@@ -2230,19 +1932,7 @@ function boucle() {
 // =====================================================================
 creerSieges(['', '', '', '', '', '', '', '']);
 sieges.forEach(s => { s.etiquette.visible = false; });
-if (/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)) serveurChoisi = 'local';
-const salonDansUrl = new URLSearchParams(location.search).get('salon');
-if (salonDansUrl && /^[A-Za-z]{4}(-[2-9])?$/.test(salonDansUrl)) {
-  if (monNom) {
-    codeSalon = salonDansUrl.toUpperCase();
-    estCreateur = true;
-    seConnecter();
-  } else {
-    panneauRejoindreDirect(salonDansUrl.toUpperCase());
-  }
-} else {
-  panneauAccueil();
-}
+salon.demarrer();
 lisserScene(scene);
 zone.mesurer();
 boucle();
