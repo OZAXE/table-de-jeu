@@ -16,6 +16,11 @@
 // aplani autour d'elle et la route monte ou descend d'une case à l'autre.
 // =====================================================================
 
+// Dessiné en peu d'ordres : une fois le monde construit, tout ce qui ne bouge
+// pas est cousu ensemble (commun/fusion3d.js). Un objet animé doit donc être
+// marqué `mobile(...)` à sa création, sinon il reste figé.
+import { fusionner, libererRendu, mobile, teinte } from './fusion3d.js';
+
 // Générateur déterministe : le même monde chez tout le monde.
 function aleatoire(graine) {
   let a = graine >>> 0 || 1;
@@ -66,6 +71,12 @@ export function creerMonde(THREE, idPlateau, cases, { leger = false } = {}) {
   };
   const ombre = (m, recoit = false) => { if (!leger) { m.castShadow = true; m.receiveShadow = recoit; } return m; };
   const maille = (geo, couleur, opts) => ombre(new THREE.Mesh(geo, (couleur instanceof THREE.Material || Array.isArray(couleur)) ? couleur : mat(couleur, opts)));
+  // Matériaux sans lumière et formes communes aux petits objets animés : partagés,
+  // ils se dessinent en une seule fois.
+  const vifs = {};
+  const vif = (couleur) => vifs[couleur] || (vifs[couleur] = new THREE.MeshBasicMaterial({ color: couleur }));
+  const formes = {};
+  const forme = (nom, fabrique) => formes[nom] || (formes[nom] = fabrique());
   const nb = (n) => Math.round(n * (leger ? 0.5 : 1));
 
   const P = {
@@ -252,7 +263,7 @@ export function creerMonde(THREE, idPlateau, cases, { leger = false } = {}) {
     ? new THREE.MeshBasicMaterial({ vertexColors: true })
     : new THREE.MeshStandardMaterial({ color: P.eau, roughness: theme === 'ville' ? 0.15 : 0.3, metalness: theme === 'ville' ? 0.4 : 0.05, flatShading: true, transparent: theme === 'port', opacity: 0.88 });
   eauMat.envMapIntensity = 0;   // pas de reflets du studio : l'eau reste de sa couleur
-  const eau = new THREE.Mesh(geoEau, eauMat);
+  const eau = mobile(new THREE.Mesh(geoEau, eauMat));
   eau.position.y = NIVEAU;
   groupe.add(eau);
   {
@@ -280,7 +291,8 @@ export function creerMonde(THREE, idPlateau, cases, { leger = false } = {}) {
           couleurs.array[i * 3 + 2] = 0.01 + f * f * 0.05;
         }
         couleurs.needsUpdate = true;
-      } else geoEau.computeVertexNormals();
+      }
+      // Pas de normales à recalculer : les facettes (flatShading) les déduisent de l'image.
     });
   }
 
@@ -419,7 +431,7 @@ export function creerMonde(THREE, idPlateau, cases, { leger = false } = {}) {
     [-1, 1].forEach(s => {
       const t = maille(new THREE.CylinderGeometry(0.008, 0.01, 0.22, 5), 0x6a4020);
       t.position.set(s * 0.32, 0.11, 0.18);
-      const fl = new THREE.Mesh(new THREE.ConeGeometry(0.02, 0.05, 6), new THREE.MeshBasicMaterial({ color: 0xffa020 }));
+      const fl = mobile(new THREE.Mesh(forme('tiki', () => new THREE.ConeGeometry(0.02, 0.05, 6)), vif(0xffa020)));
       fl.position.set(s * 0.32, 0.25, 0.18);
       g.add(t, fl);
       animations.push((tt) => { fl.scale.y = 1 + Math.sin(tt * 12 + s * 3) * 0.25; });
@@ -440,7 +452,7 @@ export function creerMonde(THREE, idPlateau, cases, { leger = false } = {}) {
     const faisceau = new THREE.Mesh(new THREE.ConeGeometry(0.12, 1.2, 12, 1, true), new THREE.MeshBasicMaterial({ color: 0xfff2a0, transparent: true, opacity: 0.18, depthWrite: false, side: THREE.DoubleSide }));
     faisceau.rotation.z = Math.PI / 2;
     faisceau.position.x = 0.6;
-    const pivot = new THREE.Group();
+    const pivot = mobile(new THREE.Group());
     pivot.position.y = 0.6;
     pivot.add(faisceau);
     g.add(lampe, toit, pivot);
@@ -448,7 +460,7 @@ export function creerMonde(THREE, idPlateau, cases, { leger = false } = {}) {
     return g;
   };
   const bateau = () => {
-    const g = new THREE.Group();
+    const g = mobile(new THREE.Group());
     const coque = maille(new THREE.BoxGeometry(0.22, 0.05, 0.08), [0xffffff, 0xd8323a, 0x2a6ad8][Math.floor(rng() * 3)]);
     coque.position.y = 0.03;
     const mat2 = maille(new THREE.CylinderGeometry(0.005, 0.005, 0.2, 4), 0x8a6038);
@@ -541,7 +553,7 @@ export function creerMonde(THREE, idPlateau, cases, { leger = false } = {}) {
     if (rng() < 0.4) {
       const ant = maille(new THREE.CylinderGeometry(0.003, 0.003, 0.08, 4), 0x444444);
       ant.position.set(l * 0.2, h + 0.04, 0);
-      const feu = new THREE.Mesh(new THREE.SphereGeometry(0.008, 6, 4), new THREE.MeshBasicMaterial({ color: 0xff3030 }));
+      const feu = mobile(new THREE.Mesh(forme('feu', () => new THREE.SphereGeometry(0.008, 6, 4)), vif(0xff3030)));
       feu.position.set(l * 0.2, h + 0.085, 0);
       g.add(ant, feu);
       const ph = rng() * 6;
@@ -562,7 +574,7 @@ export function creerMonde(THREE, idPlateau, cases, { leger = false } = {}) {
     return t;
   };
   const enseigneNeon = (texte, couleur, largeur) => {
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(largeur, largeur * 0.375), new THREE.MeshBasicMaterial({ map: texNeon(texte, couleur), transparent: true, depthWrite: false, side: THREE.DoubleSide }));
+    const m = mobile(new THREE.Mesh(new THREE.PlaneGeometry(largeur, largeur * 0.375), new THREE.MeshBasicMaterial({ map: texNeon(texte, couleur), transparent: true, depthWrite: false, side: THREE.DoubleSide })));
     const ph = rng() * 10;
     animations.push((t) => { m.material.opacity = Math.sin(t * 17 + ph) > 0.97 ? 0.3 : 1; });
     return m;
@@ -644,10 +656,10 @@ export function creerMonde(THREE, idPlateau, cases, { leger = false } = {}) {
     const robinet = maille(new THREE.CylinderGeometry(0.012, 0.012, 0.06, 6), 0xd8a040, { metalness: 0.8, roughness: 0.3 });
     robinet.rotation.x = Math.PI / 2;
     robinet.position.set(0, R * 2.6, R * 1.25);
-    const filet = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 1, 6), new THREE.MeshBasicMaterial({ color: 0xffc23a, transparent: true, opacity: 0.85 }));
+    const filet = mobile(new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 1, 6), new THREE.MeshBasicMaterial({ color: 0xffc23a, transparent: true, opacity: 0.85 })));
     const chope = maille(new THREE.CylinderGeometry(0.03, 0.028, 0.06, 10), 0xe8f0f4, { transparent: true, opacity: 0.6 });
     chope.position.set(0, 0.03, R * 1.55);
-    const mousse = maille(new THREE.CylinderGeometry(0.029, 0.029, 0.01, 10), 0xfff6e0);
+    const mousse = mobile(maille(new THREE.CylinderGeometry(0.029, 0.029, 0.01, 10), 0xfff6e0));
     mousse.position.set(0, 0.06, R * 1.55);
     g.add(robinet, filet, chope, mousse);
     const hautF = R * 2.6, basF = 0.06;
@@ -676,7 +688,7 @@ export function creerMonde(THREE, idPlateau, cases, { leger = false } = {}) {
     const g = new THREE.Group();
     const p = maille(new THREE.CylinderGeometry(0.006, 0.008, 0.16, 5), 0x3a2a20);
     p.position.y = 0.08;
-    const fl = new THREE.Mesh(new THREE.ConeGeometry(0.018, 0.05, 6), new THREE.MeshBasicMaterial({ color: 0xffb030 }));
+    const fl = mobile(new THREE.Mesh(forme('flamme', () => new THREE.ConeGeometry(0.018, 0.05, 6)), vif(0xffb030)));
     fl.position.y = 0.18;
     g.add(p, fl);
     const ph = rng() * 6;
@@ -732,7 +744,7 @@ export function creerMonde(THREE, idPlateau, cases, { leger = false } = {}) {
     const vitrine = new THREE.Mesh(new THREE.PlaneGeometry(0.18, 0.07), new THREE.MeshBasicMaterial({ color: theme === 'port' ? 0x8ad8ff : 0xffd080 }));
     vitrine.position.set(0, 0.06, 0.091);
     g.add(vitrine);
-    const p = panneau(nom || 'Boutique', 0.42, couleurs[2], couleurs[3]);
+    const p = mobile(panneau(nom || 'Boutique', 0.42, couleurs[2], couleurs[3]));
     p.position.set(0, 0.28, 0.02);
     g.add(p);
     // Une caisse de marchandises devant.
@@ -754,7 +766,7 @@ export function creerMonde(THREE, idPlateau, cases, { leger = false } = {}) {
     linteau.position.y = 0.31;
     const p = panneau('PÉAGE', 0.3, '#ffc23a', '#1a1a1a');
     p.position.set(0, 0.31, 0.025);
-    const barriere = new THREE.Group();
+    const barriere = mobile(new THREE.Group());
     for (let k = 0; k < 6; k++) {
       const b = maille(new THREE.BoxGeometry(0.05, 0.016, 0.016), k % 2 ? 0xffffff : 0xd8323a);
       b.position.x = 0.03 + k * 0.05;
@@ -828,7 +840,8 @@ export function creerMonde(THREE, idPlateau, cases, { leger = false } = {}) {
     // Le jet : des boules de lave qui montent et retombent.
     const jet = [];
     for (let k = 0; k < (leger ? 3 : 6); k++) {
-      const b = new THREE.Mesh(new THREE.SphereGeometry(0.018 * gros, 6, 4), new THREE.MeshBasicMaterial({ color: k % 2 ? 0xffa020 : 0xff5a14 }));
+      const b = mobile(new THREE.Mesh(forme('jet', () => new THREE.SphereGeometry(0.018, 6, 4)), vif(k % 2 ? 0xffa020 : 0xff5a14)));
+      b.scale.setScalar(gros);
       g.add(b);
       jet.push({ b, ph: k / 6, dx: (rng() - 0.5) * 0.08, dz: (rng() - 0.5) * 0.08 });
     }
@@ -971,7 +984,7 @@ export function creerMonde(THREE, idPlateau, cases, { leger = false } = {}) {
       const barque = maille(new THREE.BoxGeometry(0.1, 0.025, 0.045), 0x8a5a34);
       const lanterne = new THREE.Mesh(new THREE.SphereGeometry(0.01, 6, 4), new THREE.MeshBasicMaterial({ color: 0xffd060 }));
       lanterne.position.set(0.04, 0.03, 0);
-      const b = new THREE.Group();
+      const b = mobile(new THREE.Group());
       b.add(barque, lanterne);
       groupe.add(b);
       const long = canalPts.slice(1).reduce((s, q, i) => s + Math.hypot(q[0] - canalPts[i][0], q[1] - canalPts[i][1]), 0);
@@ -1003,12 +1016,15 @@ export function creerMonde(THREE, idPlateau, cases, { leger = false } = {}) {
       for (let e = 0; e < 30; e++) {
         const x = cx + (rng() * 2 - 1) * (x1 - x0) / 2, z = cz + (rng() * 2 - 1) * (z1 - z0) / 2;
         if (!libre(x, z, 0.08, 0.06, 0.4)) continue;
-        const fi = new THREE.Mesh(new THREE.BoxGeometry(0.015, 0.004, 0.1 + rng() * 0.15), new THREE.MeshBasicMaterial({ color: 0xff6a1a }));
+        const fi = mobile(new THREE.Mesh(forme('fissure', () => new THREE.BoxGeometry(0.015, 0.004, 1)), vif(0xffffff)));
+        fi.scale.z = 0.1 + rng() * 0.15;
+        const couleur = new THREE.Color(0xff6a1a);
+        teinte(fi, couleur);
         fi.position.set(x, hauteur(x, z) + 0.003, z);
         fi.rotation.y = rng() * Math.PI;
         groupe.add(fi);
         const ph = rng() * 6;
-        animations.push((t) => { fi.material.color.setRGB(1, 0.35 + Math.sin(t * 2 + ph) * 0.1, 0.08); });
+        animations.push((t) => { couleur.setRGB(1, 0.35 + Math.sin(t * 2 + ph) * 0.1, 0.08); });
         break;
       }
     }
@@ -1034,7 +1050,7 @@ export function creerMonde(THREE, idPlateau, cases, { leger = false } = {}) {
       }
       const fumees = [];
       for (let k = 0; k < (leger ? 4 : 8); k++) {
-        const s = new THREE.Mesh(new THREE.SphereGeometry(0.25, 7, 5), new THREE.MeshBasicMaterial({ color: 0x3a3030, transparent: true, opacity: 0.5, depthWrite: false }));
+        const s = mobile(new THREE.Mesh(new THREE.SphereGeometry(0.25, 7, 5), new THREE.MeshBasicMaterial({ color: 0x3a3030, transparent: true, opacity: 0.5, depthWrite: false })));
         groupe.add(s);
         fumees.push({ s, ph: k / 8 });
       }
@@ -1057,7 +1073,7 @@ export function creerMonde(THREE, idPlateau, cases, { leger = false } = {}) {
     // Des bulles de lave qui jaillissent autour de l'île.
     const bulles = [];
     for (let k = 0; k < (leger ? 4 : 10); k++) {
-      const b = new THREE.Mesh(new THREE.SphereGeometry(0.03, 6, 4), new THREE.MeshBasicMaterial({ color: 0xffa020 }));
+      const b = mobile(new THREE.Mesh(forme('bulle', () => new THREE.SphereGeometry(0.03, 6, 4)), vif(0xffa020)));
       groupe.add(b);
       let x = 0, z = 0;
       for (let e = 0; e < 20; e++) {
@@ -1084,6 +1100,8 @@ export function creerMonde(THREE, idPlateau, cases, { leger = false } = {}) {
     [cx, yMax + 0.3, minZ], [cx, 0, maxZ + 0.3],
   ];
 
+  const regroupes = fusionner(THREE, groupe);
+
   return {
     groupe,
     theme,
@@ -1093,10 +1111,9 @@ export function creerMonde(THREE, idPlateau, cases, { leger = false } = {}) {
     profondeur: maxZ - minZ,
     hauteur,
     ambiance: { ciel: P.ciel, brouillard: P.brume, lumiere: P.lumiere, intensite: P.intensite, hemi: P.hemi },
-    animer(t, dt) { animations.forEach(f => f(t, dt || 0.016)); },
+    animer(t, dt) { animations.forEach(f => f(t, dt || 0.016)); regroupes.maj(); },
     liberer() {
-      groupe.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material && o.material.map) o.material.map.dispose(); });
-      Object.values(mats).forEach(m => m.dispose());
+      libererRendu(groupe);
     },
   };
 }
