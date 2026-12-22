@@ -69,6 +69,7 @@
   // Bandeau discret en haut de l'écran, au-dessus de tout (scène 3D comprise).
   let bandeau = null;
   function afficherBandeau(texte, boutons) {
+    clearTimeout(finTourInactif);
     if (!bandeau) {
       bandeau = document.createElement('div');
       bandeau.setAttribute('role', 'status');
@@ -300,6 +301,42 @@
     setTimeout(fin, (d.duree || 5.5) * 1000);
   }
 
+  // La partie affichée existe-t-elle encore sur le serveur ? S'il a redémarré
+  // (nouvelle version) ou si toute la table est partie trop longtemps, on se
+  // reconnecte à un salon vide : la page gardait l'ancien plateau, figé, sans
+  // rien dire. « ton_index » donne le jeu de la table (null : plus aucun).
+  let partieVue = false, partiePerdue = null;
+  function suivrePartie(msg, jeuPage) {
+    if ((msg.type === 'ton_index' || msg.type === 'salon_jeu') && msg.jeu) {
+      partieVue = msg.jeu === jeuPage;
+      clearTimeout(partiePerdue);
+      partiePerdue = null;
+    } else if (msg.type === 'ton_index' && msg.jeu === null && partieVue && !partiePerdue) {
+      // Un court délai : quand un autre jeu remplace celui-ci, le serveur
+      // passe aussi par une table sans jeu, juste avant d'annoncer le nouveau.
+      partiePerdue = setTimeout(() => {
+        const s = Soiree.actuelle();
+        afficherBandeau('La partie n’existe plus (le serveur a redémarré). Retour en salle d’attente…');
+        setTimeout(() => { location.href = Soiree.lienJeu(jeuPage, s && s.table); }, 3000);
+      }, 1500);
+    }
+  }
+
+  // Kinito, Buckshot, BeerBattle : un joueur qui ne fait rien pendant 90 s perd
+  // son tour. Le serveur le prévient, puis dit à la table pourquoi ça avance.
+  let finTourInactif = null;
+  function suivreInactif(msg) {
+    if (msg.type !== 'tour_bientot_passe' && msg.type !== 'tour_passe') return false;
+    const prevenir = msg.type === 'tour_bientot_passe';
+    afficherBandeau(prevenir
+      ? 'La table t’attend : ton tour passe dans ' + msg.secondes + ' s.'
+      : msg.nom + ' n’a pas joué : son tour passe.');
+    if (prevenir && navigator.vibrate) navigator.vibrate(200);
+    clearTimeout(finTourInactif);
+    finTourInactif = setTimeout(cacherBandeau, prevenir ? 8000 : 4000);
+    return true;
+  }
+
   let annonceCourante = null, minuteurAnnonce = null;
   function annonce(gros, petit, { couleur = '#f4f1ea', duree = 1.8, flash = false, vibrer = null } = {}) {
     stylesResultat();
@@ -494,6 +531,8 @@
       if (!msg || typeof msg.type !== 'string') return false;
       const s = Soiree.actuelle();
       if (msg.type === 'table_resultat') { animerResultat(msg); return true; }
+      suivrePartie(msg, jeuPage);
+      if (suivreInactif(msg)) return true;
       if (msg.type === 'salon_jeu') {
         if (msg.jeu === jeuPage) { cacherBandeau(); return true; }
         const titre = msg.titre || (JEUX[msg.jeu] || {}).titre || 'un autre jeu';
