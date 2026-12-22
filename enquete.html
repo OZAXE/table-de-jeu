@@ -584,7 +584,7 @@
   function ecranAucune() {
     titre('Enquête', 'Soirée ' + s.code);
     const c = carte('Un meurtre cette nuit ?');
-    c.appendChild(el('p', {}, 'L’enquête tourne pendant toute la soirée, en parallèle des autres jeux. Chaque victoire rapporte des indices ; l’un de vous est le tueur.'));
+    c.appendChild(el('p', {}, 'L’enquête tourne pendant toute la soirée, en parallèle des autres jeux. Jouer et gagner rapporte des indices ; l’un de vous est le tueur.'));
     c.appendChild(el('p', {}, 'De 4 à 12 joueurs. Celui qui la lance devient l’hôte et règle la partie.'));
     const l = el('div', { className: 'ligne' }); l.style.marginTop = '14px';
     const b = el('button', { type: 'button' }, 'Ouvrir une enquête');
@@ -844,7 +844,7 @@
     };
     section('🎯 Le principe', true, [
       'Un meurtre a eu lieu. Victime : ' + pack.victime + '. **' + maj(voc.tueur) + '** est l’un de vous. Tous les autres, ' + voc.enqueteurs + ', doivent trouver **qui**, **où** et **avec quoi** avant la fin du temps (' + duree(etat.duree) + ').',
-      'L’enquête tourne **en parallèle des autres jeux de la soirée** : chaque victoire aux jeux rapporte des points d’enquête (PE), qui servent à obtenir des indices. Tu joues à Kinito, à Cal 12… et tu enquêtes entre deux parties.',
+      'L’enquête tourne **en parallèle des autres jeux de la soirée** : jouer et gagner aux jeux rapporte des points d’enquête (PE), qui servent à obtenir des indices. Tu joues à Kinito, à Cal 12… et tu enquêtes entre deux parties.',
       maj(voc.tueur) + ' gagne s’il n’est pas démasqué à temps, ou si les accusations ratées s’accumulent trop. Les perdants boivent.',
     ]);
     section('🎭 Les rôles', false, [
@@ -860,7 +860,9 @@
         '**Fin** : à la première accusation juste, à l’heure butoir, ou quand la patience est épuisée. ' + nar + ' révèle tout.'],
     ]);
     section('💰 Gagner des indices', false, [
-      'Les jeux comptés rapportent des **PE** : une victoire à Cal 12 ou à Undercover, 2 à BeerBattle, des paliers de temps à Picopoly et au Casino, quelques manches gagnées à Kinito… (onglet Réglages pour la liste des jeux comptés).',
+      'Les jeux comptés rapportent des **PE** : une victoire à Cal 12 ou à Undercover, 2 à BeerBattle, quelques manches gagnées à Kinito ou à Buckshot…',
+      'Dans les autres jeux (La Tournée, Loup-Garou, Pichenette FC, Picopoly, Casino…), **toute la table** gagne 1 PE par quart d’heure de partie, et les gagnants ont un bonus de 1 ou 2 PE. Au Gribouillophone, le bonus va à l’auteur du meilleur dessin.',
+      'Jeux comptés dans cette partie : ' + etat.jeux.map((j) => (Soiree.JEUX[j] || {}).titre || j).join(', ') + '.',
       ['Un indice coûte **' + v.pe_par_indice + ' PE** (onglet Indices, « Demander un indice »).',
         'Pas plus de **2 indices par heure** et par joueur, pour qu’on ne puisse pas tout rafler.',
         'Pas assez de PE ? Tu peux **acheter** un indice contre ' + u(etat.gorgees_achat) + '.',
