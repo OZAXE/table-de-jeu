@@ -877,6 +877,15 @@ function clientRecevoir(msg) {
     case 'lg_secret':
       quandLibre(() => appliquerSecret(msg));
       break;
+    case 'lg_vote':
+      // Vote enregistré (même identique) : on quitte le mode « Changer », sinon
+      // l'écran redemandait de voter, boutons gelés.
+      quandLibre(() => {
+        enEdition = false;
+        if (secret && secret.index === msg.index) secret.vote = { cible: msg.cible };
+        rafraichirPanneau(true);
+      });
+      break;
     case 'lg_vision':
       quandLibre(() => {
         annoncer('🔮 ' + prenom(msg.cible), 'est ' + (estRoleLoup(msg.role) ? nomRole(msg.role) + ' 🐺' : nomRole(msg.role)), estRoleLoup(msg.role) ? '#e0413a' : '#c8b8ff', 2.6, { vibrer: 60 });
@@ -1201,8 +1210,8 @@ function rafraichirPanneau(forcer) {
   const cle = [etat.phase, etat.nuit, etat.jour, MOI >= etat.joueurs.length, s ? s.role : '', s ? s.vivant : '',
     s ? JSON.stringify(s.action) : '', s ? JSON.stringify(s.vote) : '', s && s.meute ? JSON.stringify(s.meute) : '',
     s && s.visions ? s.visions.length : '', s && s.flairs ? s.flairs.length : '', s ? JSON.stringify(s.potions) + s.victime + s.potion_faite : '',
-    s ? [s.type_nuit, JSON.stringify(s.couple), JSON.stringify(s.espion), s.solo, s.infecter, s.converti, JSON.stringify(s.amoureux), s.modele, s.petite_fille, JSON.stringify(s.loups)].join(',') : '',
-    enEdition, roleVisible, etat.tireur, etat.capitaine, etat.idiot_revele, etat.suivants[MOI], etat.vivants.join(), etat.partis.join(),
+    s ? [s.type_nuit, JSON.stringify(s.couple), JSON.stringify(s.espion), s.solo, s.infecter, s.allumer, JSON.stringify(s.morsures), JSON.stringify(s.vampires), s.converti, JSON.stringify(s.amoureux), s.modele, s.petite_fille, JSON.stringify(s.loups)].join(',') : '',
+    etat.phase === 'role' ? etat.prets[MOI] : '', enEdition, roleVisible, etat.tireur, etat.capitaine, etat.idiot_revele, etat.suivants[MOI], etat.vivants.join(), etat.partis.join(),
     etat.phase === 'fin' ? joueursProchainePartie(etat) : ''].join('|');
   if (!forcer && cle === clePanneau) { majPanneauLeger(etat); return; }
   const memePhase = clePanneau.split('|').slice(0, 3).join('|') === cle.split('|').slice(0, 3).join('|');
@@ -1529,7 +1538,7 @@ function panneauNuit(etat, s) {
   if (dejaFait && !['vision', 'renard', 'cupidon'].includes(genre)) {
     const f = div('fait');
     f.innerHTML = '✔️ C’est noté : <b></b>';
-    f.querySelector('b').textContent = prenom(s.action);
+    f.querySelector('b').textContent = s.action === 'feu' ? 'tu mets le feu' : prenom(s.action);
     p.appendChild(f);
   }
   p.appendChild(div('compte'));
