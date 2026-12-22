@@ -1157,7 +1157,8 @@ function pomper() {
     if (animationsEnCours()) { setTimeout(attendre, 80); return; }
     const tache = fileActions.shift();
     setTimeout(() => {
-      tache.fn();
+      // Une action qui échoue ne doit pas arrêter la file : l'écran resterait figé.
+      try { tache.fn(); } catch (e) { console.error(e); }
       pompeActive = false;
       pomper();
     }, tache.delai);
@@ -2284,11 +2285,13 @@ function panneauVictoire(gagnant) {
     });
   }
 
-  messageCentral('🏆', gagnant + ' gagne', '#ecd29a', 6);
-  elMessage.textContent = gagnant + ' remporte la partie';
+  // « Personne » : tous les joueurs en lice ont quitté la table, le serveur arrête la partie.
+  const arretee = gagnant === 'Personne';
+  messageCentral(arretee ? '🍺' : '🏆', arretee ? 'Partie arrêtée' : gagnant + ' gagne', '#ecd29a', 6);
+  elMessage.textContent = arretee ? 'Partie arrêtée' : gagnant + ' remporte la partie';
   elRappel.textContent = '';
   const p = ouvrirPanneau('Fin de la partie');
-  p.appendChild(aide('Dernier debout : ' + gagnant + '.'));
+  p.appendChild(aide(arretee ? 'Il ne reste plus de joueur en lice à table.' : 'Dernier debout : ' + gagnant + '.'));
 
   // Celui qui regardait entre dans la partie suivante : le serveur repart de
   // tous les connectés. C'est le seul moment où il peut être intégré, les
@@ -2669,16 +2672,20 @@ const clock = new THREE.Clock();
 
 function animer() {
   requestAnimationFrame(animer);
-  const dt = Math.min(clock.getDelta(), 0.033);
+  // Au retour d'une veille (ou sur un téléphone lent), les coups en retard
+  // défilent vite : sinon l'écran reste plusieurs tours derrière la table.
+  const rattrapage = fileActions.length > 3 ? 4 : 1;
+  const dt = Math.min(clock.getDelta(), 0.1) * rattrapage;
 
   // --- animations ponctuelles (projectiles, secousses, cartes) ---
   for (let i = animations.length - 1; i >= 0; i--) {
     const a = animations[i];
     a.t += dt;
-    if (a.maj) a.maj(a);
+    // Une animation qui échoue est retirée : sinon elle bloquerait la file (et l'écran) pour toujours.
+    try { if (a.maj) a.maj(a); } catch (e) { console.error(e); a.t = a.duree; }
     if (a.t >= a.duree) {
       animations.splice(i, 1);
-      if (a.fin) a.fin();
+      try { if (a.fin) a.fin(); } catch (e) { console.error(e); }
     }
   }
 
