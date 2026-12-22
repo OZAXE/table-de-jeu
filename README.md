@@ -58,8 +58,8 @@ passent par `Soiree.appelReveil(url, surAttente)`, qui réessaie jusqu'à 90 s e
 - `commun/salon.js` : écran d'accueil, code de salon, salle d'attente, place gardée, « Déconnecté »,
   QR des règles. Une page appelle `creerSalon({...})` (options expliquées en tête du fichier) puis
   `salon.demarrer()`. Une correction s'y fait UNE fois pour tous les jeux.
-- Toutes les pages 3D l'utilisent ; un nouveau jeu 3D part donc de `creerSalon`. Seul le Gribouillophone
-  (`telephone-jeu.html`, 2D) a encore sa propre copie.
+- Toutes les pages 3D l'utilisent ; un nouveau jeu 3D part donc de `creerSalon`. Le Gribouillophone
+  (`telephone-jeu.html`, 2D) a ses propres écrans et n'utilise que `commun/lien.js`.
 
 ## L'accueil (`index.html`, onglet Jeux)
 Une carte compacte par jeu : photo `icons/jeux/<jeu>.webp`, une phrase, nombre de joueurs. Un nouveau jeu =
