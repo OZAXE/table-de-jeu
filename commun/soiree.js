@@ -816,4 +816,11 @@
     sc.src = ICI.replace(/soiree\.js(\?.*)?$/, 'fete.js');
     document.head.appendChild(sc);
   }
+  // Le profil du joueur (commun/profil.js) : son signe de vie, sur toutes les
+  // pages, dit au serveur à qui vont les points. L'accueil le charge lui-même.
+  if (ICI && !document.getElementById('onglet-profil')) {
+    const sc = document.createElement('script');
+    sc.src = ICI.replace(/soiree\.js(\?.*)?$/, 'profil.js');
+    document.head.appendChild(sc);
+  }
 })();
