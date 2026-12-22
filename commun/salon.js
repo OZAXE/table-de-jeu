@@ -107,7 +107,7 @@ export function creerSalon(o) {
         (jeton ? '&jeton=' + encodeURIComponent(jeton) : '');
     },
     ouvert(retour) {
-      if (retour) rappeler('Reconnecté.');
+      rappeler(retour ? 'Reconnecté.' : '', retour);   // efface « Connexion au serveur... »
       enLigne = true;
       if (!o.enPartie()) (o.ecranConnexion || panneauAttente)();
       Soiree.verifierJeuEnCours(jeu);
