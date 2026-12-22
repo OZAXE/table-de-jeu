@@ -127,7 +127,7 @@
 .editeur-badge .eb-metiers button[aria-pressed="true"] { border-color:var(--b1, #e9c46a); background:color-mix(in srgb, var(--b1, #e9c46a) 22%, transparent); }
 .editeur-badge .eb-ligne { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
 .editeur-badge input[type=text] { flex:1 1 160px; min-width:0; border-radius:12px; border:1px solid rgba(255,255,255,.14);
-  background:rgba(0,0,0,.25); color:inherit; padding:10px 12px; font:500 .95rem Outfit, system-ui, sans-serif; }
+  background:rgba(0,0,0,.25); color:inherit; padding:10px 12px; font:500 1rem Outfit, system-ui, sans-serif; }
 .editeur-badge .eb-bouton { border:1px solid rgba(255,255,255,.16); border-radius:12px; padding:9px 13px; cursor:pointer;
   background:rgba(255,255,255,.08); color:inherit; font:600 .88rem Outfit, system-ui, sans-serif; }
 .editeur-badge .eb-note { font-size:.8rem; opacity:.7; }

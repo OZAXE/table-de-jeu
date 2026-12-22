@@ -13,6 +13,7 @@
   if (window.Fete) return;
   const CLE = 'shield.fete';
   const CLE_CELEBRE = 'shield.fete.celebre';
+  let celebre = null;      // année déjà fêtée sur cette page (si le stockage est bloqué)
 
   // Les jeux, version « soirée de boîte » : seulement un sous-titre, les règles ne changent pas.
   const RENOMMAGES = {
@@ -53,6 +54,9 @@
     reglage() { const r = lire(CLE); return r === 'oui' || r === 'non' ? r : 'auto'; },
     definir(r) { ecrire(CLE, r === 'oui' || r === 'non' ? r : 'auto'); Fete.appliquer(); },
     active() { const r = Fete.reglage(); return r === 'oui' || (r === 'auto' && dansPeriode(new Date())); },
+    // L'interrupteur de l'accueil : revenir à ce que le calendrier donne déjà remet « auto »,
+    // sinon un thème coupé puis rallumé en décembre restait allumé toute l'année.
+    basculer(actif) { Fete.definir(actif === dansPeriode(new Date()) ? 'auto' : actif ? 'oui' : 'non'); },
     minuit,
     renommage(jeu) { return Fete.active() ? RENOMMAGES[jeu] || null : null; },
     appliquer() {
@@ -130,6 +134,7 @@
   // --- Minuit : « Bonne année » plein écran, une fois par appareil ---
   function celebration() {
     const an = minuit().getFullYear();
+    celebre = an;
     ecrire(CLE_CELEBRE, an);
     const voile = document.createElement('div');
     voile.style.cssText = 'position:fixed;inset:0;z-index:99996;display:grid;place-items:center;text-align:center;cursor:pointer;' +
@@ -178,7 +183,7 @@
       if (ms > 0 && ms <= 10500) decompteFinal(Math.ceil(ms / 1000));
       else if (chiffre) { chiffre.remove(); chiffre = null; }
       // Juste après minuit (ou en ouvrant l'appli dans le quart d'heure qui suit).
-      if (ms <= 0 && ms > -15 * 60 * 1000 && lire(CLE_CELEBRE) !== an) celebration();
+      if (ms <= 0 && ms > -15 * 60 * 1000 && celebre !== an && lire(CLE_CELEBRE) !== an) celebration();
     }, 250);
   }
 
