@@ -72,6 +72,12 @@ le filtre « Vous êtes combien ? » et le nombre de places par table s'en serve
 `node tests/vignettes_accueil.js ../table-de-jeu/icons/jeux [jeu]` (dépôt serveur), à relancer quand un décor change.
 Les réglages (version légère, thème Nouvel An) sont sous les jeux.
 
+## Le profil (`commun/profil.js`, onglet Profil de l'accueil)
+Identifiant unique (`#Enzo26`, gardé dans `shield.profil`), points, classements de la soirée et de la saison (avec les saisons passées), amis à rejoindre.
+Facultatif. `soiree.js` charge ce script sur toutes les pages : son signe de vie (30 s) dit au serveur à qui vont les
+points, les jeux n'ont rien à faire. L'identifiant ouvre le compte sans code : ne jamais afficher celui d'un autre.
+Le barème affiché recopie `profils_config.json` du serveur, dont le README décrit toutes les règles.
+
 ## Les jeux en parallèle (onglet « En parallèle » de l'accueil)
 Enquête (`enquete.html`) et Bingo de soirée (`bingo.html`) tournent pendant toute la soirée, à côté
 des jeux de table. Ils parlent au serveur par `/ws-soiree` (le Bingo avec `?page=bingo`), jamais par
