@@ -13,12 +13,19 @@
 // Les personnages des joueurs s'y promènent AU HASARD, tirés sur chaque
 // téléphone, en passant par les portes : aucun lien avec la solution.
 //
-// Sobriété : 30 images/s au plus, résolution plafonnée, pas d'ombres
-// portées, quelques lumières seulement, pause dès que le plan est caché.
+// La patte des jeux (da/patte.js) : la même lampe au-dessus de la maquette, des
+// meubles aux arêtes rondes, les pions et les étiquettes de prénom communs.
+//
+// Sobriété : 30 images/s au plus, résolution plafonnée, ombres calculées une
+// seule fois (le décor ne bouge pas), décor cousu en peu d'objets (fusion3d :
+// un objet animé doit passer par mobile()), pause dès que le plan est caché.
 // =====================================================================
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { preparerAmbiance, lisser, materiauNoyer, LAITON, textureBois, creerPersonnage } from '../da/bar-moderne.js';
+import { preparerAmbiance, lisser, materiauNoyer, LAITON, textureBois } from '../da/bar-moderne.js';
+import { eclairer, pion, prenom, boite as boiteRonde, IVOIRE, ENCRE } from '../da/patte.js';
+import { modeLeger } from '../da/qualite.js';
+import { fusionner, mobile } from './fusion3d.js';
 import { decors } from './decors3d.js';
 
 const E = 0.02;                // 1 unité du plan = 2 cm de maquette
@@ -29,18 +36,24 @@ const H_EXT = 0.74;            // façade un peu plus haute
 const EP_INT = 0.06;
 const EP_EXT = 0.11;
 const LARG_PORTE = 3;          // en tronçons (30 unités)
-const TAILLE_PERSO = 0.32;
+const TAILLE_PERSO = 0.8;
 const VITESSE = 0.5;
 const IMAGE_MIN = 1000 / 30;
 
 // ---------------------------------------------------------------------
 // Aides de construction
 // ---------------------------------------------------------------------
-const boite = (l, h, p, m) => new THREE.Mesh(new THREE.BoxGeometry(l, h, p), m);
+// Arêtes rondes dès que l'objet est assez épais pour que ça se voie (un livre reste une boîte simple).
+const boite = (l, h, p, m) => {
+  const mini = Math.min(l, h, p);
+  return new THREE.Mesh(mini < 0.045 ? new THREE.BoxGeometry(l, h, p) : boiteRonde(l, h, p, Math.min(0.035, mini * 0.42), mini > 0.06 && Math.max(l, h, p) < 0.6 ? 2 : 1), m);
+};
 const cyl = (r1, r2, h, m, seg = 18) => new THREE.Mesh(new THREE.CylinderGeometry(r1, r2, h, seg), m);
 const sphere = (r, m, seg = 14) => new THREE.Mesh(new THREE.SphereGeometry(r, seg, Math.max(8, seg - 4)), m);
 const mat = (couleur, opts = {}) => new THREE.MeshStandardMaterial(Object.assign({ color: couleur, roughness: 0.65 }, opts));
-const lueur = (couleur, intensite = 1.8) => new THREE.MeshStandardMaterial({ color: 0x000000, emissive: couleur, emissiveIntensity: intensite });
+const lueurs = {};                // une seule matière par lueur : le décor se coud en moins d'objets
+const lueur = (couleur, intensite = 1.8) => lueurs[couleur + '|' + intensite] || (lueurs[couleur + '|' + intensite] =
+  new THREE.MeshStandardMaterial({ color: 0x000000, emissive: couleur, emissiveIntensity: intensite }));
 const place = (o, x, y, z, ry = 0) => { o.position.set(x, y, z); o.rotation.y = ry; return o; };
 const couche = (o) => { o.rotation.z = Math.PI / 2; return o; };   // cylindre posé sur le flanc
 
@@ -75,7 +88,7 @@ function texteSprite(texte, { taille = 44, hauteur = 0.3, fond = 'rgba(10,4,6,0.
   }
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
-  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false, transparent: true }));
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false, transparent: true, fog: false, toneMapped: false }));
   s.scale.set(l / c.height * hauteur, hauteur, 1);
   s.renderOrder = 10;
   return s;
@@ -122,17 +135,17 @@ const pierre = (base = '#8a8072') => texture((ctx, T) => {
   }
 });
 const herbe = () => texture((ctx, T) => {
-  ctx.fillStyle = '#1b2a1c'; ctx.fillRect(0, 0, T, T);
+  ctx.fillStyle = '#2f6a52'; ctx.fillRect(0, 0, T, T);
   const r = aleatoire(3);
-  for (let k = 0; k < 900; k++) {
-    ctx.fillStyle = `rgba(${40 + r() * 30},${60 + r() * 40},${35 + r() * 20},0.5)`;
+  for (let k = 0; k < 260; k++) {
+    ctx.fillStyle = `rgba(${50 + r() * 30},${120 + r() * 40},${90 + r() * 20},0.4)`;
     ctx.fillRect(r() * T, r() * T, 2 + r() * 3, 2 + r() * 3);
   }
 }, 256, [10, 10]);
 const gravier = () => texture((ctx, T) => {
-  ctx.fillStyle = '#6d6455'; ctx.fillRect(0, 0, T, T);
+  ctx.fillStyle = '#c9b48c'; ctx.fillRect(0, 0, T, T);
   const r = aleatoire(5);
-  for (let k = 0; k < 1400; k++) { ctx.fillStyle = `rgba(${150 + r() * 60},${140 + r() * 50},${120 + r() * 40},0.5)`; ctx.fillRect(r() * T, r() * T, 2, 2); }
+  for (let k = 0; k < 1400; k++) { ctx.fillStyle = `rgba(${200 + r() * 50},${180 + r() * 50},${140 + r() * 40},0.5)`; ctx.fillRect(r() * T, r() * T, 2, 2); }
 }, 128, [1, 6]);
 const tapisMotif = (fond, bord, motif) => texture((ctx, T) => {
   ctx.fillStyle = bord; ctx.fillRect(0, 0, T, T);
@@ -168,10 +181,10 @@ const VELOURS = (c) => mat(c, { roughness: 0.85 });
 function fauteuil(couleur) {
   const g = new THREE.Group();
   const m = VELOURS(couleur);
-  g.add(place(boite(0.2, 0.07, 0.19, m), 0, 0.07, 0));
-  g.add(place(boite(0.2, 0.17, 0.05, m), 0, 0.14, -0.08));
-  g.add(place(boite(0.04, 0.11, 0.19, m), -0.09, 0.1, 0));
-  g.add(place(boite(0.04, 0.11, 0.19, m), 0.09, 0.1, 0));
+  g.add(place(boite(0.2, 0.08, 0.19, m), 0, 0.065, 0));
+  g.add(place(boite(0.22, 0.2, 0.07, m), 0, 0.14, -0.08));
+  g.add(place(boite(0.06, 0.12, 0.2, m), -0.095, 0.095, 0));
+  g.add(place(boite(0.06, 0.12, 0.2, m), 0.095, 0.095, 0));
   return g;
 }
 function chaise(m) {
@@ -473,34 +486,34 @@ function solDe(id, l, p) {
 const ACIER = () => mat(0x9aa6b6, { metalness: 0.7, roughness: 0.3 });
 const THEMES = {
   manoir: {
-    nuit: 0x101827, flash: 0x2a3550, brouillard: [18, 36], exposition: 1.25,
-    lune: [0xbcd0ff, 1.1], ambiante: [0xffe8cc, 0.85], hemi: [0x8aa0d0, 0x2a1a10, 0.5],
-    facade: () => new THREE.MeshStandardMaterial({ map: pierre('#9a8f7e'), roughness: 0.9 }),
-    socle: () => { const m = new THREE.MeshStandardMaterial({ map: pierre('#5c544a'), roughness: 0.95 }); m.map.repeat.set(3, 1); return m; },
-    cloison: 0xd9cfbd, dessus: 0x2b2523, vitre: 0xffb45a, chambranle: 0x2a201a, rideau: 0x6a1622,
+    nuit: 0x1d3358, flash: 0x5a78ac, brouillard: [30, 60], exposition: 1.05,
+    lampe: { chaud: 0xffd9a4, ambiance: 0x7f9bd6, rebond: 0x6a4a34, force: 0.62, fond: 0.95 },
+    facade: () => new THREE.MeshStandardMaterial({ map: pierre('#d8c6a4'), roughness: 0.9 }),
+    socle: () => { const m = new THREE.MeshStandardMaterial({ map: pierre('#a3927a'), roughness: 0.9 }); m.map.repeat.set(3, 1); return m; },
+    cloison: 0xf0e4cc, dessus: 0x9a4a2c, vitre: 0xffb45a, chambranle: 0x2a201a, rideau: 0x6a1622,
     montant: LAITON, porte: 'battant', papier: 'boiseries', applique: 0xffc46b,
-    exterieur: 'jardin', effet: 'orage', police: 'Cormorant Garamond, Georgia, serif', etiquette: 'rgba(10,4,6,0.8)',
-    lumieres: [['hall', 0.7, 0xffc87a, 1.4], ['salle_de_bal', 0.7, 0xffc87a, 1.4], ['fumoir', 0.25, 0xff7a2a, 1.6], ['bibliotheque', 0.45, 0xffd08a, 1.1], ['cuisine', 0.45, 0xffd08a, 1.0]],
+    exterieur: 'jardin', effet: 'orage', police: 'Cormorant Garamond, Georgia, serif',
+    lumieres: [['hall', 0.7, 0xffc87a, 1.4], ['fumoir', 0.25, 0xff7a2a, 1.6]],
   },
   station: {
-    nuit: 0x03060f, flash: 0x3a0810, brouillard: [40, 80], exposition: 1.2,
-    lune: [0xd8e6ff, 1.3], ambiante: [0xcfe6ff, 0.9], hemi: [0x6fa8ff, 0x10141c, 0.55],
+    nuit: 0x101c44, flash: 0x5a1226, brouillard: [40, 80], exposition: 1.05,
+    lampe: { chaud: 0xfff1de, ambiance: 0x7aa0ea, rebond: 0x34406a, force: 0.55, fond: 0.95 },
     facade: (D) => new THREE.MeshStandardMaterial({ map: D.textures.panneaux(), metalness: 0.45, roughness: 0.45 }),
-    socle: () => mat(0x2a3240, { metalness: 0.6, roughness: 0.4 }),
-    cloison: 0xc8d0da, dessus: 0x2a3442, vitre: 0x4fd6ff, chambranle: 0x3a4452, rideau: null,
+    socle: () => mat(0x4d6390, { roughness: 0.4 }),
+    cloison: 0xeef2f6, dessus: 0xf07c2e, vitre: 0x4fd6ff, chambranle: 0x3a4452, rideau: null,
     montant: ACIER, porte: 'coulissante', papier: 'panneaux', applique: 0x4fd6ff,
-    exterieur: 'espace', effet: 'alarme', police: '"Exo 2", system-ui, sans-serif', etiquette: 'rgba(4,12,26,0.85)',
-    lumieres: [['coursive', 0.5, 0x9fe6ff, 1.2], ['passerelle', 0.5, 0x4fd6ff, 1.2], ['reacteur', 0.35, 0x4fd6ff, 1.8], ['hydroponie', 0.45, 0xc070ff, 1.0], ['laboratoire', 0.5, 0xdff4ff, 0.9]],
+    exterieur: 'espace', effet: 'alarme', police: '"Exo 2", system-ui, sans-serif',
+    lumieres: [['passerelle', 0.5, 0x4fd6ff, 1.2], ['reacteur', 0.35, 0x4fd6ff, 1.8], ['hydroponie', 0.45, 0xc070ff, 1.0]],
   },
   velvet: {
-    nuit: 0x0a0608, flash: 0x3a0810, brouillard: [16, 34], exposition: 1.3,
-    lune: [0x9aa0c0, 0.7], ambiante: [0xffd8b0, 0.8], hemi: [0x7a6a9a, 0x1a0a08, 0.45],
+    nuit: 0x2c1c44, flash: 0x3a0810, brouillard: [26, 52], exposition: 1.1,
+    lampe: { chaud: 0xffc78e, ambiance: 0x9a78c8, rebond: 0x5a2a34, force: 0.68, fond: 1 },
     facade: (D) => new THREE.MeshStandardMaterial({ map: D.textures.brique(), roughness: 0.9 }),
-    socle: () => { const m = new THREE.MeshStandardMaterial({ map: pierre('#3a3836'), roughness: 0.95 }); m.map.repeat.set(3, 1); return m; },
-    cloison: 0x3a2a22, dessus: 0x1a1210, vitre: 0xff9a4a, chambranle: 0x1a1210, rideau: 0x7a0a18,
+    socle: () => { const m = new THREE.MeshStandardMaterial({ map: pierre('#8a7a84'), roughness: 0.95 }); m.map.repeat.set(3, 1); return m; },
+    cloison: 0x9a4436, dessus: 0xd9a441, vitre: 0xff9a4a, chambranle: 0x1a1210, rideau: 0x7a0a18,
     montant: LAITON, porte: 'battant', papier: 'boiseries', applique: 0xff8a4a,
-    exterieur: 'rue', effet: 'neon', police: 'Limelight, Georgia, serif', etiquette: 'rgba(12,4,6,0.85)',
-    lumieres: [['salle_de_jeu', 0.5, 0xffb060, 1.3], ['scene', 0.6, 0xff4a6a, 1.5], ['comptoir', 0.45, 0xffa050, 1.3], ['arriere_salle', 0.35, 0x9aff9a, 0.9], ['bureau_patron', 0.4, 0xffc070, 0.9]],
+    exterieur: 'rue', effet: 'neon', police: 'Limelight, Georgia, serif',
+    lumieres: [['scene', 0.6, 0xff4a6a, 1.5], ['comptoir', 0.45, 0xffa050, 1.3]],
   },
 };
 
@@ -510,7 +523,7 @@ export function creerManoir3D(conteneur, pack, { surAppui } = {}) {
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   const T = THEMES[(pack.plan && pack.plan.decor) || 'manoir'] || THEMES.manoir;
-  const D = decors({ THREE, boite, cyl, sphere, mat, lueur, place, couche, texture, carreaux, pierre, tapis, table, chaise, fauteuil, plante,
+  const D = decors({ THREE, boite, boiteRonde, cyl, sphere, mat, lueur, place, couche, texture, carreaux, pierre, tapis, table, chaise, fauteuil, plante,
     NOYER, NOYER_FONCE, CUIR, VELOURS, LAITON, aleatoire, texteSprite, materiauNoyer });
   renderer.toneMappingExposure = T.exposition;
   conteneur.appendChild(renderer.domElement);
@@ -522,12 +535,13 @@ export function creerManoir3D(conteneur, pack, { surAppui } = {}) {
   const FLASH = new THREE.Color(T.flash);
   scene.background = NUIT.clone();
   scene.fog = new THREE.Fog(NUIT, T.brouillard[0], T.brouillard[1]);
-  const LUNE = T.lune[1];
-  const lune = new THREE.DirectionalLight(T.lune[0], LUNE);
-  lune.position.set(-4, 7, 3);
-  scene.add(lune);
-  scene.add(new THREE.AmbientLight(T.ambiante[0], T.ambiante[1]));
-  scene.add(new THREE.HemisphereLight(T.hemi[0], T.hemi[1], T.hemi[2]));
+  const leger = modeLeger();
+  const lune = eclairer(scene, { echelle: 5, leger, ...T.lampe }).face;   // la lumière de face sert aussi d'éclair
+  const LUNE = lune.intensity;
+  renderer.shadowMap.enabled = !leger;
+  renderer.shadowMap.type = THREE.VSMShadowMap;   // floutée une fois pour toutes, puis une seule lecture par pixel
+  renderer.shadowMap.autoUpdate = false;
+  renderer.shadowMap.needsUpdate = true;
 
   const plan = pack.plan;
   const [vx, vy, vw, vh] = plan.vue.split(' ').map(Number);
@@ -604,6 +618,7 @@ export function creerManoir3D(conteneur, pack, { surAppui } = {}) {
     const sol = boite(l, 0.012, p, D.sol(sf.id, l, p) || solDe(sf.id, l, p));
     sol.position.y = 0.006;
     sol.userData.lieu = sf.id;
+    mobile(sol);                    // à part : c'est lui qu'on touche du doigt
     g.add(sol);
     const meubles = new THREE.Group();
     meubles.position.y = 0.012;
@@ -614,10 +629,11 @@ export function creerManoir3D(conteneur, pack, { surAppui } = {}) {
     sols.push(sol);
     const halo = boite(l - 0.03, 0.006, p - 0.03, new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0, depthWrite: false }));
     halo.position.y = 0.018;
+    mobile(halo);
     g.add(halo);
     const lieu = pack.lieux.find((x2) => x2.id === sf.id) || { nom: sf.id };
     const texteEtiquette = (lieu.icone ? lieu.icone + ' ' : '') + lieu.nom;
-    const etiquette = texteSprite(texteEtiquette, { police: T.police, fond: T.etiquette });
+    const etiquette = texteSprite(texteEtiquette, { police: T.police, fond: IVOIRE, couleur: ENCRE });
     etiquette.userData.texte = texteEtiquette;
     etiquette.userData.style = '';
     etiquette.position.set(0, H_EXT + 0.3, 0);
@@ -719,10 +735,10 @@ export function creerManoir3D(conteneur, pack, { surAppui } = {}) {
   const matApplique = lueur(T.applique, 2.2);
   Object.values(surfaces).forEach((sf) => {
     if (vitrees.has(sf.id)) return;
-    const couleur = new THREE.Color(couleursMurs[sf.id] || '#d9cfbd');
+    const couleur = new THREE.Color(couleursMurs[sf.id] || '#d9cfbd').offsetHSL(0, 0.1, 0.07);
     const panneaux = T.papier === 'panneaux';
     const matPapier = panneaux ? mat(couleur, { roughness: 0.45, metalness: 0.3 }) : mat(couleur, { roughness: 0.9 });
-    const matLambris = panneaux ? lueur(T.applique, 1.2) : materiauNoyer(couleur.clone().multiplyScalar(0.45).getHex(), 0.6);
+    const matLambris = panneaux ? lueur(T.applique, 1.2) : materiauNoyer(couleur.clone().multiplyScalar(0.6).getHex(), 0.6);
     const [x, y, w, h] = sf.r;
     const cote = (sens, fixe, debut, long, interieur) => {
       const pos = [];
@@ -822,9 +838,11 @@ export function creerManoir3D(conteneur, pack, { surAppui } = {}) {
     x > X(rx) - marge && x < X(rx + rw) + marge && z > Z(ry) - marge && z < Z(ry + rh) + marge);
   if (T.exterieur !== 'jardin') D.EXTERIEURS[T.exterieur]({ scene, largeur, profondeur, entree, dansMaison });
   else {
-  const terrain = boite(largeur + 6, 0.04, profondeur + 6, new THREE.MeshStandardMaterial({ map: herbe(), roughness: 1 }));
+  // Le jardin est un plateau de jeu : pelouse, tranche ronde en bois clair
+  const terrain = boite(largeur + 5.1, 0.04, profondeur + 5.1, new THREE.MeshStandardMaterial({ map: herbe(), roughness: 1 }));
   terrain.position.y = -0.02;
   scene.add(terrain);
+  scene.add(place(new THREE.Mesh(boiteRonde(largeur + 5.5, 0.34, profondeur + 5.5, 0.15, 4), mat(0xb9743c, { roughness: 0.5 })), 0, -0.19, 0));
   let allee = null;
   const lx = largeur + 4.8, lz = profondeur + 4.8;
   if (entree) {
@@ -836,15 +854,15 @@ export function creerManoir3D(conteneur, pack, { surAppui } = {}) {
     const milieu = depart.clone().add(fin).multiplyScalar(0.5);
     scene.add(place(boite(entree.sens === 'h' ? 0.5 : long, 0.012, entree.sens === 'h' ? long : 0.5, new THREE.MeshStandardMaterial({ map: gravier(), roughness: 1 })), milieu.x, 0.006, milieu.z));
     allee = { depart, dir, lat };
-    const haie = mat(0x1f3b22, { roughness: 1 });
+    const haie = mat(0x2f7d47, { roughness: 1 });
     for (let t = 0.3; t < long - 0.3; t += 0.32) {
       const p0 = depart.clone().addScaledVector(dir, t);
-      [-1, 1].forEach((s) => scene.add(place(boite(0.24, 0.14, 0.24, haie), p0.x + lat.x * s * 0.42, 0.07, p0.z + lat.z * s * 0.42)));
+      [-1, 1].forEach((s) => scene.add(place(boite(0.27, 0.17, 0.27, haie), p0.x + lat.x * s * 0.42, 0.07, p0.z + lat.z * s * 0.42)));
     }
     // Fontaine sur le côté de l'allée
     const pf = depart.clone().addScaledVector(dir, long * 0.5).addScaledVector(lat, 1.15);
     scene.add(place(cyl(0.34, 0.36, 0.1, matSocle, 24), pf.x, 0.05, pf.z));
-    scene.add(place(cyl(0.3, 0.3, 0.01, mat(0x1d3a52, { roughness: 0.05, metalness: 0.3 }), 24), pf.x, 0.1, pf.z));
+    scene.add(place(cyl(0.3, 0.3, 0.01, mat(0x3f9ccf, { roughness: 0.05 }), 24), pf.x, 0.1, pf.z));
     scene.add(place(cyl(0.04, 0.06, 0.3, matSocle), pf.x, 0.25, pf.z));
     scene.add(place(cyl(0.12, 0.08, 0.04, matSocle), pf.x, 0.41, pf.z));
     // Lampadaires
@@ -859,7 +877,7 @@ export function creerManoir3D(conteneur, pack, { surAppui } = {}) {
   }
   // Arbres autour, hors de la maison et de l'allée
   const r = aleatoire(9);
-  const feuillages = [0x1c3a20, 0x24452a, 0x173018];
+  const feuillages = [0x2f8a4c, 0x3f9c55, 0x237a45];
   let poses = 0;
   for (let k = 0; k < 120 && poses < 18; k++) {
     const x = (r() - 0.5) * (lx - 0.4), z = (r() - 0.5) * (lz - 0.4);
@@ -867,15 +885,18 @@ export function creerManoir3D(conteneur, pack, { surAppui } = {}) {
     if (allee && Math.abs(allee.lat.x ? x - allee.depart.x : z - allee.depart.z) < 0.9 && ((x - allee.depart.x) * allee.dir.x + (z - allee.depart.z) * allee.dir.z) > -0.3) continue;
     const arbre = new THREE.Group();
     const h = 0.4 + r() * 0.35;
-    arbre.add(place(cyl(0.03, 0.045, h, mat(0x3a2414), 8), 0, h / 2, 0));
-    if (r() < 0.5) arbre.add(place(new THREE.Mesh(new THREE.ConeGeometry(0.22 + r() * 0.1, 0.7, 9), mat(feuillages[k % 3], { roughness: 1 })), 0, h + 0.25, 0));
-    else arbre.add(place(new THREE.Mesh(new THREE.IcosahedronGeometry(0.24 + r() * 0.1, 1), mat(feuillages[k % 3], { roughness: 1 })), 0, h + 0.15, 0));
+    arbre.add(place(cyl(0.03, 0.045, h, mat(0x7a4a28), 8), 0, h / 2, 0));
+    // Feuillage en boules (rond) ou en étages (sapin), comme des miniatures
+    const vert = mat(feuillages[k % 3], { roughness: 0.9 });
+    const rf = 0.22 + r() * 0.08;
+    if (r() < 0.5) [[1, 0.02], [0.78, 0.2], [0.5, 0.36]].forEach(([t2, y2]) => arbre.add(place(new THREE.Mesh(new THREE.SphereGeometry(rf * t2 * 1.1, 16, 10).scale(1, 0.72, 1), vert), 0, h + y2, 0)));
+    else [[0, 0.15, 0, 1], [0.13, 0.06, 0.08, 0.66], [-0.12, 0.08, -0.07, 0.62]].forEach(([x2, y2, z2, t2]) => arbre.add(place(sphere(rf * t2, vert, 16), x2, h + y2, z2)));
     arbre.position.set(x, 0, z);
     scene.add(arbre);
     poses++;
   }
   // Mur d'enceinte bas, avec un portail face à l'allée
-  const enceinte = mat(0x4a443c, { roughness: 1 });
+  const enceinte = mat(0xa89a82, { roughness: 0.9 });
   const segmentMur = (x1, z1, x2, z2) => {
     const l = Math.hypot(x2 - x1, z2 - z1);
     if (l < 0.01) return;
@@ -951,6 +972,14 @@ export function creerManoir3D(conteneur, pack, { surAppui } = {}) {
     .forEach(([id, hl, c, i]) => { if (!pieces[id]) return; const pl = new THREE.PointLight(c, i, 2.6, 1.3); pl.position.copy(pieces[id].centre).setY(SOCLE + hl); scene.add(pl); });
 
   lisser(scene);
+  scene.traverse((o) => {
+    if (o.userData.alarme) mobile(o);
+    if (!o.isMesh || o.userData.mobile && !o.userData.lieu) return;
+    const transparent = o.material.transparent || o.material.wireframe;
+    o.castShadow = !transparent && !o.userData.lieu && !(o.material.emissive && o.material.emissive.getHex());
+    o.receiveShadow = !transparent;
+  });
+  fusionner(THREE, scene);
 
   // ---------------- caméra orientable ----------------
   const camera = new THREE.PerspectiveCamera(36, 1, 0.1, 80);
@@ -998,17 +1027,32 @@ export function creerManoir3D(conteneur, pack, { surAppui } = {}) {
   // Destinations : les pièces ouvertes et le hall (on s'y croise souvent).
   const destinations = () => Object.keys(pieces).filter((id) => pieces[id].ouvert);
   const persos = new Map();
+  function etiquettePrenom(texte, couleur) {
+    const c = document.createElement('canvas'); c.height = 72;
+    const ctx = c.getContext('2d');
+    ctx.font = '700 32px "Archivo Narrow", system-ui, sans-serif';
+    c.width = Math.ceil(ctx.measureText(texte).width) + 92;
+    prenom(ctx, texte, { couleur, police: '"Archivo Narrow", system-ui, sans-serif' });
+    const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false, transparent: true, fog: false, toneMapped: false }));
+    s.scale.set(c.width / c.height * 0.36, 0.36, 1); s.renderOrder = 11;
+    return s;
+  }
   function majPersonnages(liste) {
     const vus = new Set();
     liste.forEach(({ nom, couleur, icone }) => {
       vus.add(nom);
       if (persos.has(nom)) return;
       const g = new THREE.Group();
-      const corps = creerPersonnage(new THREE.Color(couleur || '#888888'));
+      // Couleur du portrait, ravivée : un pion doit se voir de loin
+      const c = new THREE.Color(couleur || '#888888'), t = c.getHSL({});
+      c.setHSL(t.h, Math.min(0.85, t.s * 1.35), Math.max(0.42, t.l));
+      const corps = pion(c);
       corps.scale.setScalar(TAILLE_PERSO);
+      corps.traverse((o) => { o.castShadow = false; });   // les ombres portées sont calculées une fois : il garde son ombre de contact
       g.add(corps);
-      const badge = texteSprite((icone ? icone + ' ' : '') + nom, { taille: 40, hauteur: 0.2, police: 'Outfit, system-ui, sans-serif', poids: 600 });
-      badge.position.y = 0.46;
+      const badge = etiquettePrenom((icone ? icone + ' ' : '') + nom, c);
+      badge.position.y = 0.56;
       g.add(badge);
       const d = destinations();
       const salle = d[Math.floor(Math.random() * d.length)];
@@ -1066,7 +1110,7 @@ export function creerManoir3D(conteneur, pack, { surAppui } = {}) {
   // ---------------- états du carnet ----------------
   let crime = null;
   function restylerEtiquette(sprite, style) {
-    const opts = { police: T.police, fond: T.etiquette };
+    const opts = { police: T.police, fond: IVOIRE, couleur: ENCRE };
     if (style === 'elimine') Object.assign(opts, { fond: 'rgba(30,30,32,0.88)', couleur: '#b3aba0', barre: '#f3e6cf' });
     if (style === 'suspect') Object.assign(opts, { fond: 'rgba(179,38,30,0.95)', couleur: '#ffffff', bord: '#ffb4a8' });
     const neuf = texteSprite(sprite.userData.texte, opts);
