@@ -91,8 +91,8 @@ gauche, chacun seulement si son jeu est lancé et pas fini (`couches_en_cours` d
 revérifié toutes les 30 s) ; ils s'ouvrent dans un calque plein écran.
 
 ## Nouvel An (temporaire)
-- `commun/fete.js` : habillage du Nouvel An, actif tout seul du 20 décembre au 2 janvier (`shield.fete` :
-  `auto|oui|non`, interrupteur dans l'onglet Jeux). Classe `fete-nouvelan` sur `<html>` (seul l'accueil et
+- `commun/fete.js` : habillage de fêtes (Noël, Nouvel An, hiver), actif tout seul du 20 décembre au 2 janvier (`shield.fete` :
+  `auto|oui|non`, interrupteur dans l'onglet Jeux). Classe `fete-nouvelan` sur `<html>` (seul l'accueil, avec `da/hiver.css`, et
   `tirage.html` s'en habillent, les jeux 3D gardent leur décor), décompte des 10 dernières secondes et
   « Bonne année » partout, sous-titres « soirée de boîte » des jeux (`Fete.RENOMMAGES`). Chargé par
   `soiree.js` s'il ne l'est pas déjà.

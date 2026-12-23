@@ -2,8 +2,8 @@
 //
 // - Actif tout seul du 20 décembre au 2 janvier ; l'accueil permet de le
 //   forcer ou de le couper (shield.fete : 'auto' | 'oui' | 'non').
-// - Pose la classe « fete-nouvelan » sur <html> : l'accueil et les pages
-//   hors 3D (tirage) s'habillent avec. Les jeux 3D gardent leur décor.
+// - Pose la classe « fete-nouvelan » sur <html> : l'accueil (da/hiver.css) et
+//   les pages hors 3D (tirage) s'habillent avec. Les jeux 3D gardent leur décor.
 // - Partout (chargé par commun/soiree.js) : les 10 dernières secondes avant
 //   minuit en grand, puis « Bonne année » avec des confettis, une fois par
 //   appareil. Rien ne bloque la partie : le décompte laisse passer les doigts.
@@ -78,9 +78,9 @@
     celebration,
   };
 
-  // --- Confettis : un calque <canvas> qui laisse passer les doigts ---
+  // --- Confettis, ou flocons (neige) : un calque <canvas> qui laisse passer les doigts ---
   // duree en ms (0 = sans fin, renvoie de quoi l'arrêter) ; densite : confettis par seconde.
-  function confettis({ duree = 6000, densite = 70, parent = document.body, zIndex = 99997, doux = false } = {}) {
+  function confettis({ duree = 6000, densite = 70, parent = document.body, zIndex = 99997, doux = false, neige = false } = {}) {
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) return () => {};
     const c = document.createElement('canvas');
     c.setAttribute('aria-hidden', 'true');
@@ -120,8 +120,9 @@
         ctx.save();
         ctx.globalAlpha = b.o;
         ctx.translate(b.x, b.y); ctx.rotate(b.r);
-        ctx.fillStyle = b.c;
-        ctx.fillRect(-b.l / 2, -b.l / 4, b.l, b.l / 2);
+        ctx.fillStyle = neige ? '#ffffff' : b.c;
+        if (neige) { ctx.beginPath(); ctx.arc(0, 0, b.l / 2.4, 0, 2 * Math.PI); ctx.fill(); }
+        else ctx.fillRect(-b.l / 2, -b.l / 4, b.l, b.l / 2);
         ctx.restore();
       }
       if (!emettre && !bouts.length) { removeEventListener('resize', taille); c.remove(); return; }
@@ -138,7 +139,7 @@
     ecrire(CLE_CELEBRE, an);
     const voile = document.createElement('div');
     voile.style.cssText = 'position:fixed;inset:0;z-index:99996;display:grid;place-items:center;text-align:center;cursor:pointer;' +
-      'background:radial-gradient(circle at 50% 40%, rgba(233,196,106,.28), rgba(7,11,36,.92) 70%);font-family:Outfit, system-ui, sans-serif;' +
+      'background:radial-gradient(circle at 50% 40%, rgba(233,196,106,.28), rgba(7,11,36,.92) 70%);font-family:League Gothic, Outfit, system-ui, sans-serif;' +
       'color:#f6e7b4;animation:fete-entree .6s ease both';
     const st = document.createElement('style');
     st.textContent = '@keyframes fete-entree{from{opacity:0;transform:scale(1.08)}to{opacity:1;transform:none}}' +
@@ -168,7 +169,7 @@
       chiffre = document.createElement('div');
       chiffre.setAttribute('aria-live', 'assertive');
       chiffre.style.cssText = 'position:fixed;inset:0;z-index:99996;display:grid;place-items:center;pointer-events:none;' +
-        'font:800 clamp(6rem,40vw,18rem) Outfit, system-ui, sans-serif;color:#f6e7b4;text-shadow:0 0 40px rgba(233,196,106,.8), 0 6px 30px rgba(0,0,0,.6)';
+        'font:800 clamp(6rem,40vw,18rem) League Gothic, Outfit, system-ui, sans-serif;color:#f6e7b4;text-shadow:0 0 40px rgba(233,196,106,.8), 0 6px 30px rgba(0,0,0,.6)';
       document.body.appendChild(chiffre);
     }
     chiffre.textContent = String(reste);

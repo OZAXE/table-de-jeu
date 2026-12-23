@@ -17,11 +17,12 @@
 <link href="https://fonts.googleapis.com/css2?family=Archivo+Narrow:wght@700&family=League+Gothic&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="da/mur.css">
 <link rel="stylesheet" href="commun/profil.css">
+<link rel="stylesheet" href="da/hiver.css">
 </head>
 <body>
   <main class="page">
     <header class="entete">
-      <h1><img src="icons/titre.svg" width="346" height="118" alt="SHIELD"></h1>
+      <h1><img class="titre-mur" src="icons/titre.svg" width="346" height="118" alt="SHIELD"><img class="titre-hiver" src="icons/titre-hiver.svg" width="346" height="130" alt="SHIELD"></h1>
     </header>
 
     <section class="onglet" id="onglet-soiree" data-onglet="soiree" role="tabpanel" aria-labelledby="tab-soiree">
@@ -181,8 +182,8 @@
 
       <label class="leger" for="mode-fete">
         <span class="texte">
-          <b>Thème Nouvel An</b>
-          <small>Confettis, décompte de minuit et jeux rebaptisés façon soirée de boîte. Tout seul du 20 décembre au 2 janvier.</small>
+          <b>Habillage de fêtes</b>
+          <small>Neige, guirlande, décompte de minuit et jeux rebaptisés façon soirée de boîte. Tout seul du 20 décembre au 2 janvier.</small>
         </span>
         <input type="checkbox" id="mode-fete" role="switch">
         <span class="interrupteur" aria-hidden="true"></span>
@@ -387,12 +388,13 @@
       document.getElementById('carte-tirage').hidden = !(saison || Fete.active() || Soiree.tirage());
     }
 
-    // Fond de confettis légers tant que le thème est là.
+    // Quelques flocons devant les affiches tant que le thème est là.
     let arret = null;
     function ambiance() {
-      if (Fete.active() && !arret) arret = Fete.confettis({ duree: 0, densite: 5, zIndex: -1, doux: true });
+      if (Fete.active() && !arret) arret = Fete.confettis({ duree: 0, densite: 5, zIndex: 40, doux: true, neige: true });
       else if (!Fete.active() && arret) { arret(); arret = null; }
       interrupteur.checked = Fete.active();
+      document.querySelector('meta[name="theme-color"]').content = Fete.active() ? '#0f2238' : '#161413';
       dessinerBadge();
       majTirage();
       tic();
