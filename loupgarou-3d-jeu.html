@@ -297,6 +297,7 @@
     <ul>
       <li><span class="accent">La nuit</span>, tout le monde touche un joueur sur son téléphone, pour que personne ne se trahisse : les pouvoirs agissent, les autres désignent leur suspect (le <span class="accent">flair</span>, compté à la fin).</li>
       <li><span class="accent">À l'aube</span>, on découvre les morts et leur rôle. Les morts deviennent des fantômes : ils voient tout, mais ne disent plus rien.</li>
+      <li><span class="accent">Pendant le débat</span>, chaque fantôme parie en secret sur celui qui sera éliminé. Bon : il donne 1 gorgée à qui il veut. Faux : il la boit. Personne ne sort : rien.</li>
       <li><span class="accent">Le jour</span>, débattez à voix haute puis votez en secret (ou blanc). Le plus désigné est éliminé, sauf égalité. On voit ensuite qui a voté quoi. Quand tout le monde a voté, il reste 5 secondes pour changer d'avis ; « +1 min » rallonge le débat, deux fois au plus.</li>
       <li><span class="accent">Première nuit calme</span> (automatique à 8, réglable) : personne ne meurt la première nuit, les loups font juste connaissance.</li>
     </ul>
@@ -1216,7 +1217,7 @@ function rafraichirPanneau(forcer) {
   const etat = etatCourant;
   const s = secret && secret.index === MOI ? secret : null;
   const cle = [etat.phase, etat.nuit, etat.jour, MOI >= etat.joueurs.length, s ? s.role : '', s ? s.vivant : '',
-    s ? JSON.stringify(s.action) : '', s ? JSON.stringify(s.vote) : '', s && s.meute ? JSON.stringify(s.meute) : '',
+    s ? JSON.stringify(s.action) : '', s ? JSON.stringify(s.vote) + s.pari : '', s && s.meute ? JSON.stringify(s.meute) : '',
     s && s.visions ? s.visions.length : '', s && s.flairs ? s.flairs.length : '', s ? JSON.stringify(s.potions) + s.victime + s.potion_faite : '',
     s ? [s.type_nuit, JSON.stringify(s.couple), JSON.stringify(s.espion), s.solo, s.infecter, s.allumer, JSON.stringify(s.morsures), JSON.stringify(s.vampires), s.converti, JSON.stringify(s.amoureux), s.modele, s.petite_fille, JSON.stringify(s.loups)].join(',') : '',
     etat.phase === 'role' ? etat.prets[MOI] : '', enEdition, roleVisible, JSON.stringify(etat.scrutin || null), etat.tireur, etat.capitaine, etat.idiot_revele, etat.suivants[MOI], etat.vivants.join(), etat.partis.join(),
@@ -1657,6 +1658,7 @@ function panneauAnnonce(etat, s) {
     if (a.corbeau !== null && a.corbeau !== undefined) p.appendChild(aide('🐦‍⬛ + 2 voix du corbeau contre ' + prenom(a.corbeau) + '.'));
     if (a.accusateurs.length) p.appendChild(aide('😬 Un innocent : chacun de ses accusateurs boit ' + a.accusateurs[0].boit + '.'));
   }
+  if (etat.phase === 'verdict' && lignePari(a.paris)) p.appendChild(aide(lignePari(a.paris)));
   if (a.tir) {
     if (a.tir.cible === null) p.appendChild(aide('🏹 ' + prenom(a.tir.tireur) + ' n’a pas tiré.'));
     else p.appendChild(lignesMorts(etat, a.morts.filter(m => m.cause === 'abattu')));
@@ -1760,6 +1762,39 @@ function listeRoles(etat, roles, convertis, vampires) {
   return d;
 }
 
+// Le fantôme parie sur celui que le village va éliminer (secret jusqu'au verdict).
+function blocPari(etat, s) {
+  const d = document.createElement('div');
+  if (s.pari !== null && s.pari !== undefined) {
+    const f = div('fait');
+    f.innerHTML = '🎲 Ton pari : <b></b> sort aujourd’hui';
+    f.querySelector('b').textContent = prenom(s.pari);
+    d.append(f, aide('Garde-le pour toi jusqu’au verdict.'));
+    return d;
+  }
+  d.appendChild(div('consigne', '🎲 Parie en secret : qui sera éliminé ?'));
+  const b = bouton('Parier', 'gros', () => agir({ type: 'lg_parier', cible: choix }));
+  b.disabled = choix === null;
+  d.appendChild(grille(etat, vivantsDe(etat), choix, i => { choix = i; b.disabled = false; }));
+  const r = rangee();
+  r.style.marginTop = '6px';
+  r.appendChild(b);
+  d.append(r, aide('Bon : tu donnes 1 gorgée à qui tu veux. Faux : tu la bois. Personne ne sort : rien.'));
+  return d;
+}
+
+// Au verdict : qui a gagné son pari, qui boit.
+function lignePari(paris) {
+  if (!paris) return '';
+  const l = [];
+  if (paris.gagnants.includes(MOI)) l.push('🎲 Pari gagné : donne 1 gorgée à qui tu veux !');
+  if (paris.perdants.includes(MOI)) l.push('🎲 Pari perdu : tu bois 1.');
+  const noms = t => t.filter(i => i !== MOI).map(prenom).join(', ');
+  if (noms(paris.gagnants)) l.push('🎲 Pari gagné, 1 gorgée à donner : ' + noms(paris.gagnants) + '.');
+  if (noms(paris.perdants)) l.push('🎲 Pari perdu, 1 gorgée à boire : ' + noms(paris.perdants) + '.');
+  return l.join(' ');
+}
+
 function panneauFantome(etat, s) {
   const p = ouvrirPanneau('👻 Tu es un fantôme');
   p.appendChild(div('fantome', 'Tu peux voir tous les rôles, mais tu ne dis plus rien : ni grimace, ni indice !'));
@@ -1776,7 +1811,10 @@ function panneauFantome(etat, s) {
   if (s.amoureux && roleVisible) p.appendChild(aide('💘 Amoureux : ' + s.amoureux.map(prenom).join(' & ')));
   if (etat.phase === 'nuit') p.appendChild(aide('🌙 Les vivants jouent leur nuit…'));
   else if (etat.phase === 'potion') p.appendChild(aide('🌙 La nuit continue…'));
-  else if (etat.phase === 'debat') p.appendChild(aide('⚖️ Les vivants débattent et votent.'));
+  else if (etat.phase === 'debat') {
+    p.appendChild(aide('⚖️ Les vivants débattent et votent.'));
+    if (etat.a_parie) p.appendChild(blocPari(etat, s));   // absent : serveur pas encore à jour
+  }
   else if (etat.phase === 'election') p.appendChild(aide('🎖️ Les vivants élisent leur Capitaine.'));
   p.appendChild(div('compte'));
   majPanneauLeger(etat);
