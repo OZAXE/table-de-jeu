@@ -276,16 +276,17 @@
 <script type="module">
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { preparerAmbiance, lisser as lisserScene, creerDecorBar, textureBois, POLICE } from './da/bar-moderne.js';
+import { lisser as lisserScene, POLICE } from './da/bar-moderne.js';
 import { modeLeger, optionsRendu, reglerRendu, surveillerFluidite } from './da/qualite.js';
+import { preparerAmbianceRoyaumes, creerSalleRoyaumes, creerTableRoyaumes, FOND } from './da/themes/royaumes.js';
 import { suivreZoneLibre } from './da/cadrage.js';
 import { creerSalon } from './commun/salon.js';
 
 const LEGER = modeLeger();
 const ACCENT = 0xe0b04a;
 
-// Couleurs des joueurs (index de place) : bien distinctes sur la carte.
-const COULEURS = ['#ef4444', '#3b82f6', '#22c55e', '#facc15', '#a855f7', '#f97316', '#14b8a6', '#ec4899'];
+// Les huit couleurs communes à tous les jeux (index de place).
+const COULEURS = ['#2f7fe0', '#e2483a', '#2fae5c', '#a45ce0', '#f0b81e', '#18b3b8', '#f47c20', '#ee5fa2'];
 const couleur = i => COULEURS[i % COULEURS.length];
 
 // Terrains : couleur du dessus (texture peinte), falaise, hauteur de la région.
@@ -347,26 +348,10 @@ renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 0.95;
 document.body.appendChild(renderer.domElement);
-preparerAmbiance(renderer, scene, { accent: ACCENT });
-scene.fog = new THREE.FogExp2(0x07110d, 0.022);
-const decor = creerDecorBar(scene, { accent: ACCENT, nom: 'ROYAUMES', solY: -1.2 });
-// La suspension du décor pend au-dessus d'une table ronde : ici, elle cacherait la carte.
-decor.children.forEach(o => { if (Math.abs(o.position.x) < 0.01 && Math.abs(o.position.z) < 0.01 && o.position.y > 2) o.visible = false; });
-
-scene.add(new THREE.AmbientLight(0x50505a, 0.9));
-// Le plateau est éclairé comme une table de jeu : une lumière chaude au-dessus, le bar reste dans la pénombre.
-const soleil = new THREE.DirectionalLight(0xfff0d8, 2.0);
-soleil.position.set(-1.8, 5, 2.6);
-soleil.target.position.set(0, 0, 0);
-soleil.castShadow = !LEGER;
-soleil.shadow.mapSize.set(LEGER ? 512 : 2048, LEGER ? 512 : 2048);
-soleil.shadow.bias = -0.0004;
-Object.assign(soleil.shadow.camera, { left: -4, right: 4, top: 4.5, bottom: -4.5, near: 0.5, far: 12 });
-scene.add(soleil, soleil.target);
-const spot = new THREE.SpotLight(0xfff1dc, 11, 16, 0.62, 0.55, 1.2);
-spot.position.set(0, 7, 0.8);
-spot.target.position.set(0, 0, 0);
-scene.add(spot, spot.target);
+// Brume et lumière : la salle des cartes du château (da/themes/royaumes.js).
+scene.fog = new THREE.FogExp2(FOND, 0.022);
+preparerAmbianceRoyaumes(renderer, scene, { leger: LEGER });
+const decor = creerSalleRoyaumes(scene, { solY: -1.2, couleurs: COULEURS, leger: LEGER });
 
 const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 90);
 
@@ -413,24 +398,12 @@ window.addEventListener('orientationchange', redimensionner);
 // --- Table, plateau et mer ---
 const plateau = new THREE.Group();
 scene.add(plateau);
-const matTable = new THREE.MeshStandardMaterial({ map: textureBois('#4a2f1d', 2), roughness: 0.55 });
-const matCadre = new THREE.MeshStandardMaterial({ map: textureBois('#2c1a0e', 1), roughness: 0.5 });
-const matDorure = new THREE.MeshStandardMaterial({ color: 0xc9a25a, roughness: 0.3, metalness: 0.85 });
 let objetsPlateau = [];
 function poserTable(avecMer) {
   objetsPlateau.forEach(o => plateau.remove(o));
   objetsPlateau = [];
   const ajouter = o => { plateau.add(o); objetsPlateau.push(o); return o; };
-  const table = ajouter(new THREE.Mesh(new THREE.BoxGeometry(bornes.l * 2 + 2.2, 0.16, bornes.h * 2 + 2.2), matTable));
-  table.position.y = -0.2;
-  table.receiveShadow = true;
-  // Le plateau de jeu : cadre en bois sombre, filet doré, et la mer.
-  const cadre = ajouter(new THREE.Mesh(new THREE.BoxGeometry(bornes.l * 2 + 0.5, 0.1, bornes.h * 2 + 0.5), matCadre));
-  cadre.position.y = -0.07;
-  cadre.receiveShadow = true;
-  cadre.castShadow = !LEGER;
-  const filet = ajouter(new THREE.Mesh(new THREE.BoxGeometry(bornes.l * 2 + 0.22, 0.104, bornes.h * 2 + 0.22), matDorure));
-  filet.position.y = -0.068;
+  ajouter(creerTableRoyaumes(bornes, { leger: LEGER }));
   if (!avecMer) return;
   const mer = ajouter(new THREE.Mesh(new THREE.PlaneGeometry(bornes.l * 2 + 0.16, bornes.h * 2 + 0.16), matMer()));
   mer.rotation.x = -Math.PI / 2;
@@ -813,14 +786,8 @@ function construireCarte(carte) {
     ile.z0 = Math.min(ile.z0, y * ECHELLE); ile.z1 = Math.max(ile.z1, y * ECHELLE);
   }));
   poserTable(true);
-  // Lumière et ombres à la taille de l'île (de 18 à 66 régions selon le nombre de joueurs)
-  const demi = Math.max(bornes.l, bornes.h) + 0.6;
-  Object.assign(soleil.shadow.camera, { left: -demi, right: demi, top: demi, bottom: -demi, far: 12 + demi * 2 });
-  soleil.position.set(-1.8 * demi / 4, 5 + demi * 0.4, 2.6 * demi / 4);
-  soleil.shadow.camera.updateProjectionMatrix();
-  spot.position.set(0, 4 + demi * 1.1, 0.6);
-  spot.distance = 10 + demi * 3;
-  spot.angle = Math.min(1.1, Math.atan(demi * 1.15 / spot.position.y));
+  // Salle, lumière et ombres à la taille de l'île (de 18 à 66 régions selon le nombre de joueurs)
+  decor.placer(bornes.l, bornes.h);
   const avant = [];
   carte.regions.forEach(info => {
     const t = TERRAINS[info.terrain] || TERRAINS.plaine;

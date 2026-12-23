@@ -26,7 +26,7 @@
   }
   #vignette {
     position: fixed; inset: 0; pointer-events: none;
-    background: radial-gradient(ellipse at center, rgba(0,0,0,0) 45%, rgba(3,12,8,0.78) 100%);
+    background: radial-gradient(ellipse at center, rgba(0,0,0,0) 62%, rgba(12,16,30,0.45) 100%);
   }
 
   /* --- Liste des joueurs : nom, verre, armes posées --- */
@@ -332,15 +332,17 @@
 <script type="module">
 import * as THREE from 'three';
 import {
-  preparerAmbiance, lisser as lisserScene, creerDecorBar, dessinerEtiquette as dessinerPastille,
-  quandPoliceChargee, creerTableRonde, POLICE,
+  lisser as lisserScene, quandPoliceChargee, POLICE,
 } from './da/bar-moderne.js';
 import { modeLeger, optionsRendu, reglerRendu, surveillerFluidite } from './da/qualite.js';
+import { eclairer, sousBock, pion as pionPatte, prenom, ombreContact, boite } from './da/patte.js';
+import { pinteNiveau } from './da/pinte-niveau.js';
+import { metal } from './da/metal.js';
 import { suivreZoneLibre } from './da/cadrage.js';
 import { creerSalon } from './commun/salon.js';
 import {
   FOND as FOND_BRASSERIE, preparerAmbianceBrasserie, creerTableBrasserie, creerDecorBrasserie,
-  creerChaiseBrasserie, dessinerEtiquetteBrasserie, quandPolicesBrasserie,
+  creerChaiseBrasserie, POLICE_TEXTE, quandPolicesBrasserie,
 } from './da/themes/brasserie.js';
 
 // Version légère (interrupteur de l'accueil) : même brasserie, moins de détails.
@@ -443,43 +445,27 @@ function redimensionner() {
 window.addEventListener('resize', redimensionner);
 window.addEventListener('orientationchange', redimensionner);
 
-scene.add(new THREE.AmbientLight(0x2a3a30, 1.1));
-const keyLight = new THREE.DirectionalLight(0xffd9a0, 3.0);
-keyLight.position.set(0.9, 3.8, 1.4);
-keyLight.target.position.set(0, 0, 0);
-keyLight.castShadow = !LEGER;
-keyLight.shadow.mapSize.set(1024, 1024);
-keyLight.shadow.camera.left = -3.2;
-keyLight.shadow.camera.right = 3.2;
-keyLight.shadow.camera.top = 3.2;
-keyLight.shadow.camera.bottom = -3.2;
-keyLight.shadow.camera.near = 0.5;
-keyLight.shadow.camera.far = 10;
-scene.add(keyLight, keyLight.target);
 preparerAmbianceBrasserie(renderer, scene, { leger: LEGER });
+eclairer(scene, { echelle: R_TABLE, chaud: 0xffe0b0, ambiance: 0xa8c4ea, rebond: 0x7a5230, force: 0.85, fond: 1.45, leger: LEGER });
 
 // =====================================================================
 // TABLE ET TAPIS DE FEUTRE
 // =====================================================================
-// Noyer foncé, feutre vert profond, cerclage laiton (le damier se pose dessus).
+// Chêne blond et nappe bleue (le damier se pose dessus).
 const { groupe: table } = creerTableBrasserie(R_TABLE, { leger: LEGER });
 scene.add(table);
 
-// Tapis de feutre vert sous la grille : c'est lui qui donne au plateau
-// son fond, et qui sert de repere visuel pour les bords du 6x6.
-const feutre = new THREE.Mesh(
-  new THREE.BoxGeometry(TAILLE * CASE + 0.22, 0.012, TAILLE * CASE + 0.22),
-  new THREE.MeshStandardMaterial({ color: 0x0f3a2a, roughness: 0.95, flatShading: true })
+// Le plateau de jeu : noyer cerclé de cuivre, posé sur la nappe.
+const socle = new THREE.Mesh(
+  boite(COTE_PLATEAU + 0.26, 0.05, COTE_PLATEAU + 0.26, 0.02),
+  new THREE.MeshStandardMaterial({ color: 0x4a2a18, roughness: 0.6 })
 );
-feutre.position.y = 0.006;
-feutre.receiveShadow = true;
-scene.add(feutre);
+socle.position.y = -0.013;
+socle.receiveShadow = true;
+scene.add(socle);
 
-const lisere = new THREE.Mesh(
-  new THREE.BoxGeometry(TAILLE * CASE + 0.3, 0.008, TAILLE * CASE + 0.3),
-  new THREE.MeshStandardMaterial({ color: 0x8f6d28, roughness: 0.6, metalness: 0.3, flatShading: true })
-);
-lisere.position.y = 0.002;
+const lisere = new THREE.Mesh(boite(COTE_PLATEAU + 0.36, 0.04, COTE_PLATEAU + 0.36, 0.018), metal(0xe08a50, LEGER));
+lisere.position.y = -0.013;
 scene.add(lisere);
 
 // =====================================================================
@@ -511,8 +497,8 @@ const cellules = [];   // cellules[ligne][colonne] = { mesh, surbrillance }
 const groupeCases = new THREE.Group();
 scene.add(groupeCases);
 
-const COULEUR_CASE = 0x14513c;
-const COULEUR_CASE_SOMBRE = 0x113f2f;
+const COULEUR_CASE = 0x8a5a34;
+const COULEUR_CASE_SOMBRE = 0x6e4426;
 
 function creerCases() {
   const geo = new THREE.BoxGeometry(CASE * 0.94, 0.01, CASE * 0.94);
@@ -559,36 +545,26 @@ function surbrillerCase(l, c, couleur) {
 // et seulement au moment du ramassage.
 // =====================================================================
 function creerTextureDos() {
-  // Dos moderne : sarcelle sombre, liseré turquoise (l'accent du jeu),
-  // losanges discrets et petit emblème au centre.
+  // Dos bavarois : grands losanges bleus et blancs dans un cadre ivoire,
+  // assez gros pour se lire sur un téléphone.
   const c = document.createElement('canvas');
   c.width = 256; c.height = 352;
   const ctx = c.getContext('2d');
-  const r = 26;
-  const arrondi = (x, y, l, h, rr) => {
-    ctx.beginPath();
-    ctx.moveTo(x + rr, y); ctx.arcTo(x + l, y, x + l, y + h, rr); ctx.arcTo(x + l, y + h, x, y + h, rr);
-    ctx.arcTo(x, y + h, x, y, rr); ctx.arcTo(x, y, x + l, y, rr); ctx.closePath();
-  };
-  ctx.fillStyle = '#0b1f1a';
-  ctx.fillRect(0, 0, 256, 352);
-  const g = ctx.createLinearGradient(0, 0, 256, 352);
-  g.addColorStop(0, '#12443a'); g.addColorStop(1, '#0a2a24');
-  arrondi(8, 8, 240, 336, r); ctx.fillStyle = g; ctx.fill();
-  ctx.save(); arrondi(8, 8, 240, 336, r); ctx.clip();
-  ctx.strokeStyle = 'rgba(34, 195, 166, 0.12)'; ctx.lineWidth = 2;
-  for (let i = -352; i < 256 + 352; i += 22) {
-    ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i + 352, 352); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(i, 352); ctx.lineTo(i + 352, 0); ctx.stroke();
+  ctx.fillStyle = '#fbf3e2'; ctx.fillRect(0, 0, 256, 352);
+  ctx.save();
+  ctx.beginPath(); ctx.roundRect(22, 22, 212, 308, 18); ctx.clip();
+  ctx.fillStyle = '#2459a6'; ctx.fillRect(0, 0, 256, 352);
+  ctx.fillStyle = '#6fa0dc';
+  for (let j = 0; j <= 4; j++) for (let i = 0; i <= 4; i++) {
+    const x = 22 + i * 53, y = 22 + j * 77;
+    ctx.beginPath(); ctx.moveTo(x, y - 38.5); ctx.lineTo(x + 26.5, y); ctx.lineTo(x, y + 38.5); ctx.lineTo(x - 26.5, y); ctx.closePath(); ctx.fill();
   }
   ctx.restore();
-  arrondi(20, 20, 216, 312, r - 10); ctx.strokeStyle = '#22c3a6'; ctx.lineWidth = 5; ctx.stroke();
-  ctx.beginPath(); ctx.arc(128, 176, 34, 0, Math.PI * 2);
-  ctx.fillStyle = 'rgba(34, 195, 166, 0.16)'; ctx.fill();
-  ctx.strokeStyle = 'rgba(34, 195, 166, 0.7)'; ctx.lineWidth = 3; ctx.stroke();
-  ctx.font = `700 40px ${POLICE}`; ctx.fillStyle = '#5fe3c8';
+  ctx.beginPath(); ctx.arc(128, 176, 52, 0, Math.PI * 2);
+  ctx.fillStyle = '#fbf3e2'; ctx.fill();
+  ctx.font = `800 58px ${POLICE}`; ctx.fillStyle = '#2459a6';
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  ctx.fillText('BB', 128, 178);
+  ctx.fillText('BB', 128, 180);
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 4;
@@ -736,8 +712,8 @@ function cacherCarteRevelee() {
 // =====================================================================
 // ÉTIQUETTES (sprites) — toujours face caméra
 // =====================================================================
-function dessinerEtiquette(ctx, texte, actif, mort) {
-  dessinerEtiquetteBrasserie(ctx, texte, { actif, absent: mort });
+function dessinerEtiquette(ctx, texte, actif, mort, couleur) {
+  prenom(ctx, texte, { actif, absent: mort, couleur, police: POLICE_TEXTE });
   if (mort) {
     // Éliminé : prénom barré.
     const W = ctx.canvas.width, l = Math.min(W - 60, ctx.measureText(texte).width + 30);
@@ -756,14 +732,15 @@ quandPoliceChargee(() => toutesEtiquettes.forEach(sp => {
   majEtiquette(sp, ...sp.userData.dernier);
 }));
 
-function creerEtiquette(texte) {
+function creerEtiquette(texte, couleur) {
   const c = document.createElement('canvas');
   c.width = 512; c.height = 128;
-  dessinerEtiquette(c.getContext('2d'), texte, false, false);
+  dessinerEtiquette(c.getContext('2d'), texte, false, false, couleur);
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
-  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false }));
+  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false, fog: false, toneMapped: false }));
   sprite.renderOrder = 10;
+  sprite.userData.couleur = couleur;
   sprite.scale.set(0.82, 0.205, 1);
   sprite.userData.dernier = [texte, false, false];
   toutesEtiquettes.add(sprite);
@@ -773,7 +750,7 @@ function creerEtiquette(texte) {
 function majEtiquette(sprite, texte, actif, mort) {
   sprite.userData.dernier = [texte, actif, mort];
   const c = sprite.material.map.image;
-  dessinerEtiquette(c.getContext('2d'), texte, actif, mort);
+  dessinerEtiquette(c.getContext('2d'), texte, actif, mort, sprite.userData.couleur);
   sprite.material.map.needsUpdate = true;
 }
 
@@ -833,28 +810,19 @@ function messageCentral(gros, petit, couleur, duree) {
 // =====================================================================
 // PIONS : un joueur sur le plateau
 // =====================================================================
-// Une couleur par joueur, jusqu'à 8 (rose, citron vert et bleu roi au-delà de 5).
-const COULEURS = [0xe0563b, 0x4fb3d4, 0xe0a23b, 0xb06fd4, 0xe8e2d0, 0xe86aa6, 0xb8e04a, 0x4a6ee0];
+// Les huit couleurs communes à tous les jeux.
+const COULEURS = [0x2f7fe0, 0xe2483a, 0x2fae5c, 0xa45ce0, 0xf0b81e, 0x18b3b8, 0xf47c20, 0xee5fa2];
 const pions = [];    // pions[i] = { groupe, corps, tete, etiquette, mats, ... }
 
+const E_PION = 0.76;
 function creerPion(couleur) {
-  const g = new THREE.Group();
-  const matCorps = new THREE.MeshPhysicalMaterial({
-    color: couleur, roughness: 0.32, clearcoat: 0.6, clearcoatRoughness: 0.2, envMapIntensity: 0.6,
-  });
-  // Silhouette de pion de jeu, tournée d'un seul tenant : socle arrondi,
-  // corps galbé, col, puis tête ronde.
-  const profil = [
-    [0, 0], [0.13, 0], [0.138, 0.012], [0.132, 0.032], [0.1, 0.05], [0.075, 0.09],
-    [0.06, 0.16], [0.05, 0.21], [0.068, 0.225], [0.07, 0.235], [0.042, 0.245], [0, 0.245],
-  ].map(([x, y]) => new THREE.Vector2(x, y));
-  const corps = new THREE.Mesh(new THREE.LatheGeometry(profil, 48), matCorps);
-  const tete = new THREE.Mesh(new THREE.SphereGeometry(0.068, 32, 24), matCorps);
-  tete.position.y = 0.3;
-  [corps, tete].forEach(m => { m.castShadow = true; });
-  g.add(corps, tete);
-  g.userData.materiaux = [matCorps];
-  return g;
+  const p = pionPatte(couleur);
+  // L'ombre de contact part à côté (creerPions) : ce groupe-ci tombe et
+  // devient transparent quand le joueur est éliminé.
+  p.children.filter(o => o.material.isMeshBasicMaterial).forEach(o => p.remove(o));
+  p.scale.setScalar(E_PION);
+  p.userData.materiaux = [p.children[0].material];
+  return p;
 }
 
 // Arme posée : un petit jeton devant le pion. Le Roi est doré (portée 6),
@@ -877,10 +845,10 @@ function creerPions(noms) {
   noms.forEach((nom, i) => {
     const groupe = new THREE.Group();
     const corps = creerPion(COULEURS[i % COULEURS.length]);
-    const etiquette = creerEtiquette(nom);
-    etiquette.position.y = 0.56;
+    const etiquette = creerEtiquette(nom, COULEURS[i % COULEURS.length]);
+    etiquette.position.y = 0.6;
     const armes = new THREE.Group();
-    groupe.add(corps, etiquette, armes);
+    groupe.add(corps, ombreContact(0.19, 0.55), etiquette, armes);
     lisserScene(groupe);
     groupe.visible = false;    // tant que le joueur n'est pas placé
     scene.add(groupe);
@@ -956,41 +924,6 @@ function majArmesPions(etat) {
 // =====================================================================
 const verres = [];
 
-function creerVerre() {
-  const g = new THREE.Group();
-  const verre = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.115, 0.1, 0.3, 40, 1, true),
-    new THREE.MeshPhysicalMaterial({
-      color: 0xe6f3f8, roughness: 0.08, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.05,
-      side: THREE.DoubleSide, transparent: true, opacity: 0.32,
-    })
-  );
-  verre.position.y = 0.15;
-  const fond = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.1, 0.1, 0.014, 40),
-    new THREE.MeshPhysicalMaterial({ color: 0xdfeef7, roughness: 0.22, transparent: true, opacity: 0.55 })
-  );
-  fond.position.y = 0.007;
-  // La bière : on ne la déplace pas, on l'étire par le bas (scale.y).
-  const biere = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.102, 0.094, 1, 40),
-    new THREE.MeshPhysicalMaterial({ color: 0xe0961c, roughness: 0.18, emissive: 0x6a3a05, emissiveIntensity: 0.25 })
-  );
-  biere.castShadow = true;
-  const mousse = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.104, 0.104, 0.028, 40),
-    new THREE.MeshStandardMaterial({ color: 0xfaf3e4, roughness: 0.75 })
-  );
-  const socle = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.128, 0.128, 0.012, 48),
-    new THREE.MeshStandardMaterial({ color: 0x14281f, roughness: 0.5 })
-  );
-  socle.position.y = -0.006;
-  g.add(socle, fond, verre, biere, mousse);
-  g.userData = { biere, mousse, verre };
-  return g;
-}
-
 function creerVerres(noms) {
   verres.forEach(v => scene.remove(v.groupe));
   verres.length = 0;
@@ -1001,18 +934,18 @@ function creerVerres(noms) {
     const dir = new THREE.Vector3(Math.sin(angle), 0, Math.cos(angle));
     const groupe = new THREE.Group();
 
-    const verre = creerVerre();
+    const verre = pinteNiveau();
+    verre.scale.setScalar(1.05);
     verre.position.copy(dir).multiplyScalar(R_VERRE);
-    const etiquette = creerEtiquette(noms[i]);
+    verre.position.y = 0.018;
+    verre.rotation.y = -0.5;
+    const etiquette = creerEtiquette(noms[i], COULEURS[i % COULEURS.length]);
     etiquette.position.copy(dir).multiplyScalar(R_VERRE);
-    etiquette.position.y = 0.52;
-    // Un jeton de couleur sous le verre : c'est le lien avec le pion.
-    const jeton = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.16, 0.16, 0.008, 48),
-      new THREE.MeshStandardMaterial({ color: COULEURS[i % COULEURS.length], roughness: 0.4 })
-    );
+    etiquette.position.y = 0.6;
+    // Un sous-bock à sa couleur sous le verre : c'est le lien avec le pion.
+    const jeton = sousBock(COULEURS[i % COULEURS.length]);
+    jeton.scale.setScalar(0.88);
     jeton.position.copy(dir).multiplyScalar(R_VERRE);
-    jeton.position.y = 0.004;
 
     // Une chaise bavaroise derrière chaque verre : c'est elle qui fait lire « table ».
     groupe.add(jeton, verre, etiquette, creerChaiseBrasserie(dir, R_TABLE + 0.45, SOL_Y));
@@ -1035,16 +968,8 @@ function majNiveauxVerres(etat) {
 
 // Applique le niveau animé à la géométrie du verre.
 function dessinerVerre(v) {
-  const h = Math.max(0.001, v.niveau * 0.27);
-  const biere = v.verre.userData.biere;
-  const mousse = v.verre.userData.mousse;
-  biere.scale.y = h;
-  biere.position.y = 0.012 + h / 2;
-  mousse.position.y = 0.012 + h + 0.012;
-  mousse.visible = v.niveau > 0.02;
   // Plus le verre se remplit, plus il vire au rouge : on voit venir les 20.
-  const t = Math.min(1, v.niveau);
-  biere.material.color.setRGB(0.82 + t * 0.18, 0.55 - t * 0.35, 0.12 - t * 0.1);
+  v.verre.userData.regler(v.niveau, { alerte: Math.max(0, v.niveau - 0.4) / 0.6 });
 }
 
 // =====================================================================

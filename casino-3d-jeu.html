@@ -356,15 +356,17 @@
 <script type="module">
 import * as THREE from 'three';
 import {
-  preparerAmbiance, lisser as lisserScene, creerDecorBar, dessinerEtiquette as dessinerPastille,
-  quandPoliceChargee, creerSousVerre, creerTableRonde, POLICE,
+  lisser as lisserScene, quandPoliceChargee, POLICE,
 } from './da/bar-moderne.js';
 import { modeLeger, optionsRendu, reglerRendu, surveillerFluidite } from './da/qualite.js';
+import { eclairer, sousBock, prenom } from './da/patte.js';
+import { pinteNiveau } from './da/pinte-niveau.js';
+import { metal } from './da/metal.js';
 import { mesurerZone, suivreZoneLibre } from './da/cadrage.js';
 import { creerSalon } from './commun/salon.js';
 import {
   FOND as FOND_CASINO, POLICE_TEXTE, POLICE_TITRE, preparerAmbianceCasino, creerTableCasino, creerDecorCasino,
-  creerFauteuilCasino, dessinerEtiquetteCasino, quandPolicesCasino,
+  creerFauteuilCasino, quandPolicesCasino,
 } from './da/themes/casino60.js';
 
 // Version légère (interrupteur de l'accueil) : même casino, moins de détails.
@@ -509,17 +511,10 @@ function redimensionner() {
 window.addEventListener('resize', redimensionner);
 window.addEventListener('orientationchange', redimensionner);
 
-scene.add(new THREE.AmbientLight(0x2a2a30, 1.0));
-const keyLight = new THREE.DirectionalLight(0xffd6a8, 3.0);
-keyLight.position.set(0.8, 3.4, 1.2);
-keyLight.target.position.set(0, 0.3, 0);
-keyLight.castShadow = !LEGER;
-keyLight.shadow.mapSize.set(1024, 1024);
-Object.assign(keyLight.shadow.camera, { left: -3.4, right: 3.4, top: 3.4, bottom: -3.4, near: 0.5, far: 9 });
-scene.add(keyLight, keyLight.target);
 preparerAmbianceCasino(renderer, scene, { leger: LEGER });
+eclairer(scene, { echelle: R_TABLE, chaud: 0xffe2b4, ambiance: 0xc08a80, rebond: 0x6a2a24, force: 0.68, fond: 1.0, leger: LEGER });
 
-// Noyer, tapis vert de casino, cerclage laiton.
+// Feutre vert, bourrelet de cuir rouge, jonc d'or.
 const { groupe: table } = creerTableCasino(R_TABLE, { rayonFeutre: R_FEUTRE, leger: LEGER });
 scene.add(table);
 
@@ -548,7 +543,7 @@ const ROUGES = [1, 3, 5, 7, 9, 12, 14, 16, 18, 19, 21, 23, 25, 27, 30, 32, 34, 3
 const ORDRE_ROUE = [0, 32, 15, 19, 4, 21, 2, 25, 17, 34, 6, 27, 13, 36, 11, 30, 8, 23, 10, 5, 24, 16, 33, 1,
   20, 14, 31, 9, 22, 18, 29, 7, 28, 12, 35, 3, 26];
 function couleurNumero(n) { return n === 0 ? 'vert' : ROUGES.includes(n) ? 'rouge' : 'noir'; }
-const TEINTES = { vert: '#0f7a45', rouge: '#b3202d', noir: '#161b22' };
+const TEINTES = { vert: '#12905a', rouge: '#cf2438', noir: '#1f1a1c' };
 
 // =====================================================================
 // LA ROUE DE ROULETTE
@@ -562,16 +557,15 @@ const roue = (() => {
   // La cuve en noyer et son rebord laiton.
   const cuve = new THREE.Mesh(
     new THREE.CylinderGeometry(R_ROUE + 0.1, R_ROUE + 0.04, 0.12, 96, 1, true),
-    new THREE.MeshStandardMaterial({ color: 0x3a2416, roughness: 0.4, side: THREE.DoubleSide })
+    new THREE.MeshStandardMaterial({ color: 0x8a3a22, roughness: 0.32, side: THREE.DoubleSide })
   );
   cuve.position.y = 0.06;
   const fondCuve = new THREE.Mesh(
     new THREE.CylinderGeometry(R_ROUE + 0.06, R_ROUE + 0.06, 0.02, 96),
-    new THREE.MeshStandardMaterial({ color: 0x2a190e, roughness: 0.5 })
+    new THREE.MeshStandardMaterial({ color: 0x5a2414, roughness: 0.5 })
   );
   fondCuve.position.y = 0.012;
-  const rebord = new THREE.Mesh(new THREE.TorusGeometry(R_ROUE + 0.1, 0.018, 12, 120),
-    new THREE.MeshStandardMaterial({ color: 0xc9a25a, roughness: 0.28, metalness: 0.9 }));
+  const rebord = new THREE.Mesh(new THREE.TorusGeometry(R_ROUE + 0.1, 0.03, 14, 120), metal(0xe8b84a, LEGER));
   rebord.rotation.x = Math.PI / 2;
   rebord.position.y = 0.12;
   groupe.add(cuve, fondCuve, rebord);
@@ -610,7 +604,7 @@ const roue = (() => {
   // Anneau des alvéoles, puis cône central en bois.
   ctx.beginPath(); ctx.arc(C, C, 400, 0, Math.PI * 2); ctx.lineWidth = 6; ctx.strokeStyle = '#d4af68'; ctx.stroke();
   const grad = ctx.createRadialGradient(C, C, 40, C, C, 330);
-  grad.addColorStop(0, '#6b4426'); grad.addColorStop(1, '#2d1a0c');
+  grad.addColorStop(0, '#8a4426'); grad.addColorStop(1, '#4e2012');
   ctx.beginPath(); ctx.arc(C, C, 330, 0, Math.PI * 2); ctx.fillStyle = grad; ctx.fill();
   ctx.lineWidth = 8; ctx.strokeStyle = '#c9a25a'; ctx.stroke();
   const plateau = new THREE.Mesh(
@@ -623,7 +617,7 @@ const roue = (() => {
   const disque = new THREE.Group();
   disque.add(plateau);
   // Croisillon laiton au centre.
-  const laiton = new THREE.MeshStandardMaterial({ color: 0xd9b46a, roughness: 0.22, metalness: 0.95 });
+  const laiton = metal(0xe8b84a, LEGER, 0.22);
   const axe = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.05, 0.14, 24), laiton);
   axe.position.y = 0.1;
   disque.add(axe);
@@ -701,7 +695,7 @@ function creerTextureDos() {
   const ctx = c.getContext('2d');
   ctx.fillStyle = '#f4ead6';
   roundRect(ctx, 0, 0, 256, 360, 24); ctx.fill();
-  ctx.fillStyle = '#6b1426';
+  ctx.fillStyle = '#b3182c';
   roundRect(ctx, 12, 12, 232, 336, 16); ctx.fill();
   ctx.strokeStyle = 'rgba(250,204,21,0.35)';
   ctx.lineWidth = 3;
@@ -876,12 +870,13 @@ function majPileJetons(g, montant, maxParPile) {
 // =====================================================================
 // ÉTIQUETTES ET TEXTES (sprites face caméra)
 // =====================================================================
-function creerEtiquette(texte) {
+function creerEtiquette(texte, couleur = 0xe8b84a) {
   const c = document.createElement('canvas');
   c.width = 512; c.height = 128;
-  dessinerEtiquetteCasino(c.getContext('2d'), texte, {});
-  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture(c), transparent: true, depthTest: false }));
+  prenom(c.getContext('2d'), texte, { couleur, police: POLICE_TEXTE });
+  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture(c), transparent: true, depthTest: false, fog: false, toneMapped: false }));
   sprite.renderOrder = 10;
+  sprite.userData.couleur = couleur;
   sprite.scale.set(0.9, 0.225, 1);
   return sprite;
 }
@@ -890,7 +885,7 @@ function majEtiquette(sprite, texte, actif, absent) {
   if (sprite.userData.cle === cle) return;
   sprite.userData.cle = cle;
   sprite.userData.dernier = [texte, actif, absent];
-  dessinerEtiquetteCasino(sprite.material.map.image.getContext('2d'), texte, { actif, absent });
+  prenom(sprite.material.map.image.getContext('2d'), texte, { actif, absent, couleur: sprite.userData.couleur, police: POLICE_TEXTE });
   sprite.material.map.needsUpdate = true;
 }
 
@@ -942,7 +937,7 @@ etiquetteCentre.position.set(0, 0.42, CENTRE_Z - 0.32);
 etiquetteCentre.visible = false;
 scene.add(etiquetteCentre);
 const pileCentre = creerPileJetons();
-pileCentre.position.set(0, 0, CENTRE_Z + 0.36);
+pileCentre.position.set(0, 0.012, CENTRE_Z + 0.36);
 
 // Bouton du donneur (poker).
 const boutonDonneur = (() => {
@@ -965,28 +960,9 @@ const boutonDonneur = (() => {
 // SIÈGES : sous-verre, chope (les gorgées), jetons, mise, cartes
 // Chacun se voit au premier plan : dire les prénoms, jamais « à gauche ».
 // =====================================================================
-const COULEURS = [0x4a7ec2, 0xc25a4a, 0x5aa86a, 0xb58ac2, 0xc2a44a, 0x4ab0b5, 0xd9823a, 0xd46a9e];
+// Les huit couleurs communes à tous les jeux.
+const COULEURS = [0x2f7fe0, 0xe2483a, 0x2fae5c, 0xa45ce0, 0xf0b81e, 0x18b3b8, 0xf47c20, 0xee5fa2];
 const sieges = [];
-
-function creerChope() {
-  const g = new THREE.Group();
-  const verre = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.1, 0.088, 0.25, 40, 1, true),
-    new THREE.MeshPhysicalMaterial({ color: 0xe6f3f8, roughness: 0.08, side: THREE.DoubleSide, transparent: true, opacity: 0.32, clearcoat: 1 })
-  );
-  verre.position.y = 0.125;
-  const biere = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.09, 0.083, 1, 40),
-    new THREE.MeshPhysicalMaterial({ color: 0xe0961c, roughness: 0.18, emissive: 0x6a3a05, emissiveIntensity: 0.25 })
-  );
-  const mousse = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.091, 0.091, 0.024, 40),
-    new THREE.MeshStandardMaterial({ color: 0xfaf3e4, roughness: 0.75 })
-  );
-  g.add(verre, biere, mousse);
-  g.userData = { biere, mousse };
-  return g;
-}
 
 function dirSiege(i, n) {
   const base = MOI < n ? MOI : 0;
@@ -1004,35 +980,33 @@ function creerSieges(noms) {
     const groupe = new THREE.Group();
 
     const base = dir.clone().multiplyScalar(R_CHOPE).addScaledVector(cote, -0.3);
-    const avatar = creerSousVerre(COULEURS[i % COULEURS.length]);
-    avatar.position.set(base.x, 0, base.z);
-    const chope = creerChope();
-    chope.position.set(base.x, 0.014, base.z);
-    const etiquette = creerEtiquette(noms[i]);
-    etiquette.position.set(base.x, 0.58, base.z);
+    const avatar = sousBock(COULEURS[i % COULEURS.length]);
+    avatar.scale.setScalar(0.8);
+    avatar.position.set(base.x, 0.012, base.z);
+    const chope = pinteNiveau();
+    chope.scale.setScalar(0.95);
+    chope.position.set(base.x, 0.029, base.z);
+    chope.rotation.y = -0.5;
+    const etiquette = creerEtiquette(noms[i], COULEURS[i % COULEURS.length]);
+    etiquette.position.set(base.x, 0.6, base.z);
     // Un fauteuil de velours derrière chaque place : c'est lui qui fait lire « table ».
-    groupe.add(avatar, chope, etiquette, creerFauteuilCasino(dir, 2.45, -1.2));
+    groupe.add(avatar, chope, etiquette, creerFauteuilCasino(dir, 2.5, -1.2, { leger: LEGER }));
     scene.add(groupe);
     lisserScene(groupe);
 
     const pile = creerPileJetons();
     pile.position.copy(dir).multiplyScalar(R_CHOPE).addScaledVector(cote, 0.26);
+    pile.position.y = 0.012;   // sur le feutre : un jeton seul y restait enfoui
     pile.rotation.y = Math.atan2(dir.x, dir.z);
     const mise = creerPileJetons();
     mise.position.copy(dir).multiplyScalar(R_MISE).addScaledVector(cote, 0.3);
+    mise.position.y = 0.012;
 
     sieges.push({ index: i, nom: noms[i], groupe, avatar, chope, etiquette, pile, mise, dir, cote, niveau: 0, objectif: 0 });
   }
 }
 
-function dessinerChope(s) {
-  const h = Math.max(0.001, s.niveau * 0.22);
-  const { biere, mousse } = s.chope.userData;
-  biere.scale.y = h;
-  biere.position.y = 0.012 + h / 2;
-  mousse.position.y = 0.012 + h + 0.01;
-  mousse.visible = s.niveau > 0.02;
-}
+function dessinerChope(s) { s.chope.userData.regler(s.niveau); }
 function niveauGorgees(g) { return Math.min(1, g / VERRE_PLEIN); }
 
 function posCarteSiege(s, k, n) {
