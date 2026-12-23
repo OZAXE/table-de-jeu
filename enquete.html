@@ -592,12 +592,8 @@
     else lobbyReglages();
   }
 
-  function lobbyPersonnage() {
-    const c = carte();
-    c.appendChild(el('p', {}, pack.ambiance + ' Victime : ' + pack.victime + '. Ton personnage porte ton prénom ; un portrait par joueur.'));
-    const lire = el('button', { type: 'button', className: 'discret', style: 'margin-top:8px' }, '📖 Première fois ? Lis les règles');
-    lire.addEventListener('click', () => { onglet.lobby = 'regles'; rendu = ''; afficher(); ecran.scrollTop = 0; });
-    c.appendChild(lire);
+  // Grille des portraits : en salle d'attente, et pour entrer en renfort après le lancement.
+  function grillePortraits() {
     const g = el('div', { className: 'portraits' }); g.style.marginTop = '10px';
     pack.portraits.forEach((p) => {
       const qui = etat.joueurs.find((j) => j.portrait === p.id);
@@ -610,7 +606,16 @@
       b.addEventListener('click', () => { if (!qui) envoyer({ type: 'enq_portrait', portrait: p.id }); });
       g.appendChild(b);
     });
-    c.appendChild(g);
+    return g;
+  }
+
+  function lobbyPersonnage() {
+    const c = carte();
+    c.appendChild(el('p', {}, pack.ambiance + ' Victime : ' + pack.victime + '. Ton personnage porte ton prénom ; un portrait par joueur.'));
+    const lire = el('button', { type: 'button', className: 'discret', style: 'margin-top:8px' }, '📖 Première fois ? Lis les règles');
+    lire.addEventListener('click', () => { onglet.lobby = 'regles'; rendu = ''; afficher(); ecran.scrollTop = 0; });
+    c.appendChild(lire);
+    c.appendChild(grillePortraits());
     // Étape suivante, sans dépendre de la barre d'onglets du bas
     if (moi.portrait) {
       const suite = el('button', { type: 'button', className: 'suite-lobby' }, moi.hote ? 'Continuer : joueurs et lancement →' : 'Voir les joueurs →');
@@ -1203,6 +1208,17 @@
     g.appendChild(c);
   }
 
+  // Arrivé après le lancement : on entre comme enquêteur, forcément innocent.
+  function entrerEnRenfort() {
+    if (etat.joueurs.length >= etat.joueurs_max) {
+      carte().appendChild(el('p', {}, 'L’enquête est complète (' + etat.joueurs_max + ' joueurs) : tu peux suivre, mais pas jouer.'));
+      return;
+    }
+    const c = carte('Entrer en renfort');
+    c.appendChild(el('p', {}, 'Tu arrives après le crime : tu enquêtes, et tout le monde sait que tu es innocent. Tu reçois une copie de quelques indices déjà trouvés. Choisis ton portrait :'));
+    c.appendChild(grillePortraits());
+  }
+
   // ---------------- Enquête en cours ----------------
   let minuteurSec = null;
   function ecranEnquete() {
@@ -1282,7 +1298,12 @@
       { id: 'fil', ico: pack.narrateur.icone, titre: pack.narrateur.nom },
     ]);
     if (!moi.inscrit && (o === 'indices' || o === 'notes' || o === 'accuser')) {
-      carte().appendChild(el('p', {}, 'Tu n’es pas inscrit à cette enquête : tu peux suivre, mais pas jouer.'));
+      entrerEnRenfort();
+    } else if (!moi.inscrit && etat.joueurs.length < etat.joueurs_max) {
+      const b = el('button', { type: 'button', className: 'suite-lobby' }, '🕵️ Entrer dans l’enquête');
+      b.addEventListener('click', () => { onglet.enquete = 'indices'; rendu = ''; afficher(); });
+      ecran.appendChild(b);
+      (o === 'plan' ? ongletPlan : ongletFil)();
     } else ({ plan: ongletPlan, indices: ongletIndices, notes: ongletNotes, accuser: ongletAccuser, fil: ongletFil }[o])();
 
     clearInterval(minuteurSec);
@@ -1395,7 +1416,8 @@
     });
     return l;
   }
-  const listeSuspects = () => etat.joueurs.map((x) => [x.nom, joueurAvecIcone(x.nom)]);
+  // Un renfort est arrivé après le crime : il n'est pas suspect.
+  const listeSuspects = () => etat.joueurs.filter((x) => !x.renfort).map((x) => [x.nom, joueurAvecIcone(x.nom)]);
   const listeArmes = () => etat.armes.map((id) => { const a = trouver('armes', id); return [id, (a ? a.icone + ' ' : '') + element('armes', id)]; });
 
   // --- Maison 3D (écran principal de l'enquête) ---
