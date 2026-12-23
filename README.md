@@ -65,11 +65,16 @@ passent par `Soiree.appelReveil(url, surAttente)`, qui réessaie jusqu'à 90 s e
 - Enquête et Bingo, hôte parti : `Soiree.hoteAbsent` fait apparaître « Reprendre la main » chez les autres inscrits.
 - iPhone : un champ de saisie fait 16 px au moins, sinon Safari zoome sur la page ; `user-select` s'écrit aussi avec `-webkit-`.
 
-## L'accueil (`index.html`, onglet Jeux)
-Une carte compacte par jeu : photo `icons/jeux/<jeu>.webp`, une phrase, nombre de joueurs. Un nouveau jeu =
-une carte `<a class="jeu ..." data-min data-max>` dans `#liste-jeux` (mêmes bornes que le serveur) : le compteur,
-le filtre « Vous êtes combien ? » et le nombre de places par table s'en servent. Les photos viennent de vraies parties :
-`node tests/vignettes_accueil.js ../table-de-jeu/icons/jeux [jeu]` (dépôt serveur), à relancer quand un décor change.
+## L'accueil (`index.html`, style `da/mur.css`)
+Un mur d'affiches de concert : fond noir, papier déchiré, titres en League Gothic, une couleur par famille de jeux
+(Bluff rouge, Duels jaune, Plateau bleu, Entre potes rose). Le titre déchiré est `icons/titre.svg`.
+Une affiche par jeu : photo en gros points, nom, ce qu'on y fait, nombre de joueurs. Un nouveau jeu = une carte
+`<a class="jeu ..." data-min data-max>` dans sa famille de `#liste-jeux` (mêmes bornes que le serveur) : le compteur,
+le filtre « Vous êtes combien ? » et le nombre de places par table s'en servent. `--l` sur le nom est sa largeur en
+League Gothic, en majuscules, pour une police de 1 px : c'est ce qui le fait tenir dans son affiche.
+Les photos se font en deux temps, depuis le dépôt serveur, à relancer quand un décor change :
+`node tests/vignettes_accueil.js ../table-de-jeu/icons/jeux [jeu]` (vraie partie, `<jeu>.webp`), puis
+`node tests/trames_accueil.js ../table-de-jeu/icons/jeux [jeu]` (l'affiche, `<jeu>-trame.webp`, la seule affichée).
 Les réglages (version légère, thème Nouvel An) sont sous les jeux.
 
 ## Le profil (`commun/profil.js`, onglet Profil de l'accueil)
@@ -86,8 +91,8 @@ gauche, chacun seulement si son jeu est lancé et pas fini (`couches_en_cours` d
 revérifié toutes les 30 s) ; ils s'ouvrent dans un calque plein écran.
 
 ## Nouvel An (temporaire)
-- `commun/fete.js` : habillage du Nouvel An, actif tout seul du 20 décembre au 2 janvier (`shield.fete` :
-  `auto|oui|non`, interrupteur dans l'onglet Jeux). Classe `fete-nouvelan` sur `<html>` (seul l'accueil et
+- `commun/fete.js` : habillage de fêtes (Noël, Nouvel An, hiver), actif tout seul du 20 décembre au 2 janvier (`shield.fete` :
+  `auto|oui|non`, interrupteur dans l'onglet Jeux). Classe `fete-nouvelan` sur `<html>` (seul l'accueil, avec `da/hiver.css`, et
   `tirage.html` s'en habillent, les jeux 3D gardent leur décor), décompte des 10 dernières secondes et
   « Bonne année » partout, sous-titres « soirée de boîte » des jeux (`Fete.RENOMMAGES`). Chargé par
   `soiree.js` s'il ne l'est pas déjà.

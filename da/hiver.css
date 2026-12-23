@@ -1,0 +1,46 @@
+/* =====================================================================
+   Le mur d'affiches en habit de fêtes (Noël, Nouvel An, hiver).
+   commun/fete.js pose la classe fete-nouvelan du 20 décembre au 2 janvier ;
+   le reste de l'année, ce fichier ne change rien. Même mise en page que
+   da/mur.css, dont il remplace les couleurs et ajoute : titre enneigé,
+   guirlande, neige sur les étiquettes et la barre du bas, bande de tricot.
+   ===================================================================== */
+.titre-hiver { display: none !important; }
+.fete-nouvelan {
+  --noir: #0f2238;      /* nuit d'hiver : le fond et l'encre */
+  --papier: #f7fbff;    /* neige */
+  --rouge: #f4574a;     /* rouge de Noël */
+  --jaune: #f3c44d;     /* or */
+  --bleu: #a6d8f2;      /* glace */
+  --rose: #4fae7b;      /* sapin */
+  --neige: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 16' preserveAspectRatio='none'%3E%3Cpath fill='%23f7fbff' d='M0 16V8q8-7 18-4t17 0q10-7 22-2t20 2q9-5 18-2t25 6v8z'/%3E%3C/svg%3E");
+}
+.fete-nouvelan body {
+  background: var(--noir) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' fill='none' stroke='%231d3a5b' stroke-width='2.5' stroke-linecap='round'%3E%3Cpath d='M30 12v36M14 21l32 18M46 21 14 39M26 15l4 5 4-5M26 45l4-5 4 5M90 74v28M78 81l24 14M102 81 78 95'/%3E%3C/svg%3E");
+}
+.fete-nouvelan .titre-mur { display: none; }
+.fete-nouvelan .titre-hiver { display: block !important; }
+.fete-nouvelan .entete { margin-bottom: 2px; }
+.fete-nouvelan .entete::after {
+  content: ''; display: block; height: 42px; margin: 0 -12px; background: url('../icons/guirlande.svg') 50% 0 repeat-x;
+}
+
+/* De la neige posée sur les étiquettes : elles perdent leur rotation pour la porter */
+.fete-nouvelan .famille > h3, .fete-nouvelan .etiquette, .fete-nouvelan .reglages h3 {
+  clip-path: none; transform: none; background: var(--rouge); margin-top: 18px;
+}
+.fete-nouvelan .duels > h3 { background: var(--jaune); }
+.fete-nouvelan .plateau > h3 { background: var(--bleu); }
+.fete-nouvelan .potes > h3 { background: var(--rose); }
+.fete-nouvelan .famille > h3::before, .fete-nouvelan .etiquette::before, .fete-nouvelan .reglages h3::before {
+  content: ''; position: absolute; left: 0; right: -4px; top: -9px; height: 14px; background: var(--neige) 0 0 / 105px 14px repeat-x;
+}
+
+/* La barre du bas est une congère */
+.fete-nouvelan .barre-onglets { clip-path: none; }
+.fete-nouvelan .barre-onglets::before {
+  content: ''; position: absolute; left: 0; right: 0; bottom: calc(100% - 1px); height: 15px; pointer-events: none;
+  background: var(--neige) 0 100% / 130px 15px repeat-x;
+}
+
+.fete-nouvelan .nouvel-an { padding-top: 78px; background: url('../icons/tricot.svg') 50% 8px repeat-x, var(--fond); }

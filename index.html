@@ -7,392 +7,25 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png?v=2">
 <link rel="apple-touch-icon" href="icons/icon-180.png?v=2">
-<meta name="theme-color" content="#070f1f">
+<meta name="theme-color" content="#161413">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="SHIELD">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<style>
-  :root {
-    --fond: #050a14;
-    --surface: rgba(255, 255, 255, 0.045);
-    --surface-forte: rgba(255, 255, 255, 0.08);
-    --bord: rgba(255, 255, 255, 0.09);
-    --texte: #f4f1ea;
-    --texte-doux: #a9b4c4;
-    --texte-pale: #6c7a8f;
-    --or: #dfe6ef;            /* argent, comme le cercle du logo */
-    --acier: #7aa2d6;
-    --rayon: 26px;
-  }
-  * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-  html { background: var(--fond); }
-  body {
-    font-family: 'Outfit', system-ui, -apple-system, 'Segoe UI', sans-serif;
-    background: var(--fond);
-    color: var(--texte);
-    min-height: 100vh;
-    min-height: 100dvh;
-    overflow-x: hidden;
-    padding: max(20px, env(safe-area-inset-top)) 16px calc(110px + env(safe-area-inset-bottom));
-  }
-
-  /* Halos de couleur en fond, qui dérivent lentement */
-  .halos { position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; }
-  .halos span {
-    position: absolute; border-radius: 50%; filter: blur(80px); opacity: 0.45;
-    animation: derive 22s ease-in-out infinite alternate;
-  }
-  .halos span:nth-child(1) { width: 420px; height: 420px; background: #1e3a66; top: -160px; left: -120px; opacity: 0.6; }
-  .halos span:nth-child(2) { width: 360px; height: 360px; background: #9fb0c6; top: 30%; right: -200px; opacity: 0.12; animation-delay: -7s; }
-  .halos span:nth-child(3) { width: 380px; height: 380px; background: #2c4f8c; bottom: -180px; left: 10%; opacity: 0.3; animation-delay: -14s; }
-  @keyframes derive {
-    from { transform: translate(0, 0) scale(1); }
-    to { transform: translate(40px, 30px) scale(1.12); }
-  }
-
-  .page { max-width: 980px; margin: 0 auto; }
-
-  /* --- En-tête --- */
-  .entete { display: flex; align-items: center; gap: 14px; margin: 8px 0 30px; }
-  .logo {
-    width: 52px; height: 52px; border-radius: 16px; flex-shrink: 0;
-    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45), 0 0 0 1px rgba(255, 255, 255, 0.08);
-  }
-  .entete h1 { font-size: 1.45rem; font-weight: 700; letter-spacing: -0.02em; line-height: 1.1; }
-  .entete h1 span { color: var(--or); }
-  .entete p { color: var(--texte-doux); font-size: 0.92rem; margin-top: 2px; }
-
-  .accroche { margin-bottom: 22px; }
-  .accroche h2 {
-    font-size: clamp(2rem, 8vw, 3.2rem); font-weight: 800; letter-spacing: -0.035em; line-height: 1.02;
-  }
-  .accroche h2 em {
-    font-style: normal;
-    background: linear-gradient(100deg, #ffffff, #c3cfdd 45%, var(--acier));
-    -webkit-background-clip: text; background-clip: text; color: transparent;
-  }
-  .accroche p { color: var(--texte-doux); margin-top: 10px; font-size: 1rem; max-width: 34ch; }
-
-  /* --- Bandeau d'installation (caché par défaut, affiché par le script) --- */
-  .installer {
-    display: none; align-items: center; gap: 14px;
-    background: var(--surface); border: 1px solid var(--bord);
-    border-radius: 20px; padding: 14px 14px 14px 16px; margin-bottom: 22px;
-    backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
-  }
-  .installer.visible { display: flex; animation: apparait 0.5s ease both; }
-  .installer .ico {
-    width: 40px; height: 40px; border-radius: 12px; flex-shrink: 0;
-    display: grid; place-items: center; font-size: 1.25rem;
-    background: linear-gradient(135deg, rgba(223, 230, 239, 0.22), rgba(223, 230, 239, 0.06));
-  }
-  .installer p { flex: 1; color: var(--texte-doux); font-size: 0.88rem; line-height: 1.4; }
-  .installer b { color: var(--texte); font-weight: 600; }
-  .installer button {
-    border: 0; border-radius: 12px; padding: 10px 16px; cursor: pointer;
-    background: var(--or); color: #0a1424; font: 600 0.9rem 'Outfit', sans-serif; white-space: nowrap;
-    transition: transform 0.15s ease, filter 0.15s ease;
-  }
-  .installer button:hover { filter: brightness(1.08); }
-  .installer button:active { transform: scale(0.95); }
-
-  /* --- La soirée : prénom et salon communs à tous les jeux --- */
-  .soiree {
-    background: var(--surface); border: 1px solid var(--bord); border-radius: 22px;
-    padding: 16px; margin-bottom: 26px;
-    backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
-  }
-  .soiree h3 { font-size: 1.05rem; font-weight: 600; margin-bottom: 12px; }
-  .soiree .ligne { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
-  .soiree .ligne + .ligne { margin-top: 10px; }
-  .soiree input {
-    flex: 1 1 160px; min-width: 0; border-radius: 12px; border: 1px solid var(--bord);
-    background: rgba(0, 0, 0, 0.25); color: var(--texte); padding: 11px 14px;
-    font: 500 1rem 'Outfit', sans-serif;
-  }
-  .soiree input.code { flex: 0 1 110px; text-transform: uppercase; letter-spacing: 0.2em; text-align: center; }
-  .soiree input:focus { outline: 2px solid var(--acier); outline-offset: 1px; }
-  .soiree button {
-    border: 0; border-radius: 12px; padding: 11px 16px; cursor: pointer; white-space: nowrap;
-    background: var(--or); color: #0a1424; font: 600 0.92rem 'Outfit', sans-serif;
-    transition: transform 0.15s ease, filter 0.15s ease;
-  }
-  .soiree button.discret { background: var(--surface-forte); color: var(--texte); }
-  .soiree button:active { transform: scale(0.96); }
-  .soiree .etat { color: var(--texte-doux); font-size: 0.9rem; line-height: 1.4; }
-  .soiree .presents { margin-top: 12px; }
-  .soiree .presents-titre { font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--texte-doux); margin-bottom: 6px; }
-  .soiree .presents-liste { display: flex; flex-wrap: wrap; gap: 6px; }
-  .soiree .present { display: grid; padding: 6px 11px; border-radius: 12px; background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.1); line-height: 1.2; }
-  .soiree .present b { font-weight: 600; font-size: 0.92rem; }
-  .soiree .present small { color: var(--texte-doux); font-size: 0.72rem; }
-  .soiree .present.moi { border-color: rgba(122, 162, 214, 0.55); }
-  .soiree button.present { text-align: left; color: var(--texte); font: inherit; cursor: pointer; }
-  .soiree button.present small { color: #9fc4ef; }
-  .soiree .table.cliquable { cursor: pointer; }
-  .soiree .table.cliquable:active { background: rgba(122, 162, 214, 0.08); }
-  .soiree .arrivee { margin-top: 8px; font-size: 0.9rem; color: #9fe6b0; animation: arrivee 0.4s ease-out; }
-  @keyframes arrivee { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
-  .soiree .etat b { color: var(--texte); font-weight: 600; }
-  .soiree .code-grand { font-size: 1.6rem; font-weight: 800; letter-spacing: 0.25em; }
-  #soiree-contenu { margin-top: 10px; }
-  .soiree .tables { display: grid; gap: 8px; margin: 12px 0 2px; }
-  .soiree .table {
-    display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 14px;
-    background: rgba(0, 0, 0, 0.22); border: 1px solid var(--bord);
-  }
-  .soiree .table.moi { border-color: rgba(122, 162, 214, 0.55); background: rgba(122, 162, 214, 0.1); }
-  .soiree .table .texte { flex: 1; min-width: 0; display: grid; gap: 2px; font-size: 0.9rem; }
-  .soiree .table .texte span { color: var(--texte-doux); overflow-wrap: anywhere; }
-  .soiree .table button { padding: 9px 12px; font-size: 0.85rem; }
-  .soiree .table button:disabled { opacity: 0.5; cursor: default; }
-  .soiree .qr-soiree { display: grid; justify-items: center; gap: 8px; margin-top: 12px; text-align: center; }
-  .soiree .qr-soiree canvas { width: min(220px, 70vw); height: auto; border-radius: 14px; background: #f4f1ea; padding: 8px; }
-  .soiree .bouton-enquete {
-    border-radius: 12px; padding: 11px 16px; text-decoration: none; white-space: nowrap;
-    background: #2a1216; color: #f3e6cf; border: 1px solid rgba(201, 162, 74, 0.45); font: 600 0.92rem 'Outfit', sans-serif; cursor: pointer;
-  }
-  .soiree .erreur { color: #f2a7a7; font-size: 0.88rem; margin-top: 8px; }
-  .soiree .erreur:empty { display: none; }
-
-  /* --- Les jeux --- */
-  .titre-section {
-    display: flex; align-items: baseline; justify-content: space-between;
-    margin: 6px 2px 14px;
-  }
-  .titre-section h3 { font-size: 1.05rem; font-weight: 600; }
-
-  /* Interrupteur de la version légère (lu par chaque jeu : shield.leger) */
-  .leger {
-    display: flex; align-items: center; gap: 14px; margin: 0 0 12px; padding: 12px 14px;
-    background: var(--surface); border: 1px solid var(--bord); border-radius: 18px; cursor: pointer;
-  }
-  .leger .texte { flex: 1 1 auto; display: flex; flex-direction: column; gap: 2px; }
-  .leger b { font-size: 0.95rem; font-weight: 600; }
-  .leger small { color: var(--texte-doux); font-size: 0.8rem; line-height: 1.35; }
-  .leger input { position: absolute; opacity: 0; width: 1px; height: 1px; }
-  .leger .interrupteur {
-    flex: 0 0 auto; width: 48px; height: 28px; border-radius: 999px; position: relative;
-    background: rgba(255, 255, 255, 0.14); transition: background 0.2s ease;
-  }
-  .leger .interrupteur::after {
-    content: ''; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%;
-    background: #f4f1ea; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35); transition: transform 0.2s ease;
-  }
-  .leger input:checked + .interrupteur { background: linear-gradient(135deg, #facc15, #f59e2e); }
-  .leger input:checked + .interrupteur::after { transform: translateX(20px); }
-  .leger input:focus-visible + .interrupteur { outline: 2px solid var(--acier); outline-offset: 2px; }
-  .titre-section span { color: #8f9db2; font-size: 0.85rem; }
-
-  /* Cartes compactes : une vraie photo du jeu, son nom, une phrase. Deux par ligne sur téléphone. */
-  .jeux { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-  @media (min-width: 640px) { .jeux { grid-template-columns: repeat(3, 1fr); gap: 16px; } }
-  @media (min-width: 900px) { .jeux { grid-template-columns: repeat(4, 1fr); } }
-
-  .jeu {
-    --c1: #888; --c2: #444;
-    position: relative; display: flex; flex-direction: column; overflow: hidden;
-    border-radius: 20px; text-decoration: none; color: var(--texte);
-    background: linear-gradient(170deg, color-mix(in srgb, var(--c2) 34%, #0b1322), #0a111f 75%);
-    border: 1px solid color-mix(in srgb, var(--c1) 30%, transparent);
-    box-shadow: 0 10px 26px rgba(0, 0, 0, 0.32);
-    transition: transform 0.2s cubic-bezier(.2, .8, .2, 1), box-shadow 0.2s ease, border-color 0.2s ease;
-  }
-  .jeu[hidden] { display: none; }
-  .jeu:hover {
-    transform: translateY(-3px);
-    border-color: color-mix(in srgb, var(--c1) 60%, transparent);
-    box-shadow: 0 16px 36px rgba(0, 0, 0, 0.42), 0 0 30px color-mix(in srgb, var(--c1) 20%, transparent);
-  }
-  .jeu:active { transform: scale(0.98); }
-  .jeu:focus-visible { outline: 3px solid var(--c1); outline-offset: 3px; }
-  .jeu .image { position: relative; aspect-ratio: 16 / 10; overflow: hidden; background: color-mix(in srgb, var(--c2) 50%, #0b1322); }
-  .jeu .image img { display: block; width: 100%; height: 100%; object-fit: cover; transition: transform 0.4s ease; }
-  .jeu:hover .image img { transform: scale(1.04); }
-  .jeu .places {
-    position: absolute; left: 8px; top: 8px; padding: 3px 9px; border-radius: 999px;
-    background: rgba(5, 10, 20, 0.78); color: #fff; font-size: 0.75rem; font-weight: 600;
-  }
-  .jeu .texte { display: flex; flex-direction: column; flex: 1; gap: 3px; padding: 10px 12px 12px; }
-  .jeu h4 { font-size: 1.08rem; font-weight: 700; letter-spacing: -0.02em; line-height: 1.15; }
-  .jeu p { color: var(--texte-doux); font-size: 0.82rem; line-height: 1.35; }
-  .jeu .infos { margin-top: auto; padding-top: 5px; color: #8f9db2; font-size: 0.75rem; }
-  .jeu .fete { display: none; color: #f0d58c; font-size: 0.75rem; font-weight: 600; line-height: 1.3; }
-  .fete-nouvelan .jeu .fete { display: block; }
-
-  /* En parallèle : trois jeux seulement, la place d'expliquer */
-  .jeux.larges { grid-template-columns: 1fr; }
-  .jeux.larges .jeu { flex-direction: row; }
-  .jeux.larges .image { flex: 0 0 38%; aspect-ratio: auto; min-height: 150px; }
-  .jeux.larges .image img { position: absolute; inset: 0; }
-  @media (min-width: 640px) {
-    .jeux.larges { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
-    .jeux.larges .jeu { flex-direction: column; }
-    .jeux.larges .image { flex: none; aspect-ratio: 16 / 10; min-height: 0; }
-  }
-
-  /* Filtre : combien vous êtes */
-  .filtre { margin-bottom: 16px; }
-  .filtre .question { display: block; margin: 0 2px 8px; color: var(--texte-doux); font-size: 0.9rem; }
-  .filtre .choix {
-    display: grid; grid-template-columns: 1.5fr repeat(8, 1fr); gap: 2px; padding: 4px; max-width: 520px;
-    background: var(--surface); border: 1px solid var(--bord); border-radius: 16px;
-  }
-  .filtre button {
-    min-width: 0; height: 44px; padding: 0; border: 0; border-radius: 12px; cursor: pointer;
-    background: transparent; color: var(--texte-doux); font: 600 0.95rem 'Outfit', sans-serif;
-    transition: background 0.2s ease, color 0.2s ease;
-  }
-  .filtre button[aria-pressed="true"] { background: var(--or); color: #0a1424; }
-  .filtre button:focus-visible { outline: 2px solid var(--acier); outline-offset: 1px; }
-
-  .reglages { margin-top: 32px; max-width: 520px; }
-  .reglages h3 { margin: 0 2px 12px; font-size: 1.05rem; font-weight: 600; }
-
-  .kinito     { --c1: #f59e2e; --c2: #c2410c; }
-  .beerbattle { --c1: #2f7a50; --c2: #1f5135; }
-  .buckshot   { --c1: #c2541f; --c2: #7c2d12; }
-  .picopoly   { --c1: #a855f7; --c2: #6d28d9; }
-  .menteur    { --c1: #5b9bd5; --c2: #2d5f8f; }
-  .casino     { --c1: #d4af37; --c2: #8a6a12; }
-  .undercover { --c1: #f472b6; --c2: #be185d; }
-  .telephone  { --c1: #f5b942; --c2: #e2703a; }
-  .conquete { --c1: #e0b04a; --c2: #3f7d3a; }
-  .justepinte { --c1: #f5c04a; --c2: #1f6b3e; }
-  .quidenous { --c1: #3ce8ff; --c2: #ff3ca8; }
-  .tournee { --c1: #ffc23a; --c2: #b8242a; }
-  .loupgarou { --c1: #5a6ad4; --c2: #b8242a; }
-  .pichenette { --c1: #f2c230; --c2: #8c2f1c; }
-
-  /* --- Onglets : une section visible à la fois, barre flottante en bas --- */
-  .onglet[hidden] { display: none; }
-  .onglet { animation: apparait 0.35s ease both; }
-  .barre-onglets {
-    position: fixed; z-index: 50; left: 50%; transform: translateX(-50%);
-    bottom: max(14px, env(safe-area-inset-bottom));
-    width: min(440px, calc(100% - 32px));
-    display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 6px;
-    background: rgba(16, 22, 34, 0.86); border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 999px;
-    box-shadow: 0 14px 40px rgba(0, 0, 0, 0.55);
-    backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
-  }
-  .barre-onglets button {
-    position: relative; display: grid; justify-items: center; gap: 3px; padding: 9px 4px 8px;
-    border: 0; border-radius: 999px; background: transparent; cursor: pointer;
-    color: var(--texte-doux); font: 600 0.78rem 'Outfit', sans-serif;
-    transition: background 0.2s ease, color 0.2s ease;
-  }
-  .barre-onglets button svg { width: 24px; height: 24px; }
-  .barre-onglets button[aria-selected="true"] { background: rgba(255, 255, 255, 0.11); color: var(--texte); }
-  .barre-onglets button:active { transform: scale(0.96); }
-  .barre-onglets button:focus-visible { outline: 2px solid var(--acier); outline-offset: 2px; }
-  .barre-onglets .pastille {
-    position: absolute; top: 6px; left: calc(50% + 10px); width: 8px; height: 8px; border-radius: 50%;
-    background: #5df2a0; box-shadow: 0 0 8px #5df2a0;
-  }
-  .barre-onglets .pastille[hidden] { display: none; }
-
-  .intro-section { color: var(--texte-doux); font-size: 0.93rem; line-height: 1.5; margin: -4px 2px 16px; max-width: 52ch; }
-  .note-soiree {
-    display: flex; align-items: center; gap: 12px; margin-bottom: 16px; padding: 12px 14px;
-    background: var(--surface); border: 1px solid var(--bord); border-radius: 18px;
-    color: var(--texte-doux); font-size: 0.88rem; line-height: 1.4;
-  }
-  .note-soiree[hidden] { display: none; }
-  .note-soiree span { flex: 1; }
-  .note-soiree button, .bouton-onglet {
-    border: 0; border-radius: 12px; padding: 10px 14px; cursor: pointer; white-space: nowrap;
-    background: var(--or); color: #0a1424; font: 600 0.88rem 'Outfit', sans-serif;
-  }
-  .bouton-onglet { margin-top: 10px; }
-  .enquete-jeu { --c1: #c9a24a; --c2: #7a1f2b; }
-  .bingo       { --c1: #34d399; --c2: #0f766e; }
-
-  .pied {
-    margin-top: 34px; text-align: center; color: var(--texte-pale); font-size: 0.8rem; line-height: 1.6;
-  }
-
-  @keyframes apparait {
-    from { opacity: 0; transform: translateY(14px); }
-    to { opacity: 1; transform: none; }
-  }
-  /* --- Habillage du Nouvel An (commun/fete.js pose la classe, du 20 déc. au 2 janv.) --- */
-  .fete-nouvelan {
-    --fond: #070b24;
-    --or: #e9c46a;
-    --acier: #e9c46a;
-    --bord: rgba(233, 196, 106, 0.18);
-  }
-  .fete-nouvelan .halos span:nth-child(1) { background: #1b2a7a; opacity: 0.7; }
-  .fete-nouvelan .halos span:nth-child(2) { background: #e9c46a; opacity: 0.16; }
-  .fete-nouvelan .halos span:nth-child(3) { background: #3a1f6e; opacity: 0.45; }
-  .fete-nouvelan .accroche h2 em { background: linear-gradient(100deg, #fff6d8, #e9c46a 50%, #c9a24a); -webkit-background-clip: text; background-clip: text; }
-  .fete-nouvelan .entete h1 span { color: #f6e7b4; }
-  .fete-nouvelan .barre-onglets { border-color: rgba(233, 196, 106, 0.3); background: rgba(10, 14, 40, 0.88); }
-  .fete-nouvelan .barre-onglets .pastille { background: #e9c46a; box-shadow: 0 0 8px #e9c46a; }
-  .fete-nouvelan .soiree .present.moi, .fete-nouvelan .soiree .table.moi { border-color: rgba(233, 196, 106, 0.6); }
-  .fete-nouvelan .soiree .table.moi { background: rgba(233, 196, 106, 0.08); }
-  .nouvel-an { display: none; }
-  .fete-nouvelan .nouvel-an {
-    display: block; position: relative; overflow: hidden; margin-bottom: 22px; padding: 18px 16px 16px; border-radius: 22px;
-    background: radial-gradient(120% 90% at 100% 0%, rgba(233, 196, 106, 0.22), transparent 60%), linear-gradient(160deg, #141b4a, #0a0f2c 70%);
-    border: 1px solid rgba(233, 196, 106, 0.35); box-shadow: 0 18px 40px rgba(0, 0, 0, 0.35);
-  }
-  .nouvel-an .na-surtitre { font-size: 0.75rem; letter-spacing: 0.12em; text-transform: uppercase; color: #e9c46a; font-weight: 700; }
-  .nouvel-an h3 { font-size: 1.35rem; font-weight: 800; letter-spacing: -0.02em; margin: 2px 0 4px; }
-  .nouvel-an .na-decompte { font-size: 1.05rem; font-weight: 700; color: #f6e7b4; font-variant-numeric: tabular-nums; }
-  .nouvel-an p { color: var(--texte-doux); font-size: 0.9rem; line-height: 1.45; margin-top: 6px; }
-  .nouvel-an .na-badge { display: grid; justify-items: center; margin: 14px 0 4px; }
-  .nouvel-an .na-editeur { margin-top: 12px; }
-  .nouvel-an .na-boutons { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
-  .nouvel-an .na-boutons a, .nouvel-an .na-boutons button {
-    border: 0; border-radius: 12px; padding: 10px 14px; cursor: pointer; white-space: nowrap; text-decoration: none;
-    background: linear-gradient(135deg, #f6e7b4, #e9c46a); color: #1a1405; font: 700 0.88rem 'Outfit', sans-serif;
-  }
-  .nouvel-an .na-boutons .discret { background: rgba(255, 255, 255, 0.08); color: var(--texte); border: 1px solid rgba(233, 196, 106, 0.3); font-weight: 600; }
-  .tirage-jeu { --c1: #e9c46a; --c2: #1b2a7a; }
-  .soiree .present .metier { margin-right: 4px; }
-  @media (prefers-reduced-motion: reduce) {
-    *, *::before, *::after { animation: none !important; transition: none !important; }
-  }
-</style>
+<link href="https://fonts.googleapis.com/css2?family=Archivo+Narrow:wght@700&family=League+Gothic&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="da/mur.css">
 <link rel="stylesheet" href="commun/profil.css">
+<link rel="stylesheet" href="da/hiver.css">
 </head>
 <body>
-  <div class="halos" aria-hidden="true"><span></span><span></span><span></span></div>
-
   <main class="page">
     <header class="entete">
-      <img class="logo" src="icons/icon-192.png?v=2" alt="">
-      <div>
-        <h1><span>SHIELD</span></h1>
-        <p>Jeux de soirée entre potes</p>
-      </div>
+      <h1><img class="titre-mur" src="icons/titre.svg" width="346" height="118" alt="SHIELD"><img class="titre-hiver" src="icons/titre-hiver.svg" width="346" height="130" alt="SHIELD"></h1>
     </header>
 
     <section class="onglet" id="onglet-soiree" data-onglet="soiree" role="tabpanel" aria-labelledby="tab-soiree">
-    <section class="accroche">
-      <h2>Choisis ton poison, <em>que le meilleur gagne.</em></h2>
-      <p>Chacun sur son téléphone, tout le monde à la même table.</p>
-    </section>
-
-    <section class="nouvel-an" id="nouvel-an" aria-labelledby="titre-nouvel-an">
-      <div class="na-surtitre">🎆 Soirée du Nouvel An · thème métiers</div>
-      <h3 id="titre-nouvel-an">Avant minuit</h3>
-      <div class="na-decompte" id="na-decompte" aria-live="off"></div>
-      <p>Viens habillé en métier, avec un récipient à offrir à la personne que le tirage t'a donnée.</p>
-      <div class="na-badge" id="na-badge"></div>
-      <div class="na-editeur" id="na-editeur" hidden></div>
-      <div class="na-boutons">
-        <button type="button" class="discret" id="na-modifier">Mon badge</button>
-        <a href="tirage.html" id="na-tirage">🎁 Tirage des récipients</a>
-      </div>
-    </section>
-
     <div class="installer" id="installer">
       <div class="ico" aria-hidden="true">📲</div>
       <p id="installer-texte">Installe <b>SHIELD</b>&nbsp;: plein écran, direct depuis ton écran d'accueil.</p>
@@ -407,140 +40,140 @@
       <div id="soiree-contenu"></div>
       <div class="erreur" id="soiree-erreur" role="alert"></div>
     </section>
+
+    <section class="nouvel-an" id="nouvel-an" aria-labelledby="titre-nouvel-an">
+      <div class="na-surtitre">Soirée du Nouvel An, thème métiers</div>
+      <h3 id="titre-nouvel-an">Avant minuit</h3>
+      <div class="na-decompte" id="na-decompte" aria-live="off"></div>
+      <p>Viens habillé en métier, avec un récipient à offrir à la personne que le tirage t'a donnée.</p>
+      <div class="na-badge" id="na-badge"></div>
+      <div class="na-editeur" id="na-editeur" hidden></div>
+      <div class="na-boutons">
+        <button type="button" class="discret" id="na-modifier">Mon badge</button>
+        <a href="tirage.html" id="na-tirage">Tirage des récipients</a>
+      </div>
+    </section>
     </section>
 
     <section class="onglet" id="onglet-jeux" data-onglet="jeux" role="tabpanel" aria-labelledby="tab-jeux" hidden>
 
-    <div class="titre-section">
-      <h3>Les jeux</h3>
-      <span id="compteur-jeux" role="status"></span>
-    </div>
-
+    <div class="question"><span id="filtre-question">Vous êtes combien&nbsp;?</span><span id="compteur-jeux" role="status"></span></div>
     <div class="filtre">
-      <span class="question" id="filtre-question">Vous êtes combien&nbsp;?</span>
       <div class="choix" id="filtre" role="group" aria-labelledby="filtre-question"></div>
     </div>
 
-    <div class="jeux" id="liste-jeux">
-      <a class="jeu kinito" href="kinito-3d-jeu.html" data-min="2" data-max="8">
-        <div class="image"><img src="icons/jeux/kinito.webp" width="640" height="400" loading="lazy" decoding="async" alt=""><span class="places">👥 2 à 8</span></div>
-        <div class="texte">
-          <h4>Kinito</h4>
-          <p>Annonce ton score aux dés, mens si tu l'oses.</p>
-          <span class="infos">Dés · Bluff</span>
+    <div id="liste-jeux">
+      <section class="famille bluff">
+        <h3>Bluff</h3>
+        <div class="jeux">
+          <a class="jeu kinito" href="kinito-3d-jeu.html" data-min="2" data-max="8">
+            <img src="icons/jeux/kinito-trame.webp" width="640" height="400" loading="lazy" decoding="async" alt="">
+            <h4 style="--l:1.87">Kinito</h4>
+            <p>Dés et bluff</p>
+            <span class="places">2 à 8<span class="lu"> joueurs</span></span>
+          </a>
+          <a class="jeu menteur" href="menteur-3d-jeu.html" data-min="2" data-max="8">
+            <img src="icons/jeux/menteur-trame.webp" width="640" height="400" loading="lazy" decoding="async" alt="">
+            <h4 style="--l:1.83">Cal 12</h4>
+            <p>Cartes et bluff</p>
+            <span class="places">2 à 8<span class="lu"> joueurs</span></span>
+          </a>
+          <a class="jeu undercover" href="undercover-3d-jeu.html" data-min="3" data-max="15">
+            <img src="icons/jeux/undercover-trame.webp" width="640" height="400" loading="lazy" decoding="async" alt="">
+            <h4 style="--l:3.65">Undercover</h4>
+            <p>Mot secret, à l'oral</p>
+            <span class="places">3 à 15<span class="lu"> joueurs</span></span>
+          </a>
+          <a class="jeu loupgarou" href="loupgarou-3d-jeu.html" data-min="4" data-max="20">
+            <img src="icons/jeux/loupgarou-trame.webp" width="640" height="400" loading="lazy" decoding="async" alt="">
+            <h4 style="--l:3.49">Loup-Garou</h4>
+            <p>Rôles et votes</p>
+            <span class="places">4 à 20<span class="lu"> joueurs</span></span>
+          </a>
         </div>
-      </a>
-      <a class="jeu beerbattle" href="beerbattle-3d-jeu.html" data-min="3" data-max="8">
-        <div class="image"><img src="icons/jeux/beerbattle.webp" width="640" height="400" loading="lazy" decoding="async" alt=""><span class="places">👥 3 à 8</span></div>
-        <div class="texte">
-          <h4>BeerBattle</h4>
-          <p>Ramasse des cartes, pose tes armes, reste debout.</p>
-          <span class="infos">Cartes · Stratégie</span>
+      </section>
+      <section class="famille duels">
+        <h3>Duels</h3>
+        <div class="jeux">
+          <a class="jeu beerbattle" href="beerbattle-3d-jeu.html" data-min="3" data-max="8">
+            <img src="icons/jeux/beerbattle-trame.webp" width="640" height="400" loading="lazy" decoding="async" alt="">
+            <h4 style="--l:3.48">BeerBattle</h4>
+            <p>Bataille de cartes</p>
+            <span class="places">3 à 8<span class="lu"> joueurs</span></span>
+          </a>
+          <a class="jeu buckshot" href="buckshot-3d-jeu.html" data-min="2" data-max="8">
+            <img src="icons/jeux/buckshot-trame.webp" width="640" height="400" loading="lazy" decoding="async" alt="">
+            <h4 style="--l:2.93">Buckshot</h4>
+            <p>Hasard, chacun son tour</p>
+            <span class="places">2 à 8<span class="lu"> joueurs</span></span>
+          </a>
+          <a class="jeu casino" href="casino-3d-jeu.html" data-min="1" data-max="8">
+            <img src="icons/jeux/casino-trame.webp" width="640" height="400" loading="lazy" decoding="async" alt="">
+            <h4 style="--l:2.07">Casino</h4>
+            <p>Roulette, cartes, poker</p>
+            <span class="places">1 à 8<span class="lu"> joueurs</span></span>
+          </a>
+          <a class="jeu pichenette" href="pichenette-3d-jeu.html" data-min="2" data-max="8">
+            <img src="icons/jeux/pichenette-trame.webp" width="640" height="400" loading="lazy" decoding="async" alt="">
+            <h4 style="--l:4.21">Pichenette FC</h4>
+            <p>Foot en équipes</p>
+            <span class="places">2 à 8<span class="lu"> joueurs</span></span>
+          </a>
         </div>
-      </a>
-      <a class="jeu buckshot" href="buckshot-3d-jeu.html" data-min="2" data-max="8">
-        <div class="image"><img src="icons/jeux/buckshot.webp" width="640" height="400" loading="lazy" decoding="async" alt=""><span class="places">👥 2 à 8</span></div>
-        <div class="texte">
-          <h4>Buckshot</h4>
-          <p>Réelle ou à blanc&nbsp;? Sers-toi, ou sers un autre.</p>
-          <span class="infos">Saloon · Hasard</span>
+      </section>
+      <section class="famille plateau">
+        <h3>Plateau</h3>
+        <div class="jeux">
+          <a class="jeu picopoly" href="picolopoly-3d-jeu.html" data-min="2" data-max="8">
+            <img src="icons/jeux/picolopoly-trame.webp" width="640" height="400" loading="lazy" decoding="async" alt="">
+            <h4 style="--l:2.67">Picopoly</h4>
+            <p>Acheter les bars de Poitiers, 1&nbsp;h</p>
+            <span class="places">2 à 8<span class="lu"> joueurs</span></span>
+          </a>
+          <a class="jeu conquete" href="conquete-3d-jeu.html" data-min="2" data-max="8">
+            <img src="icons/jeux/conquete-trame.webp" width="640" height="400" loading="lazy" decoding="async" alt="">
+            <h4 style="--l:3.04">Royaumes</h4>
+            <p>Conquête, 30&nbsp;min</p>
+            <span class="places">2 à 8<span class="lu"> joueurs</span></span>
+          </a>
+          <a class="jeu tournee" href="tournee-3d-jeu.html" data-min="2" data-max="8">
+            <img src="icons/jeux/tournee-trame.webp" width="640" height="400" loading="lazy" decoding="async" alt="">
+            <h4 style="--l:3.35">La Tournée</h4>
+            <p>Mini-jeux, 20&nbsp;min</p>
+            <span class="places">2 à 8<span class="lu"> joueurs</span></span>
+          </a>
         </div>
-      </a>
-      <a class="jeu picopoly" href="picolopoly-3d-jeu.html" data-min="2" data-max="8">
-        <div class="image"><img src="icons/jeux/picolopoly.webp" width="640" height="400" loading="lazy" decoding="async" alt=""><span class="places">👥 2 à 8</span></div>
-        <div class="texte">
-          <h4>Picopoly</h4>
-          <p>Achète les bars de Poitiers, fais payer en gorgées.</p>
-          <span class="infos">Plateau · 1 h chrono</span>
+      </section>
+      <section class="famille potes">
+        <h3>Entre potes</h3>
+        <div class="jeux">
+          <a class="jeu quidenous" href="quidenous-3d-jeu.html" data-min="3" data-max="8">
+            <img src="icons/jeux/quidenous-trame.webp" width="640" height="400" loading="lazy" decoding="async" alt="">
+            <h4 style="--l:3.95">Qui de nous&nbsp;?</h4>
+            <p>Voter en secret pour un pote</p>
+            <span class="places">3 à 8<span class="lu"> joueurs</span></span>
+          </a>
+          <a class="jeu telephone" href="telephone-jeu.html" data-min="3" data-max="8">
+            <img src="icons/jeux/telephone-trame.webp" width="640" height="400" loading="lazy" decoding="async" alt="">
+            <h4 style="--l:5.04">Gribouillophone</h4>
+            <p>Dessiner et deviner</p>
+            <span class="places">3 à 8<span class="lu"> joueurs</span></span>
+          </a>
+          <a class="jeu justepinte" href="justepinte-3d-jeu.html" data-min="2" data-max="8">
+            <img src="icons/jeux/justepinte-trame.webp" width="640" height="400" loading="lazy" decoding="async" alt="">
+            <h4 style="--l:4.18">Le Juste Pinte</h4>
+            <p>Estimer au plus près</p>
+            <span class="places">2 à 8<span class="lu"> joueurs</span></span>
+          </a>
         </div>
-      </a>
-      <a class="jeu menteur" href="menteur-3d-jeu.html" data-min="2" data-max="8">
-        <div class="image"><img src="icons/jeux/menteur.webp" width="640" height="400" loading="lazy" decoding="async" alt=""><span class="places">👥 2 à 8</span></div>
-        <div class="texte">
-          <h4>Cal 12</h4>
-          <p>Pose face cachée, bluffe, crie «&nbsp;Menteur&nbsp;!&nbsp;»</p>
-          <span class="infos">Cartes · Bluff</span>
-        </div>
-      </a>
-      <a class="jeu casino" href="casino-3d-jeu.html" data-min="1" data-max="8">
-        <div class="image"><img src="icons/jeux/casino.webp" width="640" height="400" loading="lazy" decoding="async" alt=""><span class="places">👥 1 à 8</span></div>
-        <div class="texte">
-          <h4>Casino</h4>
-          <p>Roulette, blackjack, poker&nbsp;: chaque perte se boit.</p>
-          <span class="infos">Jetons · 3 jeux</span>
-        </div>
-      </a>
-      <a class="jeu undercover" href="undercover-3d-jeu.html" data-min="3" data-max="15">
-        <div class="image"><img src="icons/jeux/undercover.webp" width="640" height="400" loading="lazy" decoding="async" alt=""><span class="places">👥 3 à 15</span></div>
-        <div class="texte">
-          <h4>Undercover</h4>
-          <p>Un mot secret chacun, des infiltrés parmi vous.</p>
-          <span class="infos">Espions · À l'oral</span>
-        </div>
-      </a>
-      <a class="jeu telephone" href="telephone-jeu.html" data-min="3" data-max="8">
-        <div class="image"><img src="icons/jeux/telephone.webp" width="640" height="400" loading="lazy" decoding="async" alt=""><span class="places">👥 3 à 8</span></div>
-        <div class="texte">
-          <h4>Gribouillophone</h4>
-          <p>On écrit, on dessine, on devine, et tout dérive.</p>
-          <span class="infos">Dessin · 10 à 20 min</span>
-        </div>
-      </a>
-      <a class="jeu conquete" href="conquete-3d-jeu.html" data-min="2" data-max="8">
-        <div class="image"><img src="icons/jeux/conquete.webp" width="640" height="400" loading="lazy" decoding="async" alt=""><span class="places">👥 2 à 8</span></div>
-        <div class="texte">
-          <h4>Royaumes</h4>
-          <p>Conquiers la carte avant que ton peuple décline.</p>
-          <span class="infos">Conquête · 15 à 40 min</span>
-        </div>
-      </a>
-      <a class="jeu justepinte" href="justepinte-3d-jeu.html" data-min="2" data-max="8">
-        <div class="image"><img src="icons/jeux/justepinte.webp" width="640" height="400" loading="lazy" decoding="async" alt=""><span class="places">👥 2 à 8</span></div>
-        <div class="texte">
-          <h4>Le Juste Pinte</h4>
-          <p>Estime en secret&nbsp;: le plus loin boit.</p>
-          <span class="infos">Quiz · 10 à 20 min</span>
-        </div>
-      </a>
-      <a class="jeu quidenous" href="quidenous-3d-jeu.html" data-min="3" data-max="8">
-        <div class="image"><img src="icons/jeux/quidenous.webp" width="640" height="400" loading="lazy" decoding="async" alt=""><span class="places">👥 3 à 8</span></div>
-        <div class="texte">
-          <h4>Qui de nous&nbsp;?</h4>
-          <p>Désigne un pote en secret, parie sur le verdict.</p>
-          <span class="infos">Vote · 10 à 20 min</span>
-        </div>
-      </a>
-      <a class="jeu tournee" href="tournee-3d-jeu.html" data-min="2" data-max="8">
-        <div class="image"><img src="icons/jeux/tournee.webp" width="640" height="400" loading="lazy" decoding="async" alt=""><span class="places">👥 2 à 8</span></div>
-        <div class="texte">
-          <h4>La Tournée</h4>
-          <p>Des dés, une capsule d'or, un mini-jeu par tour.</p>
-          <span class="infos">Plateau · 15 à 30 min</span>
-        </div>
-      </a>
-      <a class="jeu loupgarou" href="loupgarou-3d-jeu.html" data-min="4" data-max="20">
-        <div class="image"><img src="icons/jeux/loupgarou.webp" width="640" height="400" loading="lazy" decoding="async" alt=""><span class="places">👥 4 à 20</span></div>
-        <div class="texte">
-          <h4>Loup-Garou</h4>
-          <p>Les loups dévorent la nuit, le village vote le jour.</p>
-          <span class="infos">Rôles cachés · 15 à 40 min</span>
-        </div>
-      </a>
-      <a class="jeu pichenette" href="pichenette-3d-jeu.html" data-min="2" data-max="8">
-        <div class="image"><img src="icons/jeux/pichenette.webp" width="640" height="400" loading="lazy" decoding="async" alt=""><span class="places">👥 2 à 8</span></div>
-        <div class="texte">
-          <h4>Pichenette FC</h4>
-          <p>Du foot avec des capsules&nbsp;: un but encaissé se boit.</p>
-          <span class="infos">Équipes · 10 à 20 min</span>
-        </div>
-      </a>
+      </section>
     </div>
 
     <div class="reglages">
       <h3>Réglages</h3>
       <label class="leger" for="mode-leger">
         <span class="texte">
-          <b>⚡ Version légère</b>
+          <b>Version légère</b>
           <small>Même décor, moins de détails 3D : pour les téléphones qui rament ou chauffent.</small>
         </span>
         <input type="checkbox" id="mode-leger" role="switch">
@@ -549,8 +182,8 @@
 
       <label class="leger" for="mode-fete">
         <span class="texte">
-          <b>🎆 Thème Nouvel An</b>
-          <small>Nuit bleue, or et confettis, décompte de minuit et jeux rebaptisés façon soirée de boîte. Tout seul du 20 décembre au 2 janvier.</small>
+          <b>Habillage de fêtes</b>
+          <small>Neige, guirlande, décompte de minuit et jeux rebaptisés façon soirée de boîte. Tout seul du 20 décembre au 2 janvier.</small>
         </span>
         <input type="checkbox" id="mode-fete" role="switch">
         <span class="interrupteur" aria-hidden="true"></span>
@@ -559,11 +192,8 @@
     </section>
 
     <section class="onglet" id="onglet-parallele" data-onglet="parallele" role="tabpanel" aria-labelledby="tab-parallele" hidden>
-      <div class="titre-section">
-        <h3>En parallèle</h3>
-        <span>Toute la soirée</span>
-      </div>
-      <p class="intro-section">Ces jeux tournent en fond pendant toute la soirée, en même temps que les jeux de table. Un coup d'œil de temps en temps suffit, sans jamais quitter ta partie&nbsp;: une fois lancés, l'Enquête et le Bingo ont leur onglet 🔍 et 🎯 dans chaque jeu de table.</p>
+      <h3 class="etiquette">Toute la soirée</h3>
+      <p class="intro-section">Une fois lancés, l'Enquête et le Bingo se suivent depuis chaque jeu, avec les onglets 🔍 et 🎯.</p>
 
       <div class="note-soiree" id="parallele-sans-soiree" hidden>
         <span>Ces jeux se jouent dans une soirée&nbsp;: crée-la ou rejoins-la d'abord.</span>
@@ -572,28 +202,22 @@
 
     <div class="jeux larges">
       <a class="jeu enquete-jeu" href="enquete.html">
-        <div class="image"><img src="icons/jeux/enquete.webp" width="640" height="400" loading="lazy" decoding="async" alt=""><span class="places">👥 4 à 12</span></div>
-        <div class="texte">
-          <h4>Enquête</h4>
-          <p>Un meurtre au manoir pendant que vous jouez. Récolte des indices, interroge, accuse avant la fin de la soirée.</p>
-          <span class="infos">Manoir · Indices · Accusation</span>
-        </div>
+        <img src="icons/jeux/enquete-trame.webp" width="640" height="400" loading="lazy" decoding="async" alt="">
+        <h4 style="--l:2.48">Enquête</h4>
+        <p>Trouver le coupable avant la fin de la soirée</p>
+        <span class="places">4 à 12<span class="lu"> joueurs</span></span>
       </a>
       <a class="jeu tirage-jeu" id="carte-tirage" href="tirage.html">
-        <div class="image"><img src="icons/jeux/tirage.webp" width="640" height="400" loading="lazy" decoding="async" alt=""><span class="places">👥 3 à 20</span></div>
-        <div class="texte">
-          <h4>Tirage des récipients</h4>
-          <p>Chacun offre un récipient à quelqu'un, qui boira dedans. Tirage secret à l'avance, révélation le soir.</p>
-          <span class="infos">Nouvel An · Secret · Révélation</span>
-        </div>
+        <img src="icons/jeux/tirage-trame.webp" width="640" height="400" loading="lazy" decoding="async" alt="">
+        <h4 style="--l:6.57">Tirage des récipients</h4>
+        <p>Chacun offre un récipient, en secret</p>
+        <span class="places">3 à 20<span class="lu"> joueurs</span></span>
       </a>
       <a class="jeu bingo" href="bingo.html">
-        <div class="image"><img src="icons/jeux/bingo.webp" width="640" height="400" loading="lazy" decoding="async" alt=""><span class="places">👥 2 et plus</span></div>
-        <div class="texte">
-          <h4>Bingo de soirée</h4>
-          <p>Quelqu'un dit «&nbsp;bref&nbsp;», un verre se renverse… Coche ta grille privée, aligne, crie BINGO, et un jury vérifie.</p>
-          <span class="infos">Grille · Jury · Zéro concentration</span>
-        </div>
+        <img src="icons/jeux/bingo-trame.webp" width="640" height="400" loading="lazy" decoding="async" alt="">
+        <h4 style="--l:4.64">Bingo de soirée</h4>
+        <p>Cocher ce qui arrive pendant la soirée</p>
+        <span class="places">2 et plus<span class="lu"> joueurs</span></span>
       </a>
     </div>
     </section>
@@ -684,6 +308,12 @@
     });
     function filtrer(n) {
       cartes.forEach((c) => { c.hidden = n > 0 && (n < Number(c.dataset.min) || n > Number(c.dataset.max)); });
+      // Une famille sans jeu à ce nombre disparaît ; un nombre impair commence par une grande affiche.
+      document.querySelectorAll('#liste-jeux .famille').forEach((f) => {
+        const la = [...f.querySelectorAll('.jeu')].filter((c) => !c.hidden);
+        f.hidden = !la.length;
+        f.querySelectorAll('.jeu').forEach((c) => c.classList.toggle('grande', c === la[0] && la.length % 2 === 1));
+      });
       boutons.forEach((b) => b.setAttribute('aria-pressed', Number(b.dataset.n) === n ? 'true' : 'false'));
       const visibles = cartes.filter((c) => !c.hidden).length;
       compteur.textContent = n ? visibles + ' sur ' + cartes.length + ' à ' + (n === 9 ? '9 et plus' : n) : cartes.length + ' jeux';
@@ -719,7 +349,7 @@
       if (!titre) return;
       const e = document.createElement('span');
       e.className = 'fete';
-      e.textContent = '💼 ' + titre;
+      e.textContent = titre;
       a.querySelector('h4').after(e);
     });
 
@@ -758,12 +388,13 @@
       document.getElementById('carte-tirage').hidden = !(saison || Fete.active() || Soiree.tirage());
     }
 
-    // Fond de confettis légers tant que le thème est là.
+    // Quelques flocons devant les affiches tant que le thème est là.
     let arret = null;
     function ambiance() {
-      if (Fete.active() && !arret) arret = Fete.confettis({ duree: 0, densite: 5, zIndex: -1, doux: true });
+      if (Fete.active() && !arret) arret = Fete.confettis({ duree: 0, densite: 5, zIndex: 40, doux: true, neige: true });
       else if (!Fete.active() && arret) { arret(); arret = null; }
       interrupteur.checked = Fete.active();
+      document.querySelector('meta[name="theme-color"]').content = Fete.active() ? '#0f2238' : '#161413';
       dessinerBadge();
       majTirage();
       tic();
@@ -783,7 +414,7 @@
     // Pseudo de test : un repère sous le champ (l'onglet 🧪 apparaîtra dans les jeux).
     const repereTest = document.createElement('div');
     repereTest.textContent = '🧪 Mode test activé : dans chaque jeu, l\'onglet 🧪 ajoute des bots qui jouent contre toi.';
-    repereTest.style.cssText = 'margin-top:6px;font-size:13px;font-weight:600;color:#6ee7b7';
+    repereTest.style.cssText = 'margin-top:6px;font-size:13px;font-weight:700';
     champPrenom.parentElement.insertAdjacentElement('afterend', repereTest);
     const majRepereTest = () => { repereTest.style.display = Soiree.estPseudoTest(champPrenom.value) ? 'block' : 'none'; };
     majRepereTest();
@@ -835,7 +466,7 @@
       // Le soir du 31 : le code du tirage des récipients sert de code de soirée.
       const t = Soiree.tirage();
       if (t) {
-        const viaTirage = el('button', { type: 'button', className: 'discret' }, '🎁 Soirée du tirage (' + t.code + ')');
+        const viaTirage = el('button', { type: 'button', className: 'discret' }, 'Soirée du tirage (' + t.code + ')');
         viaTirage.addEventListener('click', async () => {
           if (!prenomOk()) return;
           erreur.textContent = 'Connexion au serveur…';
@@ -937,7 +568,7 @@
       });
       const quitter = el('button', { type: 'button', className: 'discret' }, 'Quitter la soirée');
       quitter.addEventListener('click', () => { Soiree.oublier(); afficher(); });
-      const enquete = el('button', { type: 'button', className: 'bouton-enquete' }, '🔍 En parallèle');
+      const enquete = el('button', { type: 'button', className: 'bouton-enquete' }, 'En parallèle');
       enquete.addEventListener('click', () => Onglets.aller('parallele'));
       l2.appendChild(enquete);
       l2.appendChild(partager);
@@ -1040,7 +671,7 @@
       n.textContent = '';
       n.appendChild(el('p', { className: 'etat' }, texte));
       if (versJeux) {
-        const b = el('button', { type: 'button', className: 'bouton-onglet' }, '🎲 Choisir un jeu');
+        const b = el('button', { type: 'button', className: 'bouton-onglet' }, 'Choisir un jeu');
         b.addEventListener('click', () => Onglets.aller('jeux'));
         n.appendChild(b);
       }
