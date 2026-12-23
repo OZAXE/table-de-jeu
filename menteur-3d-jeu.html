@@ -218,7 +218,7 @@
 <div id="modale-regles" class="cache">
   <div class="modale">
     <h2>Règles de Cal 12</h2>
-    <p>Le jeu de cartes du bluff, version roulette. Chacun a devant lui un <span class="accent">barillet de 6 coups</span> avec une seule balle, placée au hasard. Le dernier encore en vie gagne.</p>
+    <p>Le jeu de cartes du bluff, version roulette. Chacun a devant lui un <span class="accent">barillet de 6 coups</span> (4 coups si la partie commence à 6 joueurs ou plus) avec une seule balle, placée au hasard. Le dernier encore en vie gagne.</p>
 
     <h3>Une manche</h3>
     <ul>
@@ -242,7 +242,7 @@
       <tr><td>Clic</td><td>Rien dans la chambre : tu bois <span class="accent">1 gorgée</span>. Le barillet avance d'un cran, le prochain tir est plus risqué.</td></tr>
       <tr><td>BANG</td><td>La balle : <span class="accent">cul sec</span>, et tu es éliminé de la partie.</td></tr>
     </table>
-    <p>Tout le monde voit combien de fois chacun a déjà tiré (au 6<sup>e</sup> coup, c'est forcément la balle).</p>
+    <p>Tout le monde voit combien de fois chacun a déjà tiré (au dernier coup du barillet, c'est forcément la balle).</p>
 
     <h3>Les modes et les cartes spéciales</h3>
     <table>
@@ -616,7 +616,7 @@ function creerIcone(taille) {
   return sp;
 }
 
-// Le barillet : six chambres en couronne. Tirées = vides et sombres ; la
+// Le barillet : ses chambres en couronne. Tirées = vides et sombres ; la
 // balle n'est jamais dessinée (personne ne sait où elle est).
 function dessinerBarillet(ctx, tirs, chambres, mort, tourne) {
   ctx.clearRect(0, 0, 256, 256);
@@ -1254,7 +1254,7 @@ function majListeJoueurs(etat) {
     nm.textContent = (etat.vivants[i] ? '' : '💀 ') + nom + (i === MOI ? ' (toi)' : '');
     const inf = document.createElement('span');
     inf.className = 'info';
-    inf.textContent = (etat.vivants[i] ? '🃏' + etat.nb_cartes[i] + ' · ' : '') + '🔫 ' + etat.tirs[i] + '/6 · 🍺 ' + etat.gorgees[i];
+    inf.textContent = (etat.vivants[i] ? '🃏' + etat.nb_cartes[i] + ' · ' : '') + '🔫 ' + etat.tirs[i] + '/' + (etat.chambres || 6) + ' · 🍺 ' + etat.gorgees[i];
     inf.title = 'cartes en main · coups tirés · gorgées bues';
     d.append(p, nm, inf);
     elJoueurs.appendChild(d);
@@ -1262,7 +1262,7 @@ function majListeJoueurs(etat) {
   etat.joueurs.forEach((nom, i) => {
     if (!sieges[i]) return;
     const actif = etat.phase === 'jeu' && etat.courant === i;
-    const txt = etat.vivants[i] ? nom + ' · ' + etat.tirs[i] + '/6' : '💀 ' + nom;
+    const txt = etat.vivants[i] ? nom + ' · ' + etat.tirs[i] + '/' + (etat.chambres || 6) : '💀 ' + nom;
     majEtiquette(sieges[i].etiquette, txt, actif, etat.partis[i] || !etat.vivants[i]);
   });
 }
@@ -1406,7 +1406,7 @@ function panneauCible(etat) {
   etat.joueurs.forEach((nom, i) => {
     if (i === MOI || !etat.vivants[i]) return;
     const fn = () => agir({ type: 'mt_cible', cible: i });
-    r.appendChild(bouton(nom + ' (' + etat.tirs[i] + '/6)', 'danger', fn));
+    r.appendChild(bouton(nom + ' (' + etat.tirs[i] + '/' + (etat.chambres || 6) + ')', 'danger', fn));
     map.set(i, fn);
   });
   p.appendChild(r);

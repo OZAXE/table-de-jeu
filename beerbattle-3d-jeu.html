@@ -256,6 +256,20 @@
     #panneau { max-height: 76vh; padding: 8px 10px; }
     .carte-jeu { width: 42px; height: 60px; }
   }
+
+  /* --- Grandes annonces : gros coups, K.O., dernière tournée --- */
+  .annonce-bb { position: fixed; left: calc(var(--zone-gauche, 0px) + 8px); right: calc(var(--zone-droite, 0px) + 8px); top: calc(var(--haut-libre, 14vh) + 6px); z-index: 60; text-align: center; pointer-events: none; }
+  .annonce-bb .gros { font: 900 clamp(34px, 12vmin, 88px)/1 'Outfit', system-ui, sans-serif; letter-spacing: 0.03em; color: var(--c);
+    text-shadow: 0 0 26px var(--c), 0 6px 22px rgba(0, 0, 0, 0.85); animation: bb-pop 0.45s cubic-bezier(.2, 1.6, .4, 1) both; }
+  .annonce-bb .petit { display: inline-block; margin-top: 12px; padding: 7px 16px; border-radius: 999px; background: rgba(0, 0, 0, 0.6);
+    border: 1px solid var(--c); color: #fff; font: 700 clamp(17px, 5vw, 22px)/1.25 'Outfit', system-ui, sans-serif; animation: bb-monte 0.4s 0.15s both; }
+  .annonce-bb.sort { animation: bb-sort 0.35s ease-in forwards; }
+  .flash-bb { position: fixed; inset: 0; z-index: 59; pointer-events: none; background: var(--c); animation: bb-flash 0.7s ease-out forwards; }
+  @keyframes bb-pop { from { opacity: 0; transform: scale(2.2) rotate(-6deg); } to { opacity: 1; transform: none; } }
+  @keyframes bb-monte { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+  @keyframes bb-sort { to { opacity: 0; transform: translateY(-16px) scale(0.92); } }
+  @keyframes bb-flash { 0% { opacity: 0.55; } 100% { opacity: 0; } }
+  @media (prefers-reduced-motion: reduce) { .annonce-bb .gros, .annonce-bb .petit { animation: none; } .flash-bb { display: none; } }
 </style>
 <!-- Direction artistique commune « bar moderne » ; accent turquoise pour BeerBattle. -->
 <link rel="stylesheet" href="da/bar-moderne.css">
@@ -288,6 +302,8 @@
       <li>Jouer une Dame, ou ne rien faire.</li>
     </ul>
     <p>Après l'action, tu peux prendre la carte de ta case. Pas de diagonale : les distances se comptent en croix.</p>
+    <h3>La dernière tournée</h3>
+    <p>Quand chacun a joué <span class="accent">4 tours</span>, la dernière tournée commence : tout le monde boit <span class="accent">2 gorgées à la fin de chacun de ses tours</span>, jusqu'à ce qu'il ne reste qu'un joueur debout.</p>
     <h3>Les cartes</h3>
     <table>
       <tr><th>Carte</th><th>Effet</th></tr>
@@ -1690,6 +1706,10 @@ function clientRecevoir(msg) {
       });
       break;
 
+    case 'bb_coup':
+      quandLibre(() => animerCoup(msg));
+      break;
+
     case 'bb_victoire':
       quandLibre(() => panneauVictoire(msg.gagnant));
       break;
@@ -1757,6 +1777,52 @@ function appliquerEtat(etat) {
   rafraichirPanneau();
 }
 
+// Grande annonce HTML, la même pour tous (le texte 3D est trop petit sur téléphone).
+let annonceBb = null, minuteurAnnonce = null;
+function annoncer(gros, petit, couleur, duree, vibrer) {
+  if (annonceBb) annonceBb.remove();
+  clearTimeout(minuteurAnnonce);
+  const a = document.createElement('div');
+  a.className = 'annonce-bb';
+  a.style.setProperty('--c', couleur);
+  const g = document.createElement('div'); g.className = 'gros'; g.textContent = gros;
+  const t = document.createElement('div'); t.className = 'petit'; t.textContent = petit;
+  a.append(g, t);
+  const f = document.createElement('div'); f.className = 'flash-bb'; f.style.setProperty('--c', couleur);
+  document.body.append(f, a);
+  setTimeout(() => f.remove(), 800);
+  if (vibrer) { try { if (navigator.vibrate) navigator.vibrate(vibrer); } catch (e) { /* pas de vibreur */ } }
+  annonceBb = a;
+  minuteurAnnonce = setTimeout(() => {
+    a.classList.add('sort');
+    setTimeout(() => { a.remove(); if (annonceBb === a) annonceBb = null; }, 380);
+  }, duree * 1000);
+}
+
+// Un coup raconté par le serveur, juste avant l'état qui l'applique. Les petits
+// restent dans le bandeau ; les gros et les éliminations s'affichent en grand.
+function animerCoup(c) {
+  if (!etatCourant || !(c.gros || c.ko)) return;
+  const nom = i => etatCourant.joueurs[i];
+  const surMoi = c.cible === MOI;
+  const gorgees = c.gorgees + ' gorgée' + (c.gorgees > 1 ? 's' : '');
+  let gros, petit;
+  if (c.ko) {
+    gros = 'K.O. !';
+    if (c.nature === 'tournee') petit = surMoi ? 'La dernière tournée t’achève' : 'La dernière tournée achève ' + nom(c.cible);
+    else if (c.auteur === c.cible) petit = surMoi ? 'Tu t’élimines tout seul' : nom(c.cible) + ' s’élimine tout seul';
+    else petit = (c.auteur === MOI ? 'Tu élimines ' : nom(c.auteur) + (surMoi ? ' t’élimine' : ' élimine ')) + (surMoi ? '' : nom(c.cible));
+  } else {
+    gros = gorgees + ' !';
+    const demi = c.nature === 'as' || c.nature === 'joker' ? ' (mi-verre)' : '';
+    if (c.auteur === c.cible) petit = (surMoi ? 'Tu te sers toi-même' : nom(c.cible) + ' se sert tout seul') + demi;
+    else petit = (surMoi ? nom(c.auteur) + ' te fait boire' : (c.auteur === MOI ? 'Tu fais' : nom(c.auteur) + ' fait') + ' boire ' + nom(c.cible)) + demi;
+  }
+  annoncer(gros, petit, c.ko ? '#d0563b' : '#ecd29a', c.ko ? 2.2 : 1.8, surMoi ? [120, 60, 200] : null);
+  // La file attend : la victoire ou le tour suivant ne recouvre pas l'annonce.
+  if (c.ko) animations.push({ t: 0, duree: 1.4 });
+}
+
 function centrePion(i) {
   const p = pions[i];
   if (p && p.groupe.visible) return p.objectif.clone();
@@ -1789,9 +1855,12 @@ function animerCoups(avant, etat) {
   etat.elimine.forEach((mort, i) => {
     if (mort && !avant.elimine[i]) {
       faireTomber(i);
-      messageCentral('K.O.', etat.joueurs[i] + ' est éliminé', '#d0563b', 2.0);
     }
   });
+
+  if (etat.derniere_tournee && !avant.derniere_tournee) {
+    annoncer('Dernière tournée\u00a0!', etat.gorgees_tournee + ' gorgées à chaque fin de tour', '#ecd29a', 3, [80, 50, 80]);
+  }
 }
 
 function majBandeau(etat) {
@@ -1818,8 +1887,15 @@ function majBandeau(etat) {
       ? ' · ' + etat.spectateurs.join(', ') + ' regarde(nt)' : '';
     elRappel.textContent = (etat.message
       ? etat.message
-      : restantes + ' carte(s) au sol · mains nues : ' + mainsNues + ' gorgée' + (mainsNues > 1 ? 's' : '')) + spect;
+      : restantes + ' carte(s) au sol · mains nues : ' + mainsNues + ' gorgée' + (mainsNues > 1 ? 's' : '') + texteTournee(etat)) + spect;
   }
+}
+
+// Où en est la partie : le tour de table, puis ce que coûte la dernière tournée.
+function texteTournee(etat) {
+  if (!etat.tours_avant_tournee) return '';
+  return etat.derniere_tournee ? ' · dernière tournée : ' + etat.gorgees_tournee + ' gorgées par tour'
+    : ' · tour ' + Math.min(etat.tour, etat.tours_avant_tournee) + ' sur ' + etat.tours_avant_tournee + ' avant la dernière tournée';
 }
 
 function compterCartesPlateau(etat) {
@@ -2160,6 +2236,8 @@ function panneauRamassage(etat) {
   } else {
     p.appendChild(aide('Ta case est vide.'));
   }
+
+  if (etat.derniere_tournee) p.appendChild(aide('Dernière tournée : tu bois ' + etat.gorgees_tournee + ' gorgées en finissant ton tour.'));
 
   afficherMain(false);
 

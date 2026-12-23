@@ -297,7 +297,8 @@
     <ul>
       <li><span class="accent">La nuit</span>, tout le monde touche un joueur sur son téléphone, pour que personne ne se trahisse : les pouvoirs agissent, les autres désignent leur suspect (le <span class="accent">flair</span>, compté à la fin).</li>
       <li><span class="accent">À l'aube</span>, on découvre les morts et leur rôle. Les morts deviennent des fantômes : ils voient tout, mais ne disent plus rien.</li>
-      <li><span class="accent">Le jour</span>, débattez à voix haute puis votez en secret (ou blanc). Le plus désigné est éliminé, sauf égalité. On voit ensuite qui a voté quoi.</li>
+      <li><span class="accent">Le jour</span>, débattez à voix haute puis votez en secret (ou blanc). Le plus désigné est éliminé, sauf égalité. On voit ensuite qui a voté quoi. Quand tout le monde a voté, il reste 5 secondes pour changer d'avis ; « +1 min » rallonge le débat, deux fois au plus.</li>
+      <li><span class="accent">Première nuit calme</span> (automatique à 8, réglable) : personne ne meurt la première nuit, les loups font juste connaissance.</li>
     </ul>
 
     <h3>Les gorgées</h3>
@@ -432,8 +433,9 @@ const SPECIAUX_DES = { cartomancienne: 4, videur: 6, herboriste: 7, braconnier: 
 const LOUPS_SPECIAUX = ['infect', 'loup_blanc'];
 const ROLES_LOUPS = ['loup', 'infect', 'loup_blanc'];
 const GROUPES = { soeur: 2, frere: 3 };
-const SEUILS_LOUPS = [6, 10, 13, 16];
+const SEUILS_LOUPS = [7, 10, 13, 16];
 const CAPITAINE_DES = 9;
+const NUIT_CALME_A = [8];   // nuit_calme côté serveur
 const CAUSES = { devore: 'dévoré par les loups', empoisonne: 'empoisonné par la Sorcière', abattu: 'abattu par le Chasseur',
   elimine: 'éliminé par le village', chagrin: 'mort de chagrin', rouille: 'tué par l’épée rouillée', bouc: 'sacrifié (Bouc Émissaire)',
   brule: 'brûlé par le Pyromane', assassine: 'tué par l’Assassin' };
@@ -839,6 +841,7 @@ let finAnimation = 0;
 // Réglage de la partie (salle d'attente et fin de partie).
 let loupsChoisis = null;      // null = automatique
 let speciauxChoisis = null;   // null = automatique selon le nombre de joueurs
+let nuitCalmeChoisie = null;  // null = automatique (à 8 joueurs)
 let capitaineChoisi = null;   // null = automatique (dès 9 joueurs)
 
 function prenom(i) { return etatCourant ? etatCourant.joueurs[i] : ''; }
@@ -851,6 +854,8 @@ function monRole() { return secret && secret.index === MOI ? secret.role : null;
 function moiVampire() { return !!(secret && secret.index === MOI && secret.vivant && secret.vampires && secret.vampires.includes(MOI)); }
 function moiLoup() { return !!(secret && secret.index === MOI && secret.vivant && secret.loups && secret.loups.includes(MOI)); }
 function fantome() { return secret && secret.index === MOI && Array.isArray(secret.tous_roles); }
+// Un fantôme voit tous les rôles, mais seulement quand il le demande : ses voisins regardent.
+function rolesDevoiles(etat) { return etat.phase === 'fin' || (fantome() && roleVisible); }
 function cleMoment(etat) { return etat.phase + '|' + etat.nuit + '|' + etat.jour; }
 
 function clientRecevoir(msg) {
@@ -974,7 +979,7 @@ function appliquerSecret(v) {
   secret = v;
   if (v.index !== MOI) MOI = v.index;
   // Un mort découvre la vérité.
-  if (avant && avant.vivant && !v.vivant) roleVisible = true;
+  if (avant && avant.vivant && !v.vivant) roleVisible = false;
   if (etatCourant) { majIcones(etatCourant); majListeJoueurs(etatCourant); }
   rafraichirPanneau(false);
 }
@@ -1083,6 +1088,7 @@ function majEcran(etat) {
 
 // Ce que je sais d'un vivant : loup de ma meute, amoureux, sœur ou frère, Petite Fille repérée.
 function marqueSecrete(i) {
+  if (fantome() && !roleVisible) return null;
   if (!secret || secret.index !== MOI || i === MOI) return null;
   if (moiLoup() && secret.loups.includes(i)) return '🐺';
   if (secret.amoureux && secret.amoureux.includes(i)) return '💘';
@@ -1095,7 +1101,7 @@ function marqueSecrete(i) {
 
 function majIcones(etat) {
   const n = etat.joueurs.length;
-  const fan = fantome() || etat.phase === 'fin';
+  const fan = rolesDevoiles(etat);
   const tous = fan ? (secret && secret.tous_roles) || etat.roles : null;
   sieges.forEach((s, i) => {
     let sym = null;
@@ -1140,7 +1146,7 @@ setInterval(majCompteur, 1000);
 
 function majListeJoueurs(etat) {
   elJoueurs.innerHTML = '';
-  const fan = fantome() || etat.phase === 'fin';
+  const fan = rolesDevoiles(etat);
   const tous = fan ? (secret && secret.tous_roles) || etat.roles : null;
   etat.joueurs.forEach((nom, i) => {
     const d = document.createElement('div');
@@ -1218,7 +1224,7 @@ function rafraichirPanneau(forcer) {
     s ? JSON.stringify(s.action) : '', s ? JSON.stringify(s.vote) : '', s && s.meute ? JSON.stringify(s.meute) : '',
     s && s.visions ? s.visions.length : '', s && s.flairs ? s.flairs.length : '', s ? JSON.stringify(s.potions) + s.victime + s.potion_faite : '',
     s ? [s.type_nuit, JSON.stringify(s.couple), JSON.stringify(s.espion), s.solo, s.infecter, s.allumer, JSON.stringify(s.morsures), JSON.stringify(s.vampires), s.converti, JSON.stringify(s.amoureux), s.modele, s.petite_fille, JSON.stringify(s.loups)].join(',') : '',
-    etat.phase === 'role' ? etat.prets[MOI] : '', enEdition, roleVisible, etat.tireur, etat.capitaine, etat.idiot_revele, etat.suivants[MOI], etat.vivants.join(), etat.partis.join(),
+    etat.phase === 'role' ? etat.prets[MOI] : '', enEdition, roleVisible, JSON.stringify(etat.scrutin || null), etat.tireur, etat.capitaine, etat.idiot_revele, etat.suivants[MOI], etat.vivants.join(), etat.partis.join(),
     etat.phase === 'fin' ? joueursProchainePartie(etat) : ''].join('|');
   if (!forcer && cle === clePanneau) { majPanneauLeger(etat); return; }
   const memePhase = clePanneau.split('|').slice(0, 3).join('|') === cle.split('|').slice(0, 3).join('|');
@@ -1528,6 +1534,10 @@ function panneauNuit(etat, s) {
     p.appendChild(r);
   } else if (genre === 'assassin') {
     unChoix('🗡️ <b>Choisis ta victime</b> de la nuit.', vivants.filter(i => i !== MOI), 'La tuer', 'Changer de victime', i => ({ marques: marquesConnues(i) }));
+  } else if (genre === 'calme') {
+    const meute = (s.loups || []).filter(j => j !== MOI);
+    unChoix('🕊️ <b>Nuit calme</b> : personne ne meurt. ' + (moiLoup() ? (meute.length ? 'Repère ta meute 🐺, puis touche un joueur.' : 'Touche un joueur.') : 'Touche un joueur.'),
+      vivants.filter(i => i !== MOI), 'Valider', 'Changer', i => ({ marques: marquesConnues(i) }));
   } else {
     const pf = s.espion;
     unChoix('👀 <b>Qui soupçonnes-tu ?</b> Ton flair est compté à la fin de la partie.' + (pf ? '<br>👧 Tu entrouvres les yeux : tu vois les cibles de la meute.' : ''),
@@ -1571,7 +1581,8 @@ function panneauPotion(etat, s) {
     p.appendChild(aide('Ta potion de vie est déjà utilisée.'));
   }
   p.appendChild(r1);
-  if (pot.poison) {
+  if (pot.poison && etat.nuit_calme && etat.nuit === 1) p.appendChild(aide('🕊️ Nuit calme : garde ta potion de mort pour plus tard.'));
+  else if (pot.poison) {
     p.appendChild(div('consigne', '☠️ Potion de mort sur quelqu’un ? (touche un joueur, ou laisse vide)'));
     const g = grille(etat, vivantsDe(etat).filter(i => i !== MOI), choixPoison, i => {
       choixPoison = choixPoison === i ? null : i;
@@ -1656,7 +1667,7 @@ function panneauAnnonce(etat, s) {
     else p.appendChild(lignesMorts(etat, a.morts.filter(m => m.cause === 'abattu')));
   }
   if (a.succession && a.succession.capitaine !== null) p.appendChild(aide('🎖️ ' + prenom(a.succession.capitaine) + ' devient Capitaine.'));
-  if (!s.vivant) p.appendChild(div('fantome', '👻 Tu es mort : tu vois maintenant tous les rôles. Motus jusqu’à la fin !'));
+  if (!s.vivant) p.appendChild(div('fantome', '👻 Tu es mort : tu pourras voir tous les rôles. Motus jusqu’à la fin !'));
   const r = rangee();
   const bt = bouton(etat.suivants[MOI] ? 'En attente des autres…' : etat.phase === 'aube' ? 'Au débat ▶' : 'La nuit tombe ▶', '', () => agir({ type: 'lg_suivant' }));
   bt.disabled = !!etat.suivants[MOI];
@@ -1684,6 +1695,24 @@ function panneauTir(etat, s) {
   p.appendChild(grille(etat, vivantsDe(etat), choix, i => { choix = i; b.disabled = false; }));
   r.appendChild(b);
   p.appendChild(r);
+}
+
+// Fin du vote : compte à rebours, joueur en veille qu'on attend, minute de plus.
+function blocScrutin(etat, vivant) {
+  const d = document.createElement('div');
+  const sc = etat.scrutin;
+  if (!sc) return d;   // serveur pas encore à jour
+  if (sc.cloture === 'vote') d.appendChild(aide('⏳ Tout le monde a voté : dernières secondes pour changer d’avis.'));
+  else if (sc.cloture === 'absent') {
+    const noms = etat.joueurs.filter((n, i) => etat.partis[i] && etat.vivants[i] && !etat.a_vote[i]);
+    d.appendChild(aide('📵 On attend encore ' + noms.join(', ') + ' : son téléphone est peut-être en veille.'));
+  } else if (sc.pause) d.appendChild(aide('🗣️ Une minute de plus. Dès que quelqu’un revote, le compte à rebours repart.'));
+  if (vivant && sc.prolongations > 0 && etat.phase !== 'election') {
+    const r = rangee();
+    r.appendChild(bouton('+1 min de débat', 'sombre petit', () => agir({ type: 'lg_prolonger' })));
+    d.appendChild(r);
+  }
+  return d;
 }
 
 function panneauDebat(etat, s, election) {
@@ -1719,6 +1748,7 @@ function panneauDebat(etat, s, election) {
   }
   if (election) p.appendChild(aide('Le plus désigné devient Capitaine (égalité : le sort).'));
   else p.appendChild(aide('Le plus désigné est éliminé, sauf égalité. Les votes sont révélés au verdict.' + (etat.capitaine !== null && etat.capitaine !== undefined ? ' 🎖️ La voix du Capitaine compte double.' : '')));
+  p.appendChild(blocScrutin(etat, true));
   p.appendChild(div('compte'));
   majPanneauLeger(etat);
 }
@@ -1737,9 +1767,18 @@ function listeRoles(etat, roles, convertis, vampires) {
 
 function panneauFantome(etat, s) {
   const p = ouvrirPanneau('👻 Tu es un fantôme');
-  p.appendChild(div('fantome', 'Tu vois tous les rôles, mais tu ne dis plus rien : ni grimace, ni indice !'));
-  if (s.tous_roles) p.appendChild(listeRoles(etat, s.tous_roles, s.tous_convertis, s.tous_vampires));
-  if (s.amoureux) p.appendChild(aide('💘 Amoureux : ' + s.amoureux.map(prenom).join(' & ')));
+  p.appendChild(div('fantome', 'Tu peux voir tous les rôles, mais tu ne dis plus rien : ni grimace, ni indice !'));
+  const r = rangee();
+  r.style.marginBottom = '8px';
+  r.appendChild(bouton(roleVisible ? '🙈 Cacher les rôles' : '👁️ Voir les rôles (cache ton écran)', 'sombre petit', () => {
+    roleVisible = !roleVisible;
+    majIcones(etat);
+    majListeJoueurs(etat);
+    rafraichirPanneau(true);
+  }));
+  p.appendChild(r);
+  if (s.tous_roles && roleVisible) p.appendChild(listeRoles(etat, s.tous_roles, s.tous_convertis, s.tous_vampires));
+  if (s.amoureux && roleVisible) p.appendChild(aide('💘 Amoureux : ' + s.amoureux.map(prenom).join(' & ')));
   if (etat.phase === 'nuit') p.appendChild(aide('🌙 Les vivants jouent leur nuit…'));
   else if (etat.phase === 'potion') p.appendChild(aide('🌙 La nuit continue…'));
   else if (etat.phase === 'debat') p.appendChild(aide('⚖️ Les vivants débattent et votent.'));
@@ -1814,6 +1853,7 @@ function messageDemarrer() {
   if (loupsChoisis !== null) m.loups = loupsChoisis;
   if (speciauxChoisis !== null) m.speciaux = speciauxChoisis;
   if (capitaineChoisi !== null) m.capitaine = capitaineChoisi;
+  if (nuitCalmeChoisie !== null) m.nuit_calme = nuitCalmeChoisie;
   return m;
 }
 function blocReglage(n, redessiner) {
@@ -1833,6 +1873,18 @@ function blocReglage(n, redessiner) {
     rc.appendChild(bouton(nom, 'sombre petit' + (v === capitaineChoisi ? ' choisi' : ''), () => { capitaineChoisi = v; redessiner(); }));
   });
   d.appendChild(rc);
+  titre('Première nuit sans mort');
+  const rn = rangee();
+  [[null, 'Auto (à ' + NUIT_CALME_A.join(', ') + ')'], [true, 'Oui'], [false, 'Non']].forEach(([v, nom]) => {
+    rn.appendChild(bouton(nom, 'sombre petit' + (v === nuitCalmeChoisie ? ' choisi' : ''), () => { nuitCalmeChoisie = v; redessiner(); }));
+  });
+  d.appendChild(rn);
+  titre('Voix du conteur (sur un seul téléphone, volume monté)');
+  const rv = rangee();
+  const bv = bouton('', 'sombre petit', () => { btnVoix.click(); bv.textContent = btnVoix.textContent; });
+  bv.textContent = btnVoix.textContent;
+  rv.appendChild(bv);
+  d.appendChild(rv);
   titre('Rôles spéciaux (touche pour ajouter ou retirer)');
   const g = div('modes roles-speciaux');
   const actifs = speciauxChoisis === null ? SPECIAUX.filter(r => n >= (SPECIAUX_DES[r] || 99)) : speciauxChoisis;
@@ -1853,11 +1905,11 @@ function blocReglage(n, redessiner) {
   });
   d.appendChild(g);
   const rr = rangee();
-  rr.appendChild(bouton('Rôles automatiques', 'sombre petit' + (speciauxChoisis === null && loupsChoisis === null && capitaineChoisi === null ? ' choisi' : ''), () => { speciauxChoisis = null; loupsChoisis = null; capitaineChoisi = null; redessiner(); }));
+  rr.appendChild(bouton('Rôles automatiques', 'sombre petit' + (speciauxChoisis === null && loupsChoisis === null && capitaineChoisi === null && nuitCalmeChoisie === null ? ' choisi' : ''), () => { speciauxChoisis = null; loupsChoisis = null; capitaineChoisi = null; nuitCalmeChoisie = null; redessiner(); }));
   d.appendChild(rr);
   if (n >= JOUEURS_MIN) {
     const cap = capitaineChoisi === null ? n >= CAPITAINE_DES : capitaineChoisi;
-    d.appendChild(div('compo', 'À ' + n + ' : ' + texteComposition(composition(n, loupsChoisis, speciauxChoisis)) + (cap ? ' · 🎖️ Capitaine' : '')));
+    d.appendChild(div('compo', 'À ' + n + ' : ' + texteComposition(composition(n, loupsChoisis, speciauxChoisis)) + (cap ? ' · 🎖️ Capitaine' : '') + ((nuitCalmeChoisie === null ? NUIT_CALME_A.includes(n) : nuitCalmeChoisie) ? ' · 🕊️ première nuit sans mort' : '')));
     if (speciauxChoisis !== null) {
       const c = composition(n, loupsChoisis, speciauxChoisis);
       const manquants = speciauxChoisis.filter(r => !c[r]);

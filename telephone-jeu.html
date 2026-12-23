@@ -222,6 +222,7 @@
   .contribution .voix { background: var(--encre-jeu); color: var(--ivoire); border-radius: 99px; }
   .galerie { gap: 16px 12px; }
   .galerie .contribution .auteur { max-width: 100%; font-size: 0.8rem; }
+  .contribution .legende { font: 400 1.02rem/1.15 var(--main); margin-top: 6px; overflow-wrap: anywhere; }
   .album-titre h2 { color: var(--ivoire); }
   .joueur { border-radius: 99px; background: rgba(30, 22, 18, 0.94); padding: 5px 13px 5px 6px; }
   .joueur.pret { background: #1f6b41; color: #eafff2; }
@@ -268,11 +269,12 @@ const AIDE_MODES = {
 };
 // Étapes par album : bornes et valeur par défaut selon le mode (comme le serveur).
 function bornesEtapes(mode, n) {
-  const maxi = Math.max(1, mode === 'knockoff' ? n : n - 1);
+  // Hors Knock-Off, toujours un nombre pair : l'album finit sur une phrase.
+  const maxi = Math.max(1, mode === 'knockoff' ? n : n - n % 2);
   return { maxi, defaut: mode === 'speedrun' ? Math.min(maxi, 4) : maxi };
 }
 const RAISONS = {
-  retard: 'pas envoyé à temps',
+  retard: 'page vide',
   meilleur_album: 'meilleur moment de l’album',
   meilleur_soiree: 'meilleur moment de la partie',
   mal_compris: 'dessin le plus mal compris',
@@ -689,22 +691,23 @@ function ecranSalle() {
     el('h2', { text: 'Salle d’attente' }),
     el('div', { class: 'joueurs' }, n ? joueursSalon.map((nom, i) =>
       el('span', { class: 'joueur prenom j' + (i % 8 + 1) + (i === MOI ? ' moi' : ''), text: nom })) : el('span', { class: 'pale', text: 'En attente de joueurs…' })),
-    el('p', { class: 'doux', text: 'Chacun écrit une phrase, puis les phrases circulent : on dessine ce qu’on lit, on décrit ce qu’on voit, sans jamais voir la phrase d’origine. À la fin, on découvre la dérive. De 3 à 8 joueurs.' }));
+    el('p', { class: 'doux', text: 'Chacun écrit une phrase, puis les phrases circulent : on dessine ce qu’on lit, on décrit ce qu’on voit, sans jamais voir la phrase d’origine. À nombre pair, on commence par dessiner sa propre phrase. À la fin, on découvre la dérive. De 3 à 8 joueurs.' }));
   vue.append(carteJ);
   if (MOI === null) return;
 
   const { maxi: maxEtapes, defaut } = bornesEtapes(reglages.mode, n);
-  if (reglages.etapes !== null && reglages.etapes > maxEtapes) reglages.etapes = null;
+  const pas = reglages.mode === 'knockoff' ? 1 : 2;
+  if (reglages.etapes !== null && (reglages.etapes > maxEtapes || reglages.etapes % pas)) reglages.etapes = null;
   const etapes = el('div', { class: 'ligne' },
     el('button', { class: 'petit', text: '−', 'aria-label': 'Moins d’étapes', onclick: () => {
       const v = reglages.etapes === null ? defaut : reglages.etapes;
-      reglages.etapes = Math.max(1, v - 1); rendre(true);
+      reglages.etapes = Math.max(pas, v - pas); rendre(true);
     } }),
     el('span', { style: 'flex:1;text-align:center;font-weight:700',
       text: reglages.etapes === null ? (defaut === maxEtapes ? `Toutes (${maxEtapes})` : `Par défaut (${defaut})`)
         : `${reglages.etapes} étape${reglages.etapes > 1 ? 's' : ''}` }),
     el('button', { class: 'petit', text: '+', 'aria-label': 'Plus d’étapes', onclick: () => {
-      const v = reglages.etapes === null ? defaut + 1 : reglages.etapes + 1;
+      const v = (reglages.etapes === null ? defaut : reglages.etapes) + pas;
       reglages.etapes = Math.min(v, maxEtapes); rendre(true);
     } }));
   const lancer = el('button', { class: 'principal large', text: 'Lancer la partie',
@@ -895,6 +898,7 @@ function carteContribution(c, opts = {}) {
   if (opts.gagnant) classes.push('gagnant');
   const carte = el('div', { class: classes.join(' ') }, corps,
     el('div', { class: 'auteur prenom ' + (c.auteur === null ? 'sans' : 'j' + (c.auteur % 8 + 1)), text: (c.type === 'dessin' ? '✏️ ' : '💬 ') + nomJ(c.auteur) }));
+  (opts.legende || []).forEach(l => carte.append(el('div', { class: 'legende', text: l })));
   if (opts.voix !== undefined) carte.append(el('span', { class: 'voix', text: opts.voix + ' voix' }));
   if (opts.onclick) carte.addEventListener('click', opts.onclick);
   return carte;
@@ -902,7 +906,7 @@ function carteContribution(c, opts = {}) {
 
 function barreReactions() {
   const liste = (etat.regles && etat.regles.reactions) || [];
-  if (!joue() || !liste.length) return null;
+  if (!peutVoter() || !liste.length) return null;
   return el('div', { class: 'reactions' }, liste.map(e =>
     el('button', { text: e, 'aria-label': 'Réagir ' + e, onclick: () => envoyer({ type: 'td_reaction', emoji: e }) })));
 }
@@ -968,6 +972,12 @@ function ecranRevelation() {
 }
 
 // --- Vote final et fin de partie ---
+// Ce qu'il fallait dessiner, et ce que le suivant a compris.
+function malentendu(a, k) {
+  const avant = galerie[a][k - 1], apres = galerie[a][k + 1];
+  return [avant && avant.type === 'texte' ? 'Demandé : « ' + avant.contenu + ' »' : '',
+    apres && apres.type === 'texte' ? 'Compris : « ' + apres.contenu + ' »' : ''].filter(Boolean);
+}
 function ecranVoteFinal() {
   const nb = etat.a_vote.filter(Boolean).length;
   vue.append(el('div', { class: 'carte' },
@@ -980,7 +990,7 @@ function ecranVoteFinal() {
     const c = galerie[a][k];
     const peut = peutVoter() && c.auteur !== MOI;
     const choisi = monVote && monVote[0] === a && monVote[1] === k;
-    grille.append(carteContribution(c, { votable: peut, monVote: choisi,
+    grille.append(carteContribution(c, { votable: peut, legende: malentendu(a, k), monVote: choisi,
       onclick: peut ? () => { monVote = [a, k]; envoyer({ type: 'td_voter', album: a, cible: k }); rendre(true); } : null }));
   }
   vue.append(grille);
@@ -1018,7 +1028,7 @@ function ecranFin() {
   }
   vue.append(el('div', { class: 'carte' }, el('h2', { text: '🍺 Gorgées de la partie' }),
     el('table', { class: 'gorgees' }, el('thead', null, el('tr', null, el('th', { text: 'Joueur' }), el('th', { text: 'Bues', style: 'text-align:right' }),
-      el('th', { text: 'Distribuées', style: 'text-align:right' }), el('th', { text: 'Retards', style: 'text-align:right' }))), tbody)));
+      el('th', { text: 'Distribuées', style: 'text-align:right' }), el('th', { text: 'Pages vides', style: 'text-align:right' }))), tbody)));
   if (galerie && (etat.resultats || []).length && etat.mode !== 'knockoff') {
     const albums = el('div', { class: 'carte' }, el('h2', { text: '📚 Les albums' }));
     etat.resultats.forEach(r => {

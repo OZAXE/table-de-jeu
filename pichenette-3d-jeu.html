@@ -208,7 +208,7 @@
 
     <h3>Le coup d'envoi</h3>
     <ul>
-      <li>Les équipes sont tirées au sort. Si vous êtes en nombre impair, le dernier arrivé à la table regarde la partie.</li>
+      <li>Les équipes sont tirées au sort. En nombre impair, un joueur regarde (le dernier arrivé pour commencer), puis on tourne : il joue forcément le match suivant.</li>
       <li>Chaque équipe choisit deux formations parmi six : une <span class="accent">d'attaque</span> (après avoir marqué) et une <span class="accent">de défense</span> (après avoir encaissé, et au premier coup d'envoi).</li>
     </ul>
 
@@ -234,7 +234,7 @@
       <tr><td>Contre son camp</td><td>Celui dont la capsule a poussé le bouchon dans son propre but boit <span class="accent">2 gorgées</span> de plus.</td></tr>
       <tr><td>Défaite</td><td>Chaque joueur de l'équipe qui perd boit <span class="accent">5 gorgées</span>.</td></tr>
     </table>
-    <p>La première équipe à 3, 4 ou 5 buts (au choix au lancement) gagne.</p>
+    <p>La première équipe à 3, 4 ou 5 buts (au choix au lancement) gagne. Le match dure <span class="accent">8 minutes au plus</span> : à la fin du temps, l'équipe qui mène gagne. À égalité, c'est le <span class="accent">but en or</span> : le prochain but gagne. Toujours rien au bout de 3 minutes ? L'équipe qui a poussé le bouchon dans le camp adverse l'emporte.</p>
 
     <div id="bloc-qr-regles" class="cache">
       <h3>Inviter quelqu'un</h3>
@@ -1247,7 +1247,9 @@ const elJoueurs = document.getElementById('joueurs');
 let etatCourant = null;
 let maVue = null;
 let clePanneau = '';
+let butEnOr = false;
 let echeanceLocale = null;
+let finMatchLocale = null;  // fin du temps de jeu (ou du but en or), en heure du téléphone
 let butsChoisis = 3;
 let apercu = null;          // formation survolée pendant le choix (aperçu sur le terrain)
 
@@ -1340,6 +1342,7 @@ function appliquerEtat(etat) {
   if (BUTS.includes(etat.buts_victoire)) butsChoisis = etat.buts_victoire;
   if (etat.mode) modeChoisi = etat.mode;
   echeanceLocale = etat.delai === null || etat.delai === undefined ? null : Date.now() + etat.delai * 1000;
+  finMatchLocale = etat.match && etat.phase !== 'formation' ? Date.now() + etat.match.reste * 1000 : null;
   orienterMonde();
   const nouvellePhase = !avant || avant.phase !== etat.phase || avant.tour !== etat.tour;
 
@@ -1374,6 +1377,9 @@ function appliquerEtat(etat) {
     tirage = null;
     choixCible = null;
   }
+  const or = !!(etat.match && etat.match.but_en_or);
+  if (or && !butEnOr && etat.phase === 'visee') annoncer('BUT EN OR', 'Le prochain but gagne le match', '#ffd25a', 2.4, { flash: true, vibrer: [60, 40, 60] });
+  if (etat.phase !== 'tir') butEnOr = or;   // annoncé une fois, après le tir qui finit le temps
   if (nouvellePhase) choixCible = null;
   teteQuiTourne = etat.phase === 'visee' && effetsActifs(etat).some(x => x.type === 'tete' && x.equipe === monEquipe());
   if (teteQuiTourne && nouvellePhase) annoncer('🥴 TÊTE QUI TOURNE', 'Ton écran tangue ce tour-ci, vise bien !', '#c9a0ff', 1.8);
@@ -1386,10 +1392,18 @@ function appliquerEtat(etat) {
   rafraichirPanneau(nouvellePhase);
 }
 
+// Pourquoi le match s'arrête, quand ce n'est pas au nombre de buts.
+function raisonFin(f) {
+  const g = EQUIPES[f.gagnante].court, p = EQUIPES[1 - f.gagnante].court;
+  return { temps: '⏱ Fin du temps : les ' + g + ' menaient.', but_en_or: '🥇 But en or des ' + g + ' !',
+    terrain: '⚖️ Égalité : le bouchon a fini dans le camp des ' + p + '.' }[f.raison] || '';
+}
 function annoncerFin(etat) {
   const f = etat.final;
   if (!f) return;
   const e = monEquipe();
+  // Égalité jusqu'au bout : le score seul ne dit pas pourquoi on a gagné.
+  if (f.raison === 'terrain') { annoncer(e === null ? 'Victoire des ' + EQUIPES[f.gagnante].court : e === f.gagnante ? 'VICTOIRE !' : 'DÉFAITE…', raisonFin(f), e === null || e === f.gagnante ? '#ffd25a' : '#ff8a6a', 3.6, { vibrer: 200 }); return; }
   if (e === null) annoncer('Victoire des ' + EQUIPES[f.gagnante].court, f.score.join(' - '), '#ffd25a', 3);
   else if (e === f.gagnante) annoncer('VICTOIRE !', f.score[e] + ' - ' + f.score[1 - e] + ' · les ' + EQUIPES[1 - e].court + ' boivent ' + CAT.gorgees.defaite, '#ffd25a', 3.2, { flash: true, vibrer: [60, 40, 120] });
   else annoncer('DÉFAITE…', 'Tu bois ' + CAT.gorgees.defaite + ' gorgées', '#ff8a6a', 3.2, { vibrer: 300 });
@@ -1424,6 +1438,10 @@ function majCompteur() {
   if (echeanceLocale) {
     const s = Math.max(0, Math.round((echeanceLocale - Date.now()) / 1000));
     parts.push('<span class="chrono' + (s <= 5 && etat.phase === 'visee' ? ' urgent' : '') + '">⏱ ' + s + ' s</span>');
+  }
+  if (finMatchLocale) {
+    const s = Math.max(0, Math.round((finMatchLocale - Date.now()) / 1000));
+    parts.push(etat.match.but_en_or ? '🥇 But en or' : s ? 'Match ' + Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0') : 'Dernier tir');
   }
   elCompteur.innerHTML = parts.join(' · ');
 }
@@ -1626,6 +1644,7 @@ function panneauFin(etat) {
   const s = document.createElement('p');
   s.innerHTML = htmlScore(etat);
   p.appendChild(s);
+  if (raisonFin(f)) p.appendChild(aide(raisonFin(f)));
   const t = document.createElement('table');
   t.className = 'bilan';
   const tete = document.createElement('tr');
@@ -1669,7 +1688,7 @@ function panneauSpectateur(etat) {
   }
   const p = ouvrirPanneau('', true);
   p.appendChild(aide(etat.spectateurs.includes(MOI)
-    ? '👀 Tu attends au bord du terrain : tu entres dès qu’un autre joueur arrive (un par équipe), ou à la place d’un absent.'
+    ? '👀 Tu attends au bord du terrain : tu entres dès qu’un autre joueur arrive (un par équipe), ou à la place d’un absent. Sinon, tu joues le match suivant.'
     : '👀 Les équipes sont complètes : tu regardes, et tu joues à la partie suivante.'));
 }
 
@@ -1727,7 +1746,7 @@ const salon = creerSalon({
   attente: {
     invitation: 'De 2 à 8 joueurs : Blondes contre Brunes, équipes tirées au sort. Chacun vise sur son téléphone et tout le monde tire en même temps. Le QR de la soirée est sur l’accueil.',
     note: (n) => (n % 2 === 1 && n > 2
-      ? 'Vous êtes ' + n + ' : ' + salon.joueurs[n - 1] + ', dernier arrivé, regardera la partie.' : ''),
+      ? 'Vous êtes ' + n + ' : l’un de vous regarde, et ça tourne à chaque match.' : ''),
     reglages: (p, n, redessiner) => p.appendChild(blocReglage(redessiner)),
     bouton: 'Coup d’envoi',
     demarrer: messageDemarrer,
