@@ -2,12 +2,12 @@
 // Les mondes 3D de La Tournée : chaque plateau devient une île en relief
 // (collines, falaises, escaliers, ponts au-dessus de l'eau ou de la lave),
 // découpée en quartiers comme les cartes de Mario Party, que le chemin de
-// cases traverse. Tout est fabriqué ici en formes simples (style « low
-// poly ») : aucun fichier à charger, léger pour un téléphone.
+// cases traverse. Tout est fabriqué ici en formes simples, rondes et
+// épaisses comme des miniatures : aucun fichier à charger, léger pour un téléphone.
 //
 //   const monde = creerMonde(THREE, 'terrasse', cases, { leger });
 //   scene.add(monde.groupe);   // et dans la boucle : monde.animer(t, dt)
-//   monde.ambiance : { ciel, brouillard, lumiere, intensite, hemi: [ciel, sol, intensite] }
+//   monde.ambiance : { ciel, brouillard, lumiere, force, hemi: [ciel, sol, intensite] }
 //   monde.bornes : points à garder dans le cadre ([[x, y, z], ...])
 //   monde.hauteur(x, z) : la hauteur du sol
 //
@@ -19,6 +19,7 @@
 // Dessiné en peu d'ordres : une fois le monde construit, tout ce qui ne bouge
 // pas est cousu ensemble (commun/fusion3d.js). Un objet animé doit donc être
 // marqué `mobile(...)` à sa création, sinon il reste figé.
+import { boite } from '../da/patte.js';
 import { fusionner, libererRendu, mobile, teinte } from './fusion3d.js';
 
 // Générateur déterministe : le même monde chez tout le monde.
@@ -66,7 +67,7 @@ export function creerMonde(THREE, idPlateau, cases, { leger = false } = {}) {
   const mats = {};
   const mat = (couleur, opts = {}) => {
     const cle = couleur + JSON.stringify(opts);
-    if (!mats[cle]) mats[cle] = new THREE.MeshStandardMaterial(Object.assign({ color: couleur, roughness: 0.85, flatShading: true, envMapIntensity: 0.3 }, opts));
+    if (!mats[cle]) mats[cle] = new THREE.MeshStandardMaterial(Object.assign({ color: couleur, roughness: 0.8, envMapIntensity: 0.3 }, opts));
     return mats[cle];
   };
   const ombre = (m, recoit = false) => { if (!leger) { m.castShadow = true; m.receiveShadow = recoit; } return m; };
@@ -77,12 +78,14 @@ export function creerMonde(THREE, idPlateau, cases, { leger = false } = {}) {
   const vif = (couleur) => vifs[couleur] || (vifs[couleur] = new THREE.MeshBasicMaterial({ color: couleur }));
   const formes = {};
   const forme = (nom, fabrique) => formes[nom] || (formes[nom] = fabrique());
+  // Un bloc aux arêtes rondes (les plus fins restent droits : cela ne se voit pas, et le téléphone calcule moins).
+  const bloc = (l, h, p, rayon = 0.012) => leger || Math.min(l, h, p) < 0.026 ? new THREE.BoxGeometry(l, h, p) : boite(l, h, p, Math.min(rayon, l / 3, h / 3, p / 3), 1);
   const nb = (n) => Math.round(n * (leger ? 0.5 : 1));
 
   const P = {
-    port: { herbe: [0x7ab84a, 0x5a9a3a], sable: 0xeed39a, roche: 0xb8946a, fond: 0xc8b07a, chemin: 0xd8b07a, eau: 0x1e9fc8, ciel: 0x7cc8f0, brume: 0xa8dcf4, lumiere: 0xfff0d0, intensite: 3.0, hemi: [0xcfefff, 0xe8d09a, 1.0], collines: 0.8, cote: 0.62 },
-    ville: { herbe: [0x5a5e72, 0x4a5a4a], sable: 0x4a4a55, roche: 0x6a4a40, fond: 0x3a3a44, chemin: 0xa89e8e, eau: 0x1a3060, ciel: 0x0a0e2a, brume: 0x141a3e, lumiere: 0xb8c4ff, intensite: 2.3, hemi: [0x5a6aaa, 0x2a2030, 1.0], collines: 0.16, cote: 0.7 },
-    volcan: { herbe: [0x3e3438, 0x4a3a3a], sable: 0x5a2a1a, roche: 0x2a2024, fond: 0x1a1214, chemin: 0x8a7a6a, eau: 0xff5a14, ciel: 0x1a0c08, brume: 0x2a1008, lumiere: 0xffa070, intensite: 2.2, hemi: [0x6a3030, 0xff5a14, 0.7], collines: 0.95, cote: 0.6 },
+    port: { herbe: [0x74c43e, 0x5cb246], sable: 0xf9dc94, roche: [0xe09a5c, 0xc67a44], fond: 0x7fe0dc, ecume: 0xffffff, chemin: 0xf6e2b4, eau: 0x22b4d8, ciel: 0x7fd4ee, brume: 0xa8e4f2, lumiere: 0xfff0d0, force: 0.42, hemi: [0xd6f0ff, 0xe0c890, 0.66], collines: 0.8, cote: 0.62 },
+    ville: { herbe: [0x5a5aa8, 0x6a5cae], sable: 0x5a5aa8, roche: [0x7a4a86, 0x5f3c78], fond: 0x2a3a80, ecume: 0x8fb4ff, chemin: 0xf0cf96, eau: 0x3a62b8, ciel: 0x1c2460, brume: 0x26307a, lumiere: 0xffdcb0, force: 0.4, hemi: [0x9aa4e8, 0x5a3a7a, 0.9], collines: 0.16, cote: 0.7 },
+    volcan: { herbe: [0x7e4a6c, 0x8c5264], sable: 0xc4584a, roche: [0x6e3a5e, 0x54294c], fond: 0x7a2418, ecume: 0xffc84a, chemin: 0xf0c890, eau: 0xffffff, ciel: 0x4a1c3a, brume: 0x7a2c38, lumiere: 0xffd0a0, force: 0.45, hemi: [0xb890c0, 0xff7a3a, 0.62], collines: 0.95, cote: 0.6 },
   }[theme];
   const NIVEAU = theme === 'volcan' ? -0.05 : -0.06;   // la mer, l'eau du port de nuit, la lave
 
@@ -176,16 +179,18 @@ export function creerMonde(THREE, idPlateau, cases, { leger = false } = {}) {
       const h = hs[j * (NX + 1) + i];
       pos.setY(k, h);
       const p = pente(x, z);
-      if (h < NIVEAU + 0.02) c.set(P.fond);
-      else if (p > 0.9) c.set(P.roche);
+      if (h < NIVEAU - 0.035) c.set(P.fond);
+      else if (h < NIVEAU + 0.03 && (p < 0.9 || theme === 'volcan')) c.set(P.ecume);   // le liseré du rivage (écume, reflets, braise)
+      else if (p > 0.9) c.set(P.roche[Math.floor((h + 9) / 0.17) % 2]);   // la falaise, en strates
       else if (h < NIVEAU + 0.1 && theme !== 'ville') c.set(P.sable);
       else c.set(bruit(x * 2 + 9, z * 2) > 0.55 ? P.herbe[1] : P.herbe[0]);
-      if (theme === 'volcan' && h > 0.75) c.lerp(new THREE.Color(0x6a5a5a), 0.5);   // la cendre en altitude
+      if (theme === 'volcan' && h > 0.75) c.lerp(new THREE.Color(0xc88a8a), 0.5);   // la cendre en altitude
       coul[k * 3] = c.r; coul[k * 3 + 1] = c.g; coul[k * 3 + 2] = c.b;
     }
     geo.setAttribute('color', new THREE.BufferAttribute(coul, 3));
     geo.computeVertexNormals();
-    const sol = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92, flatShading: true, envMapIntensity: 0.2 }));
+    // Sol et eau remplissent l'écran : une matière mate simple (Lambert) y coûte bien moins cher.
+    const sol = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true }));
     sol.receiveShadow = !leger;
     groupe.add(sol);
   }
@@ -193,8 +198,8 @@ export function creerMonde(THREE, idPlateau, cases, { leger = false } = {}) {
   // --- La route : des dalles qui suivent la pente, des escaliers quand ça
   // grimpe fort, des ponts quand le sol se dérobe (canal, lave, lagune) ---
   const matRoute = mat(P.chemin);
-  const matPont = mat(theme === 'volcan' ? 0x6a4a2a : theme === 'ville' ? 0x8a7a6a : 0x9a6a3a);
-  const matPilier = mat(theme === 'volcan' ? 0x2a2024 : 0x6a6a74);
+  const matPont = mat(theme === 'volcan' ? 0xc8803e : theme === 'ville' ? 0xd87a5a : 0xb87a46);
+  const matPilier = mat(theme === 'volcan' ? 0x54294c : theme === 'ville' ? 0x7a6ab8 : 0x9a6a44);
   const ponts = [];   // zones à garder vides (x, z, rayon)
   segments.forEach(([ax, ay, az, bx, by, bz]) => {
     const dxz = Math.hypot(bx - ax, bz - az);
@@ -209,10 +214,10 @@ export function creerMonde(THREE, idPlateau, cases, { leger = false } = {}) {
     if (pont) {
       const g = new THREE.Group();
       const long = Math.hypot(dxz, dy);
-      const tablier = maille(new THREE.BoxGeometry(0.2, 0.025, long + 0.02), matPont);
+      const tablier = maille(bloc(0.2, 0.025, long + 0.02), matPont);
       g.add(tablier);
       for (const sx of [-1, 1]) {
-        const garde = maille(new THREE.BoxGeometry(0.014, 0.04, long), theme === 'volcan' ? 0xc8a060 : 0x5a4a40);
+        const garde = maille(bloc(0.014, 0.04, long), theme === 'volcan' ? 0xffd08a : 0xfbf3e2);
         garde.position.set(sx * 0.1, 0.03, 0);
         g.add(garde);
       }
@@ -226,7 +231,7 @@ export function creerMonde(THREE, idPlateau, cases, { leger = false } = {}) {
         const px = ax + (bx - ax) * u, pz = az + (bz - az) * u, top = ay + dy * u - 0.02;
         const bas = Math.max(NIVEAU - 0.15, hauteur(px, pz));
         if (top - bas < 0.03) continue;
-        const pil = maille(new THREE.BoxGeometry(0.04, top - bas, 0.04), matPilier);
+        const pil = maille(bloc(0.04, top - bas, 0.04), matPilier);
         pil.position.set(px, (top + bas) / 2, pz);
         groupe.add(pil);
       }
@@ -238,7 +243,7 @@ export function creerMonde(THREE, idPlateau, cases, { leger = false } = {}) {
       const n = Math.max(3, Math.ceil(Math.abs(dy) / 0.03));
       for (let k = 0; k < n; k++) {
         const u = (k + 0.5) / n;
-        const m = new THREE.Mesh(new THREE.BoxGeometry(0.17, Math.abs(dy) / n + 0.02, dxz / n + 0.004), matRoute);
+        const m = new THREE.Mesh(bloc(0.17, Math.abs(dy) / n + 0.02, dxz / n + 0.004), matRoute);
         m.position.set(ax + (bx - ax) * u, ay + dy * (k + 1) / n - Math.abs(dy) / n / 2 - 0.004, az + (bz - az) * u);
         m.rotation.y = rot;
         m.receiveShadow = !leger;
@@ -246,7 +251,7 @@ export function creerMonde(THREE, idPlateau, cases, { leger = false } = {}) {
       }
       return;
     }
-    const r = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.014, Math.hypot(dxz, dy) + 0.02), matRoute);
+    const r = new THREE.Mesh(bloc(0.16, 0.014, Math.hypot(dxz, dy) + 0.02), matRoute);
     r.position.set((ax + bx) / 2, (ay + by) / 2 + 0.001, (az + bz) / 2);
     r.rotation.order = 'YXZ';
     r.rotation.y = rot;
@@ -256,45 +261,55 @@ export function creerMonde(THREE, idPlateau, cases, { leger = false } = {}) {
   });
 
   // --- L'eau tout autour : la mer, l'eau du port de nuit, la lave ---
-  const segEau = leger ? 24 : 48;
-  const geoEau = new THREE.PlaneGeometry(34, 34, segEau, segEau);
+  // Une seule surface unie et un dessin qui glisse lentement : des vaguelettes,
+  // ou une croûte qui flotte sur la lave.
+  const texEau = (() => {
+    const c = document.createElement('canvas'), T = 512;
+    c.width = c.height = T;
+    const x = c.getContext('2d'), r = aleatoire(12);
+    // Chaque forme est redessinée de l'autre côté : le motif se répète sans couture.
+    const partout = (f) => { for (const dx of [-T, 0, T]) for (const dy of [-T, 0, T]) { x.save(); x.translate(dx, dy); f(); x.restore(); } };
+    if (theme === 'volcan') {
+      x.fillStyle = '#ffa030'; x.fillRect(0, 0, T, T);
+      const n = 4, pas = T / n;
+      for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
+        const px = (i + 0.5 + (r() - 0.5) * 0.3 + (j % 2) * 0.5) * pas, py = (j + 0.5 + (r() - 0.5) * 0.3) * pas;
+        const bords = Array.from({ length: 7 }, (_, k) => { const a = k / 7 * Math.PI * 2, d = pas * (0.55 + r() * 0.09); return [px + Math.cos(a) * d, py + Math.sin(a) * d]; });
+        const mi = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+        partout(() => {
+          x.beginPath(); x.moveTo(...mi(bords[6], bords[0]));
+          bords.forEach((b, k) => x.quadraticCurveTo(...b, ...mi(b, bords[(k + 1) % 7])));
+          x.closePath(); x.lineJoin = 'round';
+          x.strokeStyle = '#ffa030'; x.lineWidth = 16; x.stroke(); x.fillStyle = '#d2431c'; x.fill();
+        });
+      }
+    } else {
+      x.fillStyle = '#e4e4e4'; x.fillRect(0, 0, T, T);
+      x.strokeStyle = '#ffffff'; x.lineCap = 'round'; x.lineWidth = 7;
+      for (let k = 0; k < 13; k++) {
+        const px = r() * T, py = (k + 0.5) * T / 13, l = 22 + r() * 20;
+        partout(() => { x.beginPath(); x.moveTo(px - l, py); x.quadraticCurveTo(px - l / 2, py - 14, px, py); x.quadraticCurveTo(px + l / 2, py + 14, px + l, py); x.stroke(); });
+      }
+    }
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.repeat.set(theme === 'volcan' ? 9 : 14, theme === 'volcan' ? 9 : 14);
+    t.anisotropy = 4;
+    return t;
+  })();
+  const geoEau = new THREE.PlaneGeometry(34, 34);
   geoEau.rotateX(-Math.PI / 2);
   const eauMat = theme === 'volcan'
-    ? new THREE.MeshBasicMaterial({ vertexColors: true })
-    : new THREE.MeshStandardMaterial({ color: P.eau, roughness: theme === 'ville' ? 0.15 : 0.3, metalness: theme === 'ville' ? 0.4 : 0.05, flatShading: true, transparent: theme === 'port', opacity: 0.88 });
-  eauMat.envMapIntensity = 0;   // pas de reflets du studio : l'eau reste de sa couleur
+    ? new THREE.MeshBasicMaterial({ map: texEau, color: 0xd8b8b0 })
+    : new THREE.MeshLambertMaterial({ map: texEau, color: P.eau, transparent: theme === 'port', opacity: 0.8 });
   const eau = mobile(new THREE.Mesh(geoEau, eauMat));
   eau.position.y = NIVEAU;
   groupe.add(eau);
-  {
-    const base = geoEau.attributes.position.array.slice();
-    const pos = geoEau.attributes.position;
-    const amp = theme === 'ville' ? 0.008 : 0.016;
-    const couleurs = theme === 'volcan' ? new THREE.BufferAttribute(new Float32Array(pos.count * 3), 3) : null;
-    if (couleurs) geoEau.setAttribute('color', couleurs);
-    let compte = 0;
-    animations.push((t) => {
-      if (leger && (compte++ % 3)) return;
-      for (let i = 0; i < pos.count; i++) {
-        const x = base[i * 3], z = base[i * 3 + 2];
-        pos.array[i * 3 + 1] = Math.sin(x * 2.1 + t * 1.4) * amp + Math.cos(z * 1.7 + t * 1.1) * amp;
-      }
-      pos.needsUpdate = true;
-      if (theme === 'volcan') {
-        // La lave : une croûte sombre qui se fend sur des veines brillantes, qui glissent lentement.
-        for (let i = 0; i < pos.count; i++) {
-          const x = base[i * 3], z = base[i * 3 + 2];
-          const v = Math.sin(x * 2.6 + t * 0.35) * Math.cos(z * 2.2 - t * 0.28) + Math.sin((x + z) * 4.1 + t * 0.6) * 0.35;
-          const f = Math.max(0, Math.min(1, 1 - Math.abs(v) * 2.2));
-          couleurs.array[i * 3] = 0.16 + f * 0.84;
-          couleurs.array[i * 3 + 1] = 0.03 + f * f * 0.42;
-          couleurs.array[i * 3 + 2] = 0.01 + f * f * 0.05;
-        }
-        couleurs.needsUpdate = true;
-      }
-      // Pas de normales à recalculer : les facettes (flatShading) les déduisent de l'image.
-    });
-  }
+  animations.push((t) => {
+    eau.position.y = NIVEAU + Math.sin(t * 1.2) * 0.006;
+    texEau.offset.set(t * 0.012, Math.sin(t * 0.25) * 0.06);
+  });
 
   // --- Placer le décor ---
   const cx = (minX + maxX) / 2, cz = (minZ + maxZ) / 2;
@@ -368,37 +383,51 @@ export function creerMonde(THREE, idPlateau, cases, { leger = false } = {}) {
   // ===================== PORT =====================
   const palmier = () => {
     const g = new THREE.Group();
-    const h = 0.32 + rng() * 0.16, pench = (rng() - 0.5) * 0.5;
-    const tronc = mat(0x8a6038);
-    for (let k = 0; k < 5; k++) {
-      const s = maille(new THREE.CylinderGeometry(0.018 - k * 0.002, 0.022 - k * 0.002, h / 5 + 0.005, 6), tronc);
-      s.position.set(pench * (k / 5) ** 2 * 0.3, h / 10 + k * h / 5, 0);
-      s.rotation.z = -pench * k * 0.12;
-      g.add(s);
-    }
-    const sommet = new THREE.Vector3(pench * 0.3 * 0.64, h, 0);
-    const vert = mat(0x2f9a3a);
-    for (let k = 0; k < 6; k++) {
-      const f = maille(new THREE.ConeGeometry(0.035, 0.22, 4), vert);
-      f.scale.set(1, 1, 0.25);
-      f.position.copy(sommet);
-      f.rotation.set(0, k / 6 * Math.PI * 2, Math.PI / 2 - 0.5);
-      f.translateY(0.1);
+    const h = 0.32 + rng() * 0.14, pench = (rng() - 0.5) * 0.24;
+    const courbe = new THREE.QuadraticBezierCurve3(new THREE.Vector3(0, -0.02, 0), new THREE.Vector3(0, h * 0.6, 0), new THREE.Vector3(pench, h, 0));
+    g.add(maille(new THREE.TubeGeometry(courbe, 6, 0.021, 8), 0xb87a46));
+    const vert = mat(rng() < 0.5 ? 0x2fa04a : 0x46b248), feuille = forme('feuille', () => new THREE.SphereGeometry(1, 8, 6));
+    for (let k = 0; k < 7; k++) {
+      const a = k / 7 * Math.PI * 2, f = maille(feuille, vert);
+      f.scale.set(0.095, 0.016, 0.036);
+      f.rotation.set(0, -a, -0.42, 'YXZ');
+      f.position.set(pench + Math.cos(a) * 0.078, h - 0.012, Math.sin(a) * 0.078);
       g.add(f);
     }
-    const noix = maille(new THREE.SphereGeometry(0.02, 6, 4), 0x5a3a1a);
-    noix.position.copy(sommet).add(new THREE.Vector3(0, -0.02, 0));
+    const noix = maille(forme('noix', () => new THREE.SphereGeometry(0.03, 8, 6)), 0x2fa04a);
+    noix.position.set(pench, h, 0);
     g.add(noix);
     return g;
   };
+  // Un arbre en boule, pour les collines et les places de la ville.
+  const arbre = (couleurs) => () => {
+    const g = new THREE.Group();
+    const tronc = maille(new THREE.CylinderGeometry(0.016, 0.022, 0.12, 12), 0x8a5a3a);
+    tronc.position.y = 0.05;
+    const c = couleurs[Math.floor(rng() * couleurs.length)], boule = forme('boule', () => new THREE.SphereGeometry(1, 10, 7));
+    const b1 = maille(boule, c), b2 = maille(boule, c);
+    b1.scale.setScalar(0.085); b1.position.y = 0.16;
+    b2.scale.setScalar(0.06); b2.position.set(0.05, 0.13, 0.03);
+    g.add(tronc, b1, b2);
+    return g;
+  };
+  // Un toit en pente, épais et arrondi.
+  const toitRond = (l, p, h, couleur) => {
+    const f = new THREE.Shape(), d = p / 2 + 0.004;
+    f.moveTo(-d, 0); f.lineTo(0, h); f.lineTo(d, 0); f.lineTo(-d, 0);
+    const geo = new THREE.ExtrudeGeometry(f, { depth: l, bevelEnabled: true, bevelSize: 0.014, bevelThickness: 0.014, bevelSegments: leger ? 1 : 2 });
+    geo.translate(0, 0, -l / 2); geo.rotateY(Math.PI / 2);
+    return maille(geo, couleur);
+  };
   const parasol = () => {
     const g = new THREE.Group();
-    const c = [0xe8323a, 0x2a7ad8, 0xffc23a, 0x3ab06a][Math.floor(rng() * 4)];
-    const mat1 = maille(new THREE.CylinderGeometry(0.006, 0.006, 0.2, 5), 0xeeeeee);
+    const c = [0xe2483a, 0x2f7fe0, 0xf0b81e, 0xee5fa2][Math.floor(rng() * 4)];
+    const mat1 = maille(new THREE.CylinderGeometry(0.006, 0.006, 0.2, 12), 0xeeeeee);
     mat1.position.y = 0.1;
-    const toile = maille(new THREE.ConeGeometry(0.11, 0.05, 8), c);
-    toile.position.y = 0.21;
-    const serviette = maille(new THREE.BoxGeometry(0.07, 0.004, 0.13), [0xffffff, 0xff8ac8, 0x8ad8ff][Math.floor(rng() * 3)]);
+    const toile = maille(new THREE.SphereGeometry(0.12, 16, 6, 0, Math.PI * 2, 0, Math.PI / 2), c);
+    toile.scale.y = 0.5;
+    toile.position.y = 0.17;
+    const serviette = maille(bloc(0.07, 0.004, 0.13), [0xffffff, 0xff8ac8, 0x8ad8ff][Math.floor(rng() * 3)]);
     serviette.position.set(0.08, 0.003, 0);
     g.add(mat1, toile, serviette);
     return g;
@@ -406,32 +435,32 @@ export function creerMonde(THREE, idPlateau, cases, { leger = false } = {}) {
   const paillote = () => {
     const g = new THREE.Group();
     const bambou = mat(0xc8a060), paille = mat(0xe0b860);
-    const base = maille(new THREE.CylinderGeometry(0.2, 0.2, 0.12, 10), 0x9a6a3a);
+    const base = maille(new THREE.CylinderGeometry(0.2, 0.2, 0.12, 12), 0x9a6a3a);
     base.position.y = 0.06;
-    const comptoir = maille(new THREE.CylinderGeometry(0.23, 0.23, 0.02, 10), 0x6a4020);
+    const comptoir = maille(new THREE.CylinderGeometry(0.23, 0.23, 0.02, 12), 0x6a4020);
     comptoir.position.y = 0.13;
     g.add(base, comptoir);
     for (let k = 0; k < 6; k++) {
-      const p = maille(new THREE.CylinderGeometry(0.01, 0.01, 0.28, 5), bambou);
+      const p = maille(new THREE.CylinderGeometry(0.01, 0.01, 0.28, 12), bambou);
       const a = k / 6 * Math.PI * 2;
       p.position.set(Math.cos(a) * 0.21, 0.14, Math.sin(a) * 0.21);
       g.add(p);
     }
-    const toit = maille(new THREE.ConeGeometry(0.34, 0.2, 10), paille);
+    const toit = maille(new THREE.ConeGeometry(0.34, 0.2, 12), paille);
     toit.position.y = 0.37;
     g.add(toit);
     // Des verres colorés sur le comptoir.
     for (let k = 0; k < 5; k++) {
-      const v = maille(new THREE.CylinderGeometry(0.012, 0.009, 0.03, 6), [0xff6a3a, 0x3ad8ff, 0xffe03a, 0xff3a9a, 0x9aff3a][k]);
+      const v = maille(new THREE.CylinderGeometry(0.012, 0.009, 0.03, 12), [0xff6a3a, 0x3ad8ff, 0xffe03a, 0xff3a9a, 0x9aff3a][k]);
       const a = k / 5 * Math.PI * 2 + 0.3;
       v.position.set(Math.cos(a) * 0.2, 0.155, Math.sin(a) * 0.2);
       g.add(v);
     }
     // Torches tiki.
     [-1, 1].forEach(s => {
-      const t = maille(new THREE.CylinderGeometry(0.008, 0.01, 0.22, 5), 0x6a4020);
+      const t = maille(new THREE.CylinderGeometry(0.008, 0.01, 0.22, 12), 0x6a4020);
       t.position.set(s * 0.32, 0.11, 0.18);
-      const fl = mobile(new THREE.Mesh(forme('tiki', () => new THREE.ConeGeometry(0.02, 0.05, 6)), vif(0xffa020)));
+      const fl = mobile(new THREE.Mesh(forme('tiki', () => new THREE.ConeGeometry(0.02, 0.05, 12)), vif(0xffa020)));
       fl.position.set(s * 0.32, 0.25, 0.18);
       g.add(t, fl);
       animations.push((tt) => { fl.scale.y = 1 + Math.sin(tt * 12 + s * 3) * 0.25; });
@@ -441,13 +470,13 @@ export function creerMonde(THREE, idPlateau, cases, { leger = false } = {}) {
   const phare = () => {
     const g = new THREE.Group();
     for (let k = 0; k < 5; k++) {
-      const s = maille(new THREE.CylinderGeometry(0.07 - k * 0.008, 0.075 - k * 0.008, 0.11, 10), k % 2 ? 0xffffff : 0xd8323a);
+      const s = maille(new THREE.CylinderGeometry(0.07 - k * 0.008, 0.075 - k * 0.008, 0.11, 12), k % 2 ? 0xffffff : 0xd8323a);
       s.position.y = 0.055 + k * 0.11;
       g.add(s);
     }
-    const lampe = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.06, 8), new THREE.MeshBasicMaterial({ color: 0xfff2a0 }));
+    const lampe = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.06, 12), new THREE.MeshBasicMaterial({ color: 0xfff2a0 }));
     lampe.position.y = 0.6;
-    const toit = maille(new THREE.ConeGeometry(0.06, 0.06, 8), 0x2a2a2a);
+    const toit = maille(new THREE.ConeGeometry(0.06, 0.06, 12), 0x2a2a2a);
     toit.position.y = 0.66;
     const faisceau = new THREE.Mesh(new THREE.ConeGeometry(0.12, 1.2, 12, 1, true), new THREE.MeshBasicMaterial({ color: 0xfff2a0, transparent: true, opacity: 0.18, depthWrite: false, side: THREE.DoubleSide }));
     faisceau.rotation.z = Math.PI / 2;
@@ -461,9 +490,9 @@ export function creerMonde(THREE, idPlateau, cases, { leger = false } = {}) {
   };
   const bateau = () => {
     const g = mobile(new THREE.Group());
-    const coque = maille(new THREE.BoxGeometry(0.22, 0.05, 0.08), [0xffffff, 0xd8323a, 0x2a6ad8][Math.floor(rng() * 3)]);
+    const coque = maille(bloc(0.22, 0.05, 0.08), [0xffffff, 0xd8323a, 0x2a6ad8][Math.floor(rng() * 3)]);
     coque.position.y = 0.03;
-    const mat2 = maille(new THREE.CylinderGeometry(0.005, 0.005, 0.2, 4), 0x8a6038);
+    const mat2 = maille(new THREE.CylinderGeometry(0.005, 0.005, 0.2, 12), 0x8a6038);
     mat2.position.y = 0.14;
     const voile = maille(new THREE.ConeGeometry(0.06, 0.16, 3), 0xfff8e8);
     voile.scale.z = 0.1;
@@ -474,7 +503,7 @@ export function creerMonde(THREE, idPlateau, cases, { leger = false } = {}) {
     return g;
   };
   const rocher = (c) => () => {
-    const r = maille(new THREE.DodecahedronGeometry(0.05 + rng() * 0.05, 0), c);
+    const r = maille(new THREE.SphereGeometry(0.05 + rng() * 0.05, 10, 8), c);
     r.scale.y = 0.6;
     r.position.y = 0.02;
     const g = new THREE.Group();
@@ -485,14 +514,14 @@ export function creerMonde(THREE, idPlateau, cases, { leger = false } = {}) {
 
   const herbe = () => {
     const g = new THREE.Group();
-    const m = new THREE.Mesh(new THREE.CircleGeometry(0.09 + rng() * 0.07, 7), mat(0x7ab84a));
+    const m = new THREE.Mesh(new THREE.CircleGeometry(0.09 + rng() * 0.07, 16), mat(0x8ad04e));
     m.rotation.x = -Math.PI / 2;
     m.position.y = 0.003;
     m.scale.set(1, 0.6 + rng() * 0.5, 1);
     m.receiveShadow = !leger;
     g.add(m);
     for (let k = 0; k < 3; k++) {
-      const b = maille(new THREE.ConeGeometry(0.012, 0.04, 4), 0x5a9a3a);
+      const b = maille(new THREE.ConeGeometry(0.012, 0.04, 10), 0x46a03e);
       b.position.set((rng() - 0.5) * 0.1, 0.02, (rng() - 0.5) * 0.06);
       g.add(b);
     }
@@ -501,21 +530,19 @@ export function creerMonde(THREE, idPlateau, cases, { leger = false } = {}) {
   // Une maison du port : murs colorés, toit en pente.
   const maisonPort = () => {
     const g = new THREE.Group();
-    const l = 0.12 + rng() * 0.05, p = 0.11, h = 0.1 + rng() * 0.08;
-    const corps = maille(new THREE.BoxGeometry(l, h, p), [0xf2a0a0, 0xa0d0f2, 0xf2e0a0, 0xffffff, 0xb8f2a0, 0xf2c0e0][Math.floor(rng() * 6)]);
+    const l = 0.17 + rng() * 0.05, p = 0.15, h = 0.12 + rng() * 0.07;
+    const corps = maille(bloc(l, h, p, 0.016), [0xffb0a0, 0xa8dcf4, 0xffe09a, 0xfff6e4, 0xc6ecb0, 0xf8c4e0][Math.floor(rng() * 6)]);
     corps.position.y = h / 2;
-    const toit = maille(new THREE.CylinderGeometry(0.0001, p * 0.62, l * 1.08, 3), [0xc8502a, 0x2a5aa8, 0x8a3a2a][Math.floor(rng() * 3)]);
-    toit.rotation.z = Math.PI / 2;
-    toit.rotation.y = Math.PI / 2;
-    toit.rotation.order = 'YZX';
-    toit.position.y = h + p * 0.27;
-    toit.scale.set(1, 1, 0.75);
-    const porte = maille(new THREE.BoxGeometry(0.03, 0.05, 0.005), 0x5a3a20);
-    porte.position.set(0, 0.025, p / 2 + 0.003);
-    g.add(corps, toit, porte);
+    const toit = toitRond(l, p, 0.085, [0xe2583a, 0x2f7fe0, 0xd8434a][Math.floor(rng() * 3)]);
+    toit.position.y = h - 0.004;
+    const cheminee = maille(bloc(0.028, 0.07, 0.028), 0xfff6e4);
+    cheminee.position.set(l * 0.25, h + 0.07, -0.025);
+    const porte = maille(bloc(0.042, 0.07, 0.012), 0x7a4426);
+    porte.position.set(0, 0.035, p / 2 + 0.003);
+    g.add(corps, toit, cheminee, porte);
     for (const sx of [-1, 1]) {
-      const f = maille(new THREE.BoxGeometry(0.022, 0.022, 0.004), 0x2a4a6a);
-      f.position.set(sx * l * 0.28, h * 0.62, p / 2 + 0.003);
+      const f = maille(bloc(0.032, 0.036, 0.01), 0x2f5f96);
+      f.position.set(sx * l * 0.31, h * 0.6, p / 2 + 0.002);
       g.add(f);
     }
     return g;
@@ -523,37 +550,45 @@ export function creerMonde(THREE, idPlateau, cases, { leger = false } = {}) {
 
   // ===================== VILLE DE NUIT =====================
   // Les fenêtres allumées : une texture de façade, dessinée une fois.
-  const texFacade = (() => {
-    const c = document.createElement('canvas');
-    c.width = 64; c.height = 128;
-    const x = c.getContext('2d');
-    x.fillStyle = '#1a1a26'; x.fillRect(0, 0, 64, 128);
-    for (let i = 0; i < 4; i++) for (let j = 0; j < 8; j++) {
-      x.fillStyle = rng() < 0.55 ? ['#ffd88a', '#ffe8b0', '#ffb860'][Math.floor(rng() * 3)] : '#262636';
-      x.fillRect(5 + i * 15, 6 + j * 15, 9, 9);
-    }
-    const t = new THREE.CanvasTexture(c);
-    t.colorSpace = THREE.SRGBColorSpace;
-    t.wrapS = t.wrapT = THREE.RepeatWrapping;
-    return t;
+  // Deux dessins : le mur et ses vitres, puis les seules fenêtres allumées (la lueur).
+  const [texFacade, texLueur] = (() => {
+    const allumees = Array.from({ length: 8 }, () => rng() < 0.6);
+    return [false, true].map(lueur => {
+      const c = document.createElement('canvas');
+      c.width = 64; c.height = 128;
+      const x = c.getContext('2d');
+      x.fillStyle = lueur ? '#000000' : '#ffffff'; x.fillRect(0, 0, 64, 128);
+      for (let i = 0; i < 2; i++) for (let j = 0; j < 4; j++) {
+        const on = allumees[i + j * 2];
+        if (lueur && !on) continue;
+        x.fillStyle = on ? '#ffd070' : '#8a80b8';
+        x.beginPath(); x.roundRect(8 + i * 30, 6 + j * 32, 18, 21, 5); x.fill();
+      }
+      const t = new THREE.CanvasTexture(c);
+      t.colorSpace = THREE.SRGBColorSpace;
+      t.wrapS = t.wrapT = THREE.RepeatWrapping;
+      return t;
+    });
   })();
-  const facades = [0x9a7a7a, 0x7a7a9a, 0x8a8a8a, 0x9a8a6a].map(c => new THREE.MeshStandardMaterial({ color: c, map: texFacade, emissive: 0xffffff, emissiveMap: texFacade, emissiveIntensity: 0.85, roughness: 0.8 }));
+  const facades = [0xe8786a, 0x5a9ae0, 0xe6b45a, 0x9a7ae0, 0x4ab0a4].map(c => new THREE.MeshStandardMaterial({ color: c, map: texFacade, emissive: 0xffffff, emissiveMap: texLueur, emissiveIntensity: 0.75, roughness: 0.8, envMapIntensity: 0.3 }));
   const immeuble = () => {
     const g = new THREE.Group();
-    const l = 0.11 + rng() * 0.07, p = 0.11 + rng() * 0.05, h = 0.12 + rng() * 0.2;
+    const l = 0.13 + rng() * 0.05, p = 0.13 + rng() * 0.04, h = 0.14 + rng() * 0.17;
     const facade = facades[Math.floor(rng() * facades.length)];
-    const toitMat = mat(0x2a2a34);
-    const geo = new THREE.BoxGeometry(l, h, p);
+    const toitMat = mat([0xfbf3e2, 0x4a3f8a, 0xd8434a][Math.floor(rng() * 3)]);
+    const geo = bloc(l, h, p, 0.016);
     // Les fenêtres gardent leur taille : on étire les coordonnées de texture.
-    const uv = geo.attributes.uv;
-    for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * l / 0.12, uv.getY(i) * h / 0.24);
+    const uv = geo.attributes.uv, etages = Math.max(1, Math.round(h / 0.06)) / 4;
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i), uv.getY(i) * etages);
     const corps = maille(geo, [facade, facade, toitMat, toitMat, facade, facade]);
     corps.position.y = h / 2;
-    g.add(corps);
-    if (rng() < 0.4) {
-      const ant = maille(new THREE.CylinderGeometry(0.003, 0.003, 0.08, 4), 0x444444);
+    const rebord = maille(bloc(l + 0.018, 0.022, p + 0.018, 0.008), toitMat);
+    rebord.position.y = h;
+    g.add(corps, rebord);
+    if (rng() < 0.3) {
+      const ant = maille(new THREE.CylinderGeometry(0.004, 0.004, 0.08, 12), 0xfbf3e2);
       ant.position.set(l * 0.2, h + 0.04, 0);
-      const feu = mobile(new THREE.Mesh(forme('feu', () => new THREE.SphereGeometry(0.008, 6, 4)), vif(0xff3030)));
+      const feu = mobile(new THREE.Mesh(forme('feu', () => new THREE.SphereGeometry(0.011, 8, 6)), vif(0xff4040)));
       feu.position.set(l * 0.2, h + 0.085, 0);
       g.add(ant, feu);
       const ph = rng() * 6;
@@ -582,9 +617,9 @@ export function creerMonde(THREE, idPlateau, cases, { leger = false } = {}) {
   const pub = () => {
     const g = new THREE.Group();
     const l = 0.34, p = 0.24, h = 0.2;
-    const corps = maille(new THREE.BoxGeometry(l, h, p), 0x3a2a1e);
+    const corps = maille(bloc(l, h, p), 0xb5303a);
     corps.position.y = h / 2;
-    const toit = maille(new THREE.BoxGeometry(l * 1.08, 0.025, p * 1.08), 0x1e1612);
+    const toit = maille(bloc(l * 1.08, 0.025, p * 1.08), 0xe0b050);
     toit.position.y = h + 0.012;
     const vitrine = new THREE.Mesh(new THREE.PlaneGeometry(l * 0.7, h * 0.4), new THREE.MeshBasicMaterial({ color: 0xffb860 }));
     vitrine.position.set(0, h * 0.35, p / 2 + 0.002);
@@ -596,7 +631,7 @@ export function creerMonde(THREE, idPlateau, cases, { leger = false } = {}) {
     g.add(corps, toit, vitrine, neon, neon2);
     // Des tables en terrasse devant la porte.
     for (const sx of [-1, 1]) {
-      const t = maille(new THREE.CylinderGeometry(0.025, 0.025, 0.04, 8), 0x8a6a4a);
+      const t = maille(new THREE.CylinderGeometry(0.025, 0.025, 0.04, 12), 0x8a6a4a);
       t.position.set(sx * 0.1, 0.02, p / 2 + 0.07);
       g.add(t);
     }
@@ -604,9 +639,9 @@ export function creerMonde(THREE, idPlateau, cases, { leger = false } = {}) {
   };
   const lampadaire = () => {
     const g = new THREE.Group();
-    const p = maille(new THREE.CylinderGeometry(0.004, 0.006, 0.2, 5), 0x2a2a2a);
+    const p = maille(new THREE.CylinderGeometry(0.006, 0.009, 0.2, 12), 0x4a3f8a);
     p.position.y = 0.1;
-    const l = new THREE.Mesh(new THREE.SphereGeometry(0.016, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffe2a0 }));
+    const l = new THREE.Mesh(new THREE.SphereGeometry(0.024, 10, 8), new THREE.MeshBasicMaterial({ color: 0xffe2a0 }));
     l.position.y = 0.205;
     const halo = new THREE.Mesh(new THREE.CircleGeometry(0.09, 16), new THREE.MeshBasicMaterial({ color: 0xffd890, transparent: true, opacity: 0.22, depthWrite: false }));
     halo.rotation.x = -Math.PI / 2;
@@ -637,7 +672,7 @@ export function creerMonde(THREE, idPlateau, cases, { leger = false } = {}) {
   const futs = () => {
     const g = new THREE.Group();
     const fut = (r, x, y, z) => {
-      const corps = maille(new THREE.CylinderGeometry(r, r, r * 2.1, 14), 0x8a5428);
+      const corps = maille(new THREE.CylinderGeometry(r, r, r * 2.1, 14), 0xc87a3e);
       corps.rotation.x = Math.PI / 2;
       corps.position.set(x, y, z);
       g.add(corps);
@@ -646,20 +681,20 @@ export function creerMonde(THREE, idPlateau, cases, { leger = false } = {}) {
         c.position.set(x, y, z + dz * r);
         g.add(c);
       }
-      const fond = maille(new THREE.CircleGeometry(r * 0.95, 14), 0xa8703a);
+      const fond = maille(new THREE.CircleGeometry(r * 0.95, 14), 0xe09a54);
       fond.position.set(x, y, z + r * 1.06);
       g.add(fond);
     };
     const R = 0.11;
     fut(R, -R * 1.05, R, 0); fut(R, R * 1.05, R, 0); fut(R, 0, R * 2.8, 0);
     // Le robinet de cuivre et le filet de bière (qui coule en boucle).
-    const robinet = maille(new THREE.CylinderGeometry(0.012, 0.012, 0.06, 6), 0xd8a040, { metalness: 0.8, roughness: 0.3 });
+    const robinet = maille(new THREE.CylinderGeometry(0.012, 0.012, 0.06, 12), 0xd8a040, { metalness: 0.8, roughness: 0.3 });
     robinet.rotation.x = Math.PI / 2;
     robinet.position.set(0, R * 2.6, R * 1.25);
-    const filet = mobile(new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 1, 6), new THREE.MeshBasicMaterial({ color: 0xffc23a, transparent: true, opacity: 0.85 })));
-    const chope = maille(new THREE.CylinderGeometry(0.03, 0.028, 0.06, 10), 0xe8f0f4, { transparent: true, opacity: 0.6 });
+    const filet = mobile(new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 1, 12), new THREE.MeshBasicMaterial({ color: 0xffc23a, transparent: true, opacity: 0.85 })));
+    const chope = maille(new THREE.CylinderGeometry(0.03, 0.028, 0.06, 12), 0xe8f0f4, { transparent: true, opacity: 0.6 });
     chope.position.set(0, 0.03, R * 1.55);
-    const mousse = mobile(maille(new THREE.CylinderGeometry(0.029, 0.029, 0.01, 10), 0xfff6e0));
+    const mousse = mobile(maille(new THREE.CylinderGeometry(0.029, 0.029, 0.01, 12), 0xfff6e0));
     mousse.position.set(0, 0.06, R * 1.55);
     g.add(robinet, filet, chope, mousse);
     const hautF = R * 2.6, basF = 0.06;
@@ -672,12 +707,12 @@ export function creerMonde(THREE, idPlateau, cases, { leger = false } = {}) {
   const tonneau = () => {
     const g = new THREE.Group();
     const s = 0.7 + rng() * 0.6;
-    const corps = maille(new THREE.CylinderGeometry(0.05 * s, 0.05 * s, 0.11 * s, 10), 0x8a5428);
+    const corps = maille(new THREE.CylinderGeometry(0.05 * s, 0.05 * s, 0.11 * s, 12), 0xc87a3e);
     corps.rotation.z = rng() < 0.5 ? Math.PI / 2 : 0;
     corps.position.y = corps.rotation.z ? 0.05 * s : 0.055 * s;
     g.add(corps);
     [-0.035, 0.035].forEach(y => {
-      const cercle = maille(new THREE.CylinderGeometry(0.052 * s, 0.052 * s, 0.01 * s, 10), 0x2a2a2a);
+      const cercle = maille(new THREE.CylinderGeometry(0.052 * s, 0.052 * s, 0.01 * s, 12), 0x2a2a2a);
       cercle.rotation.z = corps.rotation.z;
       if (corps.rotation.z) cercle.position.set(y * s, corps.position.y, 0); else cercle.position.y = corps.position.y + y * s;
       g.add(cercle);
@@ -686,9 +721,9 @@ export function creerMonde(THREE, idPlateau, cases, { leger = false } = {}) {
   };
   const torche = () => {
     const g = new THREE.Group();
-    const p = maille(new THREE.CylinderGeometry(0.006, 0.008, 0.16, 5), 0x3a2a20);
+    const p = maille(new THREE.CylinderGeometry(0.006, 0.008, 0.16, 12), 0x3a2a20);
     p.position.y = 0.08;
-    const fl = mobile(new THREE.Mesh(forme('flamme', () => new THREE.ConeGeometry(0.018, 0.05, 6)), vif(0xffb030)));
+    const fl = mobile(new THREE.Mesh(forme('flamme', () => new THREE.ConeGeometry(0.018, 0.05, 12)), vif(0xffb030)));
     fl.position.y = 0.18;
     g.add(p, fl);
     const ph = rng() * 6;
@@ -698,8 +733,9 @@ export function creerMonde(THREE, idPlateau, cases, { leger = false } = {}) {
   const pic = () => {
     const g = new THREE.Group();
     const h = 0.12 + rng() * 0.18;
-    const c = maille(new THREE.ConeGeometry(0.04 + rng() * 0.03, h, 5), 0x2a2226);
-    c.position.y = h / 2;
+    const c = maille(new THREE.LatheGeometry([[0, 0], [1, 0], [0.8, 0.3], [0.45, 0.8], [0.22, 0.97], [0, 1]].map(([a, b]) => new THREE.Vector2(a, b)), 12), 0x7a4068);
+    const large = 0.04 + rng() * 0.035;
+    c.scale.set(large, h, large);
     g.add(c);
     return g;
   };
@@ -728,15 +764,15 @@ export function creerMonde(THREE, idPlateau, cases, { leger = false } = {}) {
   // La boutique : une échoppe avec un auvent rayé et son nom en grand.
   const boutique = (nom) => {
     const g = new THREE.Group();
-    const couleurs = { port: [0xf2e0b0, 0xe8323a, '#fff6e0', '#a8261e'], ville: [0x3a2a3a, 0xff3ab0, '#1a0a1a', '#ff6ad0'], volcan: [0x5a4038, 0xffa020, '#2a1a10', '#ffc23a'] }[theme];
-    const corps = maille(new THREE.BoxGeometry(0.26, 0.17, 0.18), couleurs[0]);
+    const couleurs = { port: [0xffe8b8, 0xe2483a, '#fff6e0', '#a8261e'], ville: [0x8a5ad0, 0xff3ab0, '#1a0a1a', '#ff6ad0'], volcan: [0xb8605a, 0xffa020, '#2a1a10', '#ffc23a'] }[theme];
+    const corps = maille(bloc(0.26, 0.17, 0.18), couleurs[0]);
     corps.position.y = 0.085;
-    const toit = maille(new THREE.BoxGeometry(0.29, 0.02, 0.21), 0x3a2a20);
+    const toit = maille(bloc(0.29, 0.03, 0.21), couleurs[1]);
     toit.position.y = 0.18;
     g.add(corps, toit);
     // L'auvent : des bandes alternées.
     for (let k = 0; k < 6; k++) {
-      const b = maille(new THREE.BoxGeometry(0.045, 0.008, 0.1), k % 2 ? 0xffffff : couleurs[1]);
+      const b = maille(bloc(0.045, 0.008, 0.1), k % 2 ? 0xffffff : couleurs[1]);
       b.position.set(-0.115 + k * 0.046, 0.13, 0.13);
       b.rotation.x = 0.4;
       g.add(b);
@@ -748,7 +784,7 @@ export function creerMonde(THREE, idPlateau, cases, { leger = false } = {}) {
     p.position.set(0, 0.28, 0.02);
     g.add(p);
     // Une caisse de marchandises devant.
-    const caisse = maille(new THREE.BoxGeometry(0.06, 0.04, 0.05), 0xa8783a);
+    const caisse = maille(bloc(0.06, 0.04, 0.05), 0xa8783a);
     caisse.position.set(0.1, 0.02, 0.15);
     g.add(caisse);
     animations.push((t) => { p.position.y = 0.28 + Math.sin(t * 2) * 0.006; });
@@ -758,17 +794,17 @@ export function creerMonde(THREE, idPlateau, cases, { leger = false } = {}) {
   const peage = () => {
     const g = new THREE.Group();
     for (const sx of [-1, 1]) {
-      const pil = maille(new THREE.BoxGeometry(0.035, 0.3, 0.035), 0x5a5a64);
+      const pil = maille(bloc(0.035, 0.3, 0.035), 0x5a5a64);
       pil.position.set(sx * 0.16, 0.15, 0);
       g.add(pil);
     }
-    const linteau = maille(new THREE.BoxGeometry(0.36, 0.04, 0.04), 0x5a5a64);
+    const linteau = maille(bloc(0.36, 0.04, 0.04), 0x5a5a64);
     linteau.position.y = 0.31;
     const p = panneau('PÉAGE', 0.3, '#ffc23a', '#1a1a1a');
     p.position.set(0, 0.31, 0.025);
     const barriere = mobile(new THREE.Group());
     for (let k = 0; k < 6; k++) {
-      const b = maille(new THREE.BoxGeometry(0.05, 0.016, 0.016), k % 2 ? 0xffffff : 0xd8323a);
+      const b = maille(bloc(0.05, 0.016, 0.016), k % 2 ? 0xffffff : 0xd8323a);
       b.position.x = 0.03 + k * 0.05;
       barriere.add(b);
     }
@@ -781,7 +817,7 @@ export function creerMonde(THREE, idPlateau, cases, { leger = false } = {}) {
   const archeDepart = () => {
     const g = new THREE.Group();
     for (const sx of [-1, 1]) {
-      const pil = maille(new THREE.CylinderGeometry(0.018, 0.022, 0.34, 6), 0xffffff);
+      const pil = maille(new THREE.CylinderGeometry(0.018, 0.022, 0.34, 12), 0xffffff);
       pil.position.set(sx * 0.17, 0.17, 0);
       g.add(pil);
     }
@@ -793,11 +829,11 @@ export function creerMonde(THREE, idPlateau, cases, { leger = false } = {}) {
   // Les transports : bateau, tram, geyser.
   const ponton = () => {
     const g = new THREE.Group();
-    const planches = maille(new THREE.BoxGeometry(0.12, 0.02, 0.5), 0x9a6a3a);
+    const planches = maille(bloc(0.12, 0.02, 0.5), 0x9a6a3a);
     planches.position.set(0, 0, 0.25);
     g.add(planches);
     for (let k = 0; k < 4; k++) for (const sx of [-1, 1]) {
-      const pieu = maille(new THREE.CylinderGeometry(0.008, 0.008, 0.3, 5), 0x5a3a20);
+      const pieu = maille(new THREE.CylinderGeometry(0.008, 0.008, 0.3, 12), 0x5a3a20);
       pieu.position.set(sx * 0.06, -0.14, 0.06 + k * 0.14);
       g.add(pieu);
     }
@@ -805,20 +841,20 @@ export function creerMonde(THREE, idPlateau, cases, { leger = false } = {}) {
   };
   const arretTram = () => {
     const g = new THREE.Group();
-    const abri = maille(new THREE.BoxGeometry(0.22, 0.01, 0.1), 0x2a2a34);
+    const abri = maille(bloc(0.22, 0.01, 0.1), 0x2a2a34);
     abri.position.y = 0.17;
     g.add(abri);
     for (const sx of [-1, 1]) {
-      const p = maille(new THREE.BoxGeometry(0.01, 0.17, 0.01), 0x6a6a74);
+      const p = maille(bloc(0.01, 0.17, 0.01), 0x6a6a74);
       p.position.set(sx * 0.1, 0.085, -0.04);
       g.add(p);
     }
     const tram = new THREE.Group();
-    const caisse = maille(new THREE.BoxGeometry(0.34, 0.12, 0.12), 0xffc23a);
+    const caisse = maille(bloc(0.34, 0.12, 0.12), 0xffc23a);
     caisse.position.y = 0.08;
-    const vitres = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.035, 0.125), new THREE.MeshBasicMaterial({ color: 0xfff0b0 }));
+    const vitres = new THREE.Mesh(bloc(0.3, 0.035, 0.125), new THREE.MeshBasicMaterial({ color: 0xfff0b0 }));
     vitres.position.y = 0.1;
-    const perche = maille(new THREE.CylinderGeometry(0.004, 0.004, 0.12, 4), 0x2a2a2a);
+    const perche = maille(new THREE.CylinderGeometry(0.004, 0.004, 0.12, 12), 0x2a2a2a);
     perche.position.set(0, 0.18, 0);
     perche.rotation.z = 0.5;
     tram.add(caisse, vitres, perche);
@@ -831,7 +867,7 @@ export function creerMonde(THREE, idPlateau, cases, { leger = false } = {}) {
   };
   const bouche = (gros) => {
     const g = new THREE.Group();
-    const cone = maille(new THREE.CylinderGeometry(0.05 * gros, 0.1 * gros, 0.07 * gros, 8), 0x2a2024);
+    const cone = maille(new THREE.CylinderGeometry(0.05 * gros, 0.1 * gros, 0.07 * gros, 16), 0x54294c);
     cone.position.y = 0.035 * gros;
     const lave = new THREE.Mesh(new THREE.CircleGeometry(0.045 * gros, 8), new THREE.MeshBasicMaterial({ color: 0xff7a1a }));
     lave.rotation.x = -Math.PI / 2;
@@ -840,7 +876,7 @@ export function creerMonde(THREE, idPlateau, cases, { leger = false } = {}) {
     // Le jet : des boules de lave qui montent et retombent.
     const jet = [];
     for (let k = 0; k < (leger ? 3 : 6); k++) {
-      const b = mobile(new THREE.Mesh(forme('jet', () => new THREE.SphereGeometry(0.018, 6, 4)), vif(k % 2 ? 0xffa020 : 0xff5a14)));
+      const b = mobile(new THREE.Mesh(forme('jet', () => new THREE.SphereGeometry(0.018, 10, 8)), vif(k % 2 ? 0xffa020 : 0xff5a14)));
       b.scale.setScalar(gros);
       g.add(b);
       jet.push({ b, ph: k / 6, dx: (rng() - 0.5) * 0.08, dz: (rng() - 0.5) * 0.08 });
@@ -939,12 +975,12 @@ export function creerMonde(THREE, idPlateau, cases, { leger = false } = {}) {
     const pa = meilleurePlace(0.26, (x, z, d) => -Math.hypot(x - plage.x, z - plage.z) + Math.min(d, 0.3), (x, z) => hauteur(x, z) < 0.2);
     if (pa) { const o = paillote(); o.scale.setScalar(0.7); placer(o, pa.x, pa.z, 0.25, Math.atan2(cx - pa.x, cz - pa.z)); }
     // Le village et le port de pêche : des maisons colorées le long des rues.
-    quartier(['la rue du village', 'les dunes', 'le marché', 'le port de pêche', 'les quais'], maisonPort, 0.09, 2);
-    semer(palmier, nb(26), 0.07, 40, (x, z) => hauteur(x, z) < NIVEAU + 0.3);
+    quartier(['la rue du village', 'les dunes', 'le marché', 'le port de pêche', 'les quais'], maisonPort, 0.12, 2);
+    semer(palmier, nb(18), 0.07, 40, (x, z) => hauteur(x, z) < NIVEAU + 0.3);
     semer(parasol, nb(10), 0.09, 40, (x, z) => hauteur(x, z) < NIVEAU + 0.14);
     semer(herbe, nb(16), 0.1, 30, (x, z) => hauteur(x, z) > NIVEAU + 0.15);
-    semer(rocher(0x9a8a7a), nb(10), 0.06);
-    semer(() => { const g = palmier(); g.scale.setScalar(0.8); return g; }, nb(10), 0.06, 40, (x, z) => hauteur(x, z) > 0.3);
+    semer(rocher(0xe8c090), nb(8), 0.06);
+    semer(arbre([0x3f9e3a, 0x57b03c]), nb(22), 0.08, 40, (x, z) => hauteur(x, z) > NIVEAU + 0.2);
     // Des barques dans la lagune, des voiliers et des îlots au large.
     for (let k = 0; k < 2; k++) {
       const b = bateau();
@@ -954,13 +990,14 @@ export function creerMonde(THREE, idPlateau, cases, { leger = false } = {}) {
       groupe.add(b);
     }
     autour(bateau, nb(6), 0.4, 2.6);
-    autour(() => { const g = new THREE.Group(); const r = maille(new THREE.DodecahedronGeometry(0.25 + rng() * 0.3, 0), 0x8a7a5a); r.scale.y = 0.5; g.add(r); const p = palmier(); p.position.y = 0.08; g.add(p); return g; }, nb(5), 1.2, 3.5);
+    autour(() => { const g = new THREE.Group(); const r = maille(new THREE.SphereGeometry(0.25 + rng() * 0.25, 18, 12), 0xf9dc94); r.scale.y = 0.5; g.add(r); const p = palmier(); p.position.y = r.geometry.parameters.radius * 0.5 - 0.01; p.scale.setScalar(1.4); g.add(p); return g; }, nb(5), 1.2, 3.5);
   } else if (theme === 'ville') {
     const p = meilleurePlace(0.24);
     if (p) placer(pub(), p.x, p.z, 0.24, Math.atan2(cx - p.x, cz - p.z));
     // La ville : des immeubles partout où il y a de la place, plus hauts sur la butte.
-    quartier(['la grand-place', 'les ruelles', 'les docks', 'le quartier des néons', 'le marché de nuit'], immeuble, 0.1, 1);
-    semer(() => { const g = immeuble(); g.scale.set(1.4, 1.3 + rng() * 0.6, 1.4); return g; }, nb(55), 0.14, 40);
+    quartier(['la grand-place', 'les ruelles', 'les docks', 'le quartier des néons', 'le marché de nuit'], immeuble, 0.11, 2);
+    semer(() => { const g = immeuble(); g.scale.set(1.4, 1.3 + rng() * 0.6, 1.4); return g; }, nb(26), 0.14, 40);
+    semer(arbre([0x3aa884, 0x4ab88a, 0x2f9488]), nb(34), 0.08, 40);
     // Des lampadaires le long du chemin.
     let n = 0;
     segments.forEach(([ax, ay, az, bx, by, bz], k) => {
@@ -981,8 +1018,8 @@ export function creerMonde(THREE, idPlateau, cases, { leger = false } = {}) {
     }
     // Des barques qui descendent le canal, lanterne allumée.
     for (let k = 0; k < 2; k++) {
-      const barque = maille(new THREE.BoxGeometry(0.1, 0.025, 0.045), 0x8a5a34);
-      const lanterne = new THREE.Mesh(new THREE.SphereGeometry(0.01, 6, 4), new THREE.MeshBasicMaterial({ color: 0xffd060 }));
+      const barque = maille(bloc(0.1, 0.025, 0.045), 0x8a5a34);
+      const lanterne = new THREE.Mesh(new THREE.SphereGeometry(0.01, 10, 8), new THREE.MeshBasicMaterial({ color: 0xffd060 }));
       lanterne.position.set(0.04, 0.03, 0);
       const b = mobile(new THREE.Group());
       b.add(barque, lanterne);
@@ -1016,7 +1053,7 @@ export function creerMonde(THREE, idPlateau, cases, { leger = false } = {}) {
       for (let e = 0; e < 30; e++) {
         const x = cx + (rng() * 2 - 1) * (x1 - x0) / 2, z = cz + (rng() * 2 - 1) * (z1 - z0) / 2;
         if (!libre(x, z, 0.08, 0.06, 0.4)) continue;
-        const fi = mobile(new THREE.Mesh(forme('fissure', () => new THREE.BoxGeometry(0.015, 0.004, 1)), vif(0xffffff)));
+        const fi = mobile(new THREE.Mesh(forme('fissure', () => new THREE.BoxGeometry(0.02, 0.004, 1)), vif(0xffffff)));
         fi.scale.z = 0.1 + rng() * 0.15;
         const couleur = new THREE.Color(0xff6a1a);
         teinte(fi, couleur);
@@ -1031,17 +1068,17 @@ export function creerMonde(THREE, idPlateau, cases, { leger = false } = {}) {
     // Le grand volcan derrière la carte : il fume et crache des braises.
     {
       const vx = cx + 0.3, vz = minZ - 2.4;
-      const cone = maille(new THREE.CylinderGeometry(0.45, 2.2, 2.4, 10, 3), 0x2a2024);
+      const cone = maille(new THREE.CylinderGeometry(0.45, 2.2, 2.4, 40, 3), 0x6e3a5e);
       cone.position.set(vx, NIVEAU + 1.2, vz);
       groupe.add(cone);
-      const lave = new THREE.Mesh(new THREE.CircleGeometry(0.42, 10), new THREE.MeshBasicMaterial({ color: 0xff6a14 }));
+      const lave = new THREE.Mesh(new THREE.CircleGeometry(0.42, 32), new THREE.MeshBasicMaterial({ color: 0xff6a14 }));
       lave.rotation.x = -Math.PI / 2;
       lave.position.set(vx, NIVEAU + 2.41, vz);
       groupe.add(lave);
       // Des coulées sur les flancs.
       for (let k = 0; k < 3; k++) {
         const a = Math.PI / 2 + (k - 1) * 0.6;
-        const c = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.02, 1.9), new THREE.MeshBasicMaterial({ color: 0xff5a14 }));
+        const c = new THREE.Mesh(bloc(0.08, 0.02, 1.9), new THREE.MeshBasicMaterial({ color: 0xff5a14 }));
         c.position.set(vx + Math.cos(a) * 0.95, NIVEAU + 1.3, vz + Math.sin(a) * 0.95);
         c.rotation.order = 'YXZ';
         c.rotation.y = -a + Math.PI / 2;
@@ -1050,7 +1087,7 @@ export function creerMonde(THREE, idPlateau, cases, { leger = false } = {}) {
       }
       const fumees = [];
       for (let k = 0; k < (leger ? 4 : 8); k++) {
-        const s = mobile(new THREE.Mesh(new THREE.SphereGeometry(0.25, 7, 5), new THREE.MeshBasicMaterial({ color: 0x3a3030, transparent: true, opacity: 0.5, depthWrite: false })));
+        const s = mobile(new THREE.Mesh(new THREE.SphereGeometry(0.25, 7, 5), new THREE.MeshBasicMaterial({ color: 0xa87a90, transparent: true, opacity: 0.5, depthWrite: false })));
         groupe.add(s);
         fumees.push({ s, ph: k / 8 });
       }
@@ -1066,14 +1103,14 @@ export function creerMonde(THREE, idPlateau, cases, { leger = false } = {}) {
     // De grands piliers de roche dans la lave, comme les murs d'une caverne.
     for (let k = 0; k < nb(12); k++) {
       const a = k / 12 * Math.PI * 2 + rng() * 0.4, r = rMax + 2.6 + rng() * 2.5, h = 1.2 + rng() * 2;
-      const c = new THREE.Mesh(new THREE.CylinderGeometry(0.15 + rng() * 0.2, 0.5 + rng() * 0.4, h, 6), mat(0x2a2024));
+      const c = new THREE.Mesh(new THREE.CylinderGeometry(0.15 + rng() * 0.2, 0.5 + rng() * 0.4, h, 18), mat(0x6e3a5e));
       c.position.set(cx + Math.cos(a) * r, NIVEAU + h / 2, cz + Math.sin(a) * r);
       groupe.add(c);
     }
     // Des bulles de lave qui jaillissent autour de l'île.
     const bulles = [];
     for (let k = 0; k < (leger ? 4 : 10); k++) {
-      const b = mobile(new THREE.Mesh(forme('bulle', () => new THREE.SphereGeometry(0.03, 6, 4)), vif(0xffa020)));
+      const b = mobile(new THREE.Mesh(forme('bulle', () => new THREE.SphereGeometry(0.03, 10, 8)), vif(0xffa020)));
       groupe.add(b);
       let x = 0, z = 0;
       for (let e = 0; e < 20; e++) {
@@ -1110,7 +1147,7 @@ export function creerMonde(THREE, idPlateau, cases, { leger = false } = {}) {
     largeur: maxX - minX,
     profondeur: maxZ - minZ,
     hauteur,
-    ambiance: { ciel: P.ciel, brouillard: P.brume, lumiere: P.lumiere, intensite: P.intensite, hemi: P.hemi },
+    ambiance: { ciel: P.ciel, brouillard: P.brume, lumiere: P.lumiere, force: P.force, hemi: P.hemi },
     animer(t, dt) { animations.forEach(f => f(t, dt || 0.016)); regroupes.maj(); },
     liberer() {
       libererRendu(groupe);
