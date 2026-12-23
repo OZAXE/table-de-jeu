@@ -125,6 +125,8 @@
     box-shadow: 0 10px 30px rgba(40, 60, 80, 0.22); text-align: center; box-sizing: border-box;
   }
   #panneau.cache { display: none; }
+  #btn-echange { position: absolute; left: 50%; bottom: calc(14px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); white-space: nowrap; }
+  #btn-echange.cache { display: none; }
   /* Bouton pour réduire le panneau et regarder le plateau (qui a quoi). */
   #panneau .reduire {
     position: absolute; top: 8px; right: 8px; padding: 3px 9px; font-size: 13px; box-shadow: none;
@@ -301,6 +303,7 @@
   <div id="carte"><div class="paquet"></div><div class="qui"></div><div class="texte"></div></div>
   <div id="toast"></div>
   <div id="fiche" class="cache"></div>
+  <button id="btn-echange" class="cache">🤝 Proposer un échange</button>
   <div id="panneau" class="cache"></div>
 </div>
 
@@ -355,7 +358,7 @@
     <p>Une vraie roulette européenne (0 à 36). Une fois par tour, avant ou après avoir lancé les dés, tu poses tes jetons sur le tapis : <span class="accent">autant de paris que tu veux</span>, par tranches de 50 €, puis tu lances la bille. Le lancer coûte <span class="accent">une gorgée</span>, quelle que soit ta mise, gagnant ou perdant. Comme au casino : un numéro plein paie 35 fois la mise, un cheval (2 numéros voisins) 17 fois, une transversale (3 numéros d'une rangée) 11 fois, un carré (4 numéros) 8 fois, un sixain (2 rangées) 5 fois, une douzaine ou une colonne 2 fois, rouge, noir, pair, impair, manque (1-18) ou passe (19-36) 1 fois, et la mise gagnante t'est rendue en plus. Pour les mises à plusieurs numéros, passe en mode « Cheval, carré… » et touche les numéros voulus. Le 0 fait perdre tous les paris sauf ceux qui le couvrent. Les mises perdues filent dans la cagnotte du Parc Blossac.</p>
 
     <h3>Échanges</h3>
-    <p>Au début de ton tour, avant de lancer, tu peux proposer un échange de propriétés (avec ou sans argent). S'il est accepté : toast collectif.</p>
+    <p>À tout moment, même pendant le tour d'un autre, tu peux proposer un échange de propriétés (avec ou sans argent). La partie continue pendant que l'autre réfléchit : il a une minute. Une seule proposition à la fois, trois par tour. Si une propriété change de main : toast collectif (sauf en Facile). Si tu ne peux pas payer une dette, vendre une propriété à un joueur te sauve.</p>
 
     <h3>Autour de la table</h3>
     <p>Le plateau est le même sur tous les écrans : dis le <span class="accent">nom des cases</span>. Touche une case pour voir sa fiche (loyers, propriétaire). Quelqu'un qui ne répond pas est joué d'office au bout d'un moment : la table ne reste jamais figée.</p>
@@ -2912,6 +2915,7 @@ const elMessage = document.getElementById('message');
 const elRappel = document.getElementById('rappel');
 const elChrono = document.getElementById('chrono');
 const elPanneau = document.getElementById('panneau');
+const elBtnEchange = document.getElementById('btn-echange');
 const elJoueurs = document.getElementById('joueurs');
 const elCarte = document.getElementById('carte');
 const elToast = document.getElementById('toast');
@@ -3048,7 +3052,10 @@ function jouerEvenement(msg) {
       break;
     case 'pp_echange':
       if (msg.accepte) messageCentral('🤝 Marché conclu', nomJoueur(msg.proposition.proposant) + ' et ' + nomJoueur(msg.proposition.cible), '#2e9a55', 1.8);
-      else rappel(nomJoueur(msg.proposition.cible) + ' refuse l’échange');
+      else finOffre(msg.raison, msg.proposition.proposant, msg.proposition.cible);
+      break;
+    case 'pp_offre':
+      rappel('🤝 ' + nomJoueur(msg.proposition.proposant) + ' propose un échange à ' + nomJoueur(msg.proposition.cible));
       break;
     case 'pp_faillite':
       rappel('💀 ' + nomJoueur(msg.joueur) + ' fait faillite');
@@ -3070,6 +3077,17 @@ function jouerEvenement(msg) {
       messageCentral('🏆 ' + nomJoueur(msg.gagnant), msg.raison === 'chrono' ? 'fin du chrono' : 'dernier debout', '#e8921a', 3.5);
       break;
   }
+}
+
+// Une offre sans suite : la table lit pourquoi, et son auteur le voit en grand.
+function finOffre(raison, auteur, cible) {
+  const texte = {
+    annule: nomJoueur(auteur) + ' retire sa proposition d’échange',
+    expire: nomJoueur(cible) + ' n’a pas répondu à l’échange',
+    caduc: 'L’échange entre ' + nomJoueur(auteur) + ' et ' + nomJoueur(cible) + ' n’est plus possible',
+  }[raison] || nomJoueur(cible) + ' refuse l’échange';
+  rappel(texte);
+  if (auteur === MOI && raison !== 'annule') toast('🤝 Pas d’échange', texte);
 }
 
 let carteMinuteur = null;
@@ -3171,10 +3189,15 @@ function appliquerEtat(e) {
   majDifficulteHud();
   elMessage.textContent = e.message;
   majJoueurs(e);
-  // Le panneau garde sa vue (gestion, échange) tant que la situation n'a pas changé.
+  // Ma proposition vient de partir : le panneau se referme, le brouillon est fini.
+  if (monOffre(e) && !(avant && monOffre(avant))) { vuePanneau = 'principal'; brouillon = null; }
+  // Elle a eu sa réponse (ou je l'ai retirée) : l'écran qui la montrait n'a plus lieu d'être.
+  if (!monOffre(e) && avant && monOffre(avant) && vuePanneau === 'echange') vuePanneau = 'principal';
+  // Le panneau garde sa vue (gestion) tant que la situation n'a pas changé ; un
+  // échange en préparation reste ouvert même si les autres jouent.
   if (!avant || avant.courant !== e.courant || avant.phase !== e.phase
       || JSON.stringify(avant.attente) !== JSON.stringify(e.attente) || !!avant.dette !== !!e.dette) {
-    vuePanneau = 'principal';
+    if (vuePanneau !== 'echange') vuePanneau = 'principal';
   }
   // Un choix neuf repart d'un brouillon vide. Sans ça, un Sommelier joué par
   // défaut (délai écoulé) laissait sa répartition au suivant : les gorgées
@@ -3191,6 +3214,8 @@ function appliquerEtat(e) {
     messageCentral('À TOI !', e.en_prison[MOI] ? 'Tu es en prison' : 'Lance les dés', COULEURS_JOUEURS[MOI % COULEURS_JOUEURS.length], 1.5);
   } else if (e.attente && e.attente.joueur === MOI && e.courant !== MOI && !(avant && avant.attente && avant.attente.joueur === MOI)) {
     Soiree.sonnerTour();     // la table attend ma réponse pendant le tour d'un autre
+  } else if (offresPourMoi(e).some(o => !avant || !(avant.offres || []).some(x => x.id === o.id))) {
+    Soiree.sonnerTour();     // on me propose un échange
   }
   if (ficheOuverte !== null) afficherFiche(ficheOuverte);
 }
@@ -3239,19 +3264,19 @@ function majSurbrillances(e) {
   surbrillances.forEach(s => { s.visible = false; });
   const allumer = (k, couleur) => { surbrillances[k].visible = true; surbrillances[k].material.color.setHex(couleur); };
   const a = e.attente;
-  if (vuePanneau === 'echange' && brouillon && !a && e.courant === MOI && e.phase === 'tour' && !e.a_lance) {
+  const echange = (o) => {
+    const vu = MOI === o.proposant ? [SB_DONNE, SB_RECOIT] : [SB_RECOIT, SB_DONNE];
+    o.donne.forEach(k => allumer(k, vu[0]));
+    o.recoit.forEach(k => allumer(k, vu[1]));
+  };
+  const montree = vuePanneau === 'echange' ? monOffre(e) : !maMain(e) || vuePanneau === 'offre' ? offresPourMoi(e)[0] : null;
+  if (montree && !(a && a.joueur === MOI)) { echange(montree); return; }
+  if (vuePanneau === 'echange' && brouillon && !(a && a.joueur === MOI)) {
     brouillon.donne.forEach(k => allumer(k, SB_DONNE));
     brouillon.recoit.forEach(k => allumer(k, SB_RECOIT));
     return;
   }
   if (!a) return;
-  if (a.type === 'echange') {
-    const pr = a.proposition;
-    const vu = MOI === pr.proposant ? [SB_DONNE, SB_RECOIT] : MOI === pr.cible ? [SB_RECOIT, SB_DONNE] : [SB_OR, SB_OR];
-    pr.donne.forEach(k => allumer(k, vu[0]));
-    pr.recoit.forEach(k => allumer(k, vu[1]));
-    return;
-  }
   if (a.joueur !== MOI) return;
   if (a.type === 'deplacement') a.options.forEach(k => allumer(k, SB_OR));
   if (a.type === 'achat') allumer(a.case, SB_OR);
@@ -3327,7 +3352,7 @@ function majChrono() {
 // Tout ce qui se fait au clic sur le plateau a son bouton ici : on peut
 // jouer entièrement au pouce.
 // =====================================================================
-let vuePanneau = 'principal';     // 'principal' | 'gestion' | 'echange' | 'roulette'
+let vuePanneau = 'principal';     // 'principal' | 'gestion' | 'echange' | 'offre' | 'roulette'
 let repartition = {};             // brouillon du Sommelier
 let brouillon = null;             // brouillon d'échange
 const boutonsActifs = [];         // les boutons du panneau (le test de fumée les « clique »)
@@ -3414,6 +3439,7 @@ function ajouterDelai(p) {
 function majPanneau() {
   construirePanneau();
   if (etatCourant) majSurbrillances(etatCourant);
+  majBoutonEchange(etatCourant);
 }
 
 function construirePanneau() {
@@ -3432,17 +3458,28 @@ function construirePanneau() {
   }
   const a = e.attente;
   if (a && a.joueur === MOI) { panneauChoix(e, a); return; }
+  // Un échange se prépare et se lit à tout moment, sans arrêter la partie.
+  if (vuePanneau === 'echange' && autresPresents(e).length) { panneauEchange(e); return; }
+  const offre = offresPourMoi(e)[0];
+  if (offre && (vuePanneau === 'offre' || !maMain(e))) { panneauOffre(e, offre); return; }
   if (e.dette && e.dette.joueur === MOI) { panneauDette(e); return; }
   if (e.courant === MOI && (e.phase === 'tour' || e.phase === 'fin_tour')) {
     if (vuePanneau === 'gestion') { panneauGestion(e); return; }
-    if (vuePanneau === 'echange' && e.phase === 'tour' && !e.a_lance && autresPresents(e).length) { panneauEchange(e); return; }
     if (vuePanneau === 'roulette' && !e.roulette_jouee) { panneauRoulette(e); return; }
     panneauTour(e);
     return;
   }
   // Pas à nous : on laisse le plateau à la vue.
   cacherPanneau();
-  if (a && a.type === 'echange' && a.proposition.proposant === MOI) rappel('Ta proposition est entre les mains de ' + nomJoueur(a.joueur) + '…');
+}
+
+// Le bouton d'échange, en bas du plateau, quand on regarde jouer les autres.
+elBtnEchange.addEventListener('click', () => { vuePanneau = 'echange'; majPanneau(); });
+function majBoutonEchange(e) {
+  const visible = e && e.phase !== 'fin' && MOI < e.joueurs.length && !e.faillite[MOI]
+    && elPanneau.classList.contains('cache') && autresPresents(e).length > 0;
+  elBtnEchange.classList.toggle('cache', !visible);
+  if (visible) elBtnEchange.textContent = monOffre(e) ? '🤝 En attente de ' + nomJoueur(monOffre(e).cible) + '…' : '🤝 Proposer un échange';
 }
 
 function panneauTour(e) {
@@ -3465,9 +3502,7 @@ function panneauTour(e) {
   p.appendChild(r);
   const r2 = rangee();
   if (mesCases(e, MOI).length) r2.appendChild(bouton('🏠 Mes propriétés', 'clair petit', () => { vuePanneau = 'gestion'; majPanneau(); }));
-  if (e.phase === 'tour' && !e.a_lance && autresPresents(e).length) {
-    r2.appendChild(bouton('🤝 Proposer un échange', 'clair petit', () => { vuePanneau = 'echange'; brouillon = null; majPanneau(); }));
-  }
+  boutonsEchange(e, r2);
   if (!e.roulette_jouee && e.argent[MOI] >= PP_ROULETTE_MISE) {
     r2.appendChild(bouton('🎰 Roulette', 'clair petit', () => { vuePanneau = 'roulette'; majPanneau(); }));
   }
@@ -3736,38 +3771,74 @@ function panneauChoix(e, a) {
     r.appendChild(bouton('Aller en prison' + (gPrison > 0 ? ' (' + gPrison + ' gorgée' + (gPrison > 1 ? 's' : '') + ')' : ''), 'clair',
       () => envoyer({ type: 'pp_choix', valeur: false })));
     p.appendChild(r);
-  } else if (a.type === 'echange') {
-    const pr = a.proposition;
-    const p = ouvrirPanneau(nomJoueur(pr.proposant) + ' te propose un échange');
-    // Chaque propriété avec la puce de sa couleur, comme sur le plateau.
-    const ligne = (titre, cs, argent) => {
-      const d = aide(titre + ' : ');
-      cs.forEach((k, n) => {
-        const puce = document.createElement('span');
-        puce.className = 'puce-groupe';
-        puce.style.background = COULEURS_GROUPES[PP_CASES[k].groupe];
-        d.append(puce, document.createTextNode(PP_CASES[k].nom + (n < cs.length - 1 ? ', ' : '')));
-      });
-      if (!cs.length && !argent) d.appendChild(document.createTextNode('rien'));
-      if (argent) d.appendChild(document.createTextNode((cs.length ? ' + ' : '') + argent + ' €'));
-      p.appendChild(d);
-    };
-    ligne('Tu reçois', pr.donne, pr.argent_donne);
-    ligne('Tu donnes', pr.recoit, pr.argent_recu);
-    const r = rangee();
-    // Pas de toast d'échange en Facile (PP_DIFFICULTES.facile.echange = 0).
-    r.appendChild(bouton(regleCourante().echange > 0 ? 'Accepter (toast !)' : 'Accepter', '', () => envoyer({ type: 'pp_choix', valeur: true })));
-    r.appendChild(bouton('Refuser', 'clair', () => envoyer({ type: 'pp_choix', valeur: false })));
-    p.appendChild(r);
   }
   ajouterDelai(elPanneau);
 }
 
+// Ce que chacun donne : chaque propriété avec la puce de sa couleur, comme sur le plateau.
+function detailEchange(p, titre, cs, argent) {
+  const d = aide(titre + ' : ');
+  cs.forEach((k, n) => {
+    const puce = document.createElement('span');
+    puce.className = 'puce-groupe';
+    puce.style.background = COULEURS_GROUPES[PP_CASES[k].groupe];
+    d.append(puce, document.createTextNode(PP_CASES[k].nom + (n < cs.length - 1 ? ', ' : '')));
+  });
+  if (!cs.length && !argent) d.appendChild(document.createTextNode('rien'));
+  if (argent) d.appendChild(document.createTextNode((cs.length ? ' + ' : '') + argent + ' €'));
+  p.appendChild(d);
+}
+
+// Le temps qu'il reste à une offre (elle n'arrête pas la partie).
+function delaiOffre(p, e, o) {
+  const d = document.createElement('div');
+  d.className = 'delai delai-offre';
+  d.dataset.fin = (e.recu || performance.now()) + o.reste * 1000;
+  p.appendChild(d);
+  majDelaiOffre();
+}
+function majDelaiOffre() {
+  document.querySelectorAll('.delai-offre').forEach(d => {
+    d.textContent = 'Encore ' + Math.max(0, Math.ceil((d.dataset.fin - performance.now()) / 1000)) + ' s pour répondre';
+  });
+}
+setInterval(majDelaiOffre, 500);
+
+function panneauOffre(e, o) {
+  const p = ouvrirPanneau(nomJoueur(o.proposant) + ' te propose un échange');
+  detailEchange(p, 'Tu reçois', o.donne, o.argent_donne);
+  detailEchange(p, 'Tu donnes', o.recoit, o.argent_recu);
+  const r = rangee();
+  const repondre = valeur => { vuePanneau = 'principal'; envoyer({ type: 'pp_repondre_echange', id: o.id, valeur }); };
+  // Pas de toast d'échange en Facile (PP_DIFFICULTES.facile.echange = 0).
+  r.appendChild(bouton(regleCourante().echange > 0 && (o.donne.length || o.recoit.length) ? 'Accepter (toast !)' : 'Accepter', '', () => repondre(true)));
+  r.appendChild(bouton('Refuser', 'clair', () => repondre(false)));
+  if (maMain(e)) r.appendChild(bouton('Plus tard', 'clair', () => { vuePanneau = 'principal'; majPanneau(); }));
+  p.appendChild(r);
+  delaiOffre(p, e, o);
+}
+
+// C'est à moi de faire quelque chose pour que la partie avance.
+function maMain(e) { return attenduPublic(e) === MOI; }
+function offresPourMoi(e) { return (e.offres || []).filter(o => o.cible === MOI); }
+function monOffre(e) { return (e.offres || []).find(o => o.proposant === MOI); }
+
+// Pendant mon tour, une offre reçue ne cache pas les dés : un bouton l'ouvre.
+function boutonsEchange(e, r) {
+  offresPourMoi(e).slice(0, 1).forEach(o => r.appendChild(bouton('🤝 Offre de ' + nomJoueur(o.proposant), 'petit',
+    () => { vuePanneau = 'offre'; majPanneau(); })));
+  if (autresPresents(e).length) {
+    r.appendChild(bouton(monOffre(e) ? '🤝 Ma proposition' : '🤝 Proposer un échange', 'clair petit',
+      () => { vuePanneau = 'echange'; majPanneau(); }));
+  }
+}
+
 function panneauDette(e) {
   const p = ouvrirPanneau('Tu dois ' + e.dette.montant + ' € à ' + (e.dette.creancier === null ? 'la banque' : nomJoueur(e.dette.creancier)));
-  p.appendChild(aide('Tu as ' + e.argent[MOI] + ' €. Vends des constructions ou hypothèque : la dette se règle dès que tu as de quoi.'));
+  p.appendChild(aide('Tu as ' + e.argent[MOI] + ' €. Vends des constructions, hypothèque, ou vends une propriété à un joueur : la dette se règle dès que tu as de quoi.'));
   listeGestion(e, p, true);
   const r = rangee();
+  boutonsEchange(e, r);
   r.appendChild(bouton('Déclarer faillite (cul sec)', 'danger', () => envoyer({ type: 'pp_faillite' })));
   p.appendChild(r);
   ajouterDelai(p);
@@ -3849,7 +3920,24 @@ function panneauEchange(e) {
     brouillon = { cible: autres[0], donne: [], recoit: [], argent_donne: 0, argent_recu: 0 };
   }
   const b = brouillon;
+  // Les autres jouent pendant qu'on prépare : une propriété a pu changer de main.
+  b.donne = b.donne.filter(k => e.proprietes[k].proprietaire === MOI);
+  b.recoit = b.recoit.filter(k => e.proprietes[k].proprietaire === b.cible);
+  const retour = () => { vuePanneau = 'principal'; majPanneau(); };
+  const enCours = monOffre(e);
+  if (enCours) {
+    const p = ouvrirPanneau('Ta proposition à ' + nomJoueur(enCours.cible));
+    detailEchange(p, 'Tu donnes', enCours.donne, enCours.argent_donne);
+    detailEchange(p, 'Tu reçois', enCours.recoit, enCours.argent_recu);
+    const r = rangee();
+    r.appendChild(bouton('Retirer', 'danger', () => envoyer({ type: 'pp_annuler_echange' })));
+    r.appendChild(bouton('Retour', 'clair', retour));
+    p.appendChild(r);
+    delaiOffre(p, e, enCours);
+    return;
+  }
   const p = ouvrirPanneau('Proposer un échange');
+  if (maMain(e)) p.appendChild(aide('⏱ La table attend que tu joues.'));
   const r0 = rangee();
   autres.forEach(i => r0.appendChild(pastilleBouton(i, nomJoueur(i), 'clair petit' + (i === b.cible ? ' choisi' : ''),
     () => { b.cible = i; b.recoit = []; b.argent_recu = 0; majPanneau(); })));
@@ -3896,9 +3984,9 @@ function panneauEchange(e) {
   }));
   prop.disabled = vide;
   r.appendChild(prop);
-  r.appendChild(bouton('Retour', 'clair', () => { vuePanneau = 'principal'; majPanneau(); }));
+  r.appendChild(bouton('Retour', 'clair', retour));
   p.appendChild(r);
-  ajouterDelai(p);
+  if (maMain(e)) ajouterDelai(p);
 }
 
 function panneauFin(e) {

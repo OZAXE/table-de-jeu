@@ -85,6 +85,9 @@
   .combi .chiffres .gain { color: #8ef0a8; }
   .combi button { margin-top: 4px; font-size: 14px; padding: 6px 10px; }
   .combi.trop-cher { opacity: 0.55; }
+  .combi .chiffres .conseille { background: #1f7a45; color: #fff; font-weight: 700; }
+  .conseil { display: flex; align-items: center; gap: 8px; margin: 6px 0; padding: 7px 10px; border-left: 4px solid #ffd98a; background: rgba(255,255,255,0.07); text-align: left; font-size: 14px; line-height: 1.3; }
+  .conseil span { flex: 1; }
 
   /* Région choisie */
   .fiche { display: inline-flex; gap: 8px; align-items: center; flex-wrap: wrap; justify-content: center; margin: 0 0 8px; font-size: 14px; color: var(--texte); }
@@ -221,7 +224,8 @@
       <li><span class="accent">Pas de peuple actif ?</span> Choisis une combinaison dans la file de 6. La première est gratuite ; chaque combinaison sautée coûte 1 pièce, posée dessus (celui qui la prendra la ramasse). Chacun commence avec 5 pièces, un peu plus pour ceux qui jouent les premiers : jouer tard est un avantage.</li>
       <li><span class="accent">Étendre</span> : touche une région en surbrillance pour la conquérir (touche-la deux fois pour aller vite). Tes pions sur la carte reviennent en main, sauf 1 par région. Avant ta première conquête, tu peux abandonner une région pour récupérer ses pions.</li>
       <li><span class="accent">Déclin</span> (en début de tour) : ton peuple ne garde qu'1 pion par région et perd ses pouvoirs, mais rapporte encore 1 pièce par région. Ton ancien peuple en déclin disparaît. Le tour s'arrête là.</li>
-      <li><span class="accent">Redéploiement</span> : répartis tes pions entre tes régions (au moins 1 par région), puis valide. Tu marques tes pièces.</li>
+      <li><span class="accent">Redéploiement</span> : répartis tes pions entre tes régions (au moins 1 par région), puis valide. « Répartir et valider » place tout d'un coup. Tu marques tes pièces.</li>
+      <li><span class="accent">Première partie ?</span> Le créateur peut cocher « Partie découverte » : seulement des peuples simples. Les conseils 💡 suivent chaque étape, et se masquent d'un appui.</li>
     </ul>
 
     <h3>Conquérir</h3>
@@ -1272,6 +1276,47 @@ function blocMonPeuple() {
   s.declins.forEach(pid => { const q = peuple(pid); if (q) badge('💤 ' + esc(nomPeuple(q))); });
   return d;
 }
+// --- Conseils pour débuter : une phrase par étape, chacun les masque chez lui ---
+const CLE_CONSEILS = 'shield.royaumes.conseils';
+let conseilsVisibles = true;
+try { conseilsVisibles = localStorage.getItem(CLE_CONSEILS) !== 'non'; } catch (e) { /* page sans stockage */ }
+function reglerConseils(visibles) {
+  conseilsVisibles = visibles;
+  try { localStorage.setItem(CLE_CONSEILS, visibles ? 'oui' : 'non'); } catch (e) { /* tant pis */ }
+  rafraichir();
+}
+function ajouterConseil(p, texte) {
+  if (!conseilsVisibles || !texte) return;
+  const d = document.createElement('div');
+  d.className = 'conseil';
+  const t = document.createElement('span');
+  t.textContent = '💡 ' + texte;
+  d.append(t, bouton('Masquer', 'sombre petit', () => reglerConseils(false)));
+  p.appendChild(d);
+}
+// Beaucoup de pions et de pièces dessus, sans payer cher : la même règle que les bots.
+function rangConseille() {
+  const pieces = etat.scores[MOI].pieces;
+  let mieux = 0, note = -Infinity;
+  etat.file.forEach((c, rang) => {
+    const n = c.pions + c.pieces - 1.5 * rang;
+    if (rang <= pieces && n > note) { mieux = rang; note = n; }
+  });
+  return mieux;
+}
+function conseilConquete(premiere) {
+  const main = etat.main_dispo;
+  const couts = Object.values(etat.possibles || {}).map(x => x.cout);
+  const prenables = couts.filter(c => c <= main).length;
+  const enMain = main + ' pion' + (main > 1 ? 's' : '') + ' en main';
+  if (!premiere && etat.etape === 'action' && !etat.tour.choisi && main < 3) {
+    return 'Plus que ' + enMain + ' : ton peuple s’essouffle. Le déclin te fera choisir un peuple tout neuf au prochain tour, et l’ancien rapporte encore.';
+  }
+  if (prenables) return enMain + '. Vise d’abord les régions les moins chères : chaque région rapporte 1 pièce par tour.';
+  if (main >= 1 && !etat.tour.de_utilise && couts.some(c => c - main <= 3)) return enMain + ', pas assez pour une région : tente le dé (🎲), tu n’as rien à perdre, puis termine.';
+  return 'Plus rien à prendre avec ' + enMain + ' : termine tes conquêtes.';
+}
+
 function esc(t) { const d = document.createElement('div'); d.textContent = t; return d.innerHTML; }
 
 function blocReactions() {
@@ -1355,6 +1400,7 @@ function panneauAttenteTour() {
   if (vueFile) p.appendChild(blocFile(false));
   const r = rangee();
   r.appendChild(bouton(vueFile ? 'Cacher la file' : '👀 La file des peuples', 'sombre petit', () => { vueFile = !vueFile; rafraichir(); }));
+  if (!conseilsVisibles && MOI < etat.joueurs.length) r.appendChild(bouton('💡 Conseils', 'sombre petit', () => reglerConseils(true)));
   p.appendChild(r);
   p.appendChild(blocReactions());
 }
@@ -1364,6 +1410,7 @@ function blocFile(jouable) {
   const d = document.createElement('div');
   d.className = 'file';
   const pieces = etat.scores[MOI] ? etat.scores[MOI].pieces : 0;
+  const conseille = jouable && conseilsVisibles ? rangConseille() : -1;
   etat.file.forEach((c, rang) => {
     const r = cata.races[c.race], q = cata.pouvoirs[c.pouvoir];
     const carte = document.createElement('div');
@@ -1371,6 +1418,7 @@ function blocFile(jouable) {
     carte.innerHTML =
       '<div class="titre">' + r.icone + ' ' + esc(r.nom) + ' ' + q.icone + ' ' + esc(q.nom.toLowerCase()) + '</div>' +
       '<div class="chiffres"><span>' + c.pions + ' pions</span><span class="prix">' + (rang ? 'coûte ' + rang + ' 🪙' : 'gratuit') + '</span>' +
+      (rang === conseille ? '<span class="conseille">👍 Conseillé</span>' : '') +
       (c.pieces ? '<span class="gain">+' + c.pieces + ' 🪙 dessus</span>' : '') + '</div>' +
       '<div class="ligne">' + r.icone + ' ' + esc(r.effet) + '</div>' +
       '<div class="ligne">' + q.icone + ' ' + esc(q.effet) + '</div>';
@@ -1386,6 +1434,7 @@ function blocFile(jouable) {
 function panneauChoix() {
   const p = ouvrirPanneau('Choisis ton peuple');
   p.appendChild(aide('Tu as ' + etat.scores[MOI].pieces + ' 🪙. Chaque combinaison sautée coûte 1 pièce, posée dessus.'));
+  ajouterConseil(p, 'Dans le doute, prends celui qui est conseillé : plus de pions, c’est plus de régions, donc plus de pièces.');
   p.appendChild(blocFile(true));
 }
 
@@ -1396,6 +1445,7 @@ function panneauConquete() {
   p.appendChild(blocMonPeuple());
   const pouvoir = actif ? actif.pouvoir : '';
   const premiere = actif && !etat.regions.some(reg => reg.p === actif.id);
+  ajouterConseil(p, conseilConquete(premiere));
   if (selection != null) {
     p.appendChild(ficheRegion(selection));
     const reg = etat.regions[selection];
@@ -1478,6 +1528,7 @@ function panneauRedeploiement() {
   cm.className = 'compteur-main';
   cm.innerHTML = miennes.length ? 'En main : <b>' + reserve + '</b> pion' + (reserve > 1 ? 's' : '') : 'Aucune région : tes pions restent en main.';
   p.appendChild(cm);
+  if (reserve > 0 && miennes.length) ajouterConseil(p, 'Tes pions défendent : une région à 1 pion se prend facilement. Pressé ? « Répartir et valider » s’en occupe.');
   if (selection != null && repart[selection] != null) {
     p.appendChild(ficheRegion(selection));
     const rr = document.createElement('div');
@@ -1544,7 +1595,10 @@ function panneauRedeploiement() {
   const r = rangee();
   r.style.marginTop = '6px';
   if (reserve > 0 && miennes.length) r.appendChild(bouton('Répartir le reste', 'sombre', () => { repartirReste(); rafraichir(); }));
-  const valider = bouton('Valider et marquer', 'gros', () => {
+  // Un seul appui suffit : les pions pas encore placés sont répartis entre mes régions.
+  const aRepartir = reserve > 0 && miennes.length > 0;
+  const valider = bouton(aRepartir ? 'Répartir et valider' : 'Valider et marquer', 'gros', () => {
+    if (aRepartir) repartirReste();
     const m = { type: 'sw_redeployer', pions: {} };
     Object.entries(repart).forEach(([k, v]) => { m.pions[k] = v; });
     if (choixFin.fortin != null) m.fortin = choixFin.fortin;
@@ -1555,7 +1609,6 @@ function panneauRedeploiement() {
     if (choixFin.declin) m.declin = true;
     agir(m);
   });
-  valider.disabled = reserve > 0 && miennes.length > 0;
   r.appendChild(valider);
   p.appendChild(r);
 }
@@ -1693,11 +1746,12 @@ let vitesseChoisie = null;     // null : conseillée selon le nombre de joueurs
 let toursChoisis = null;       // null : ceux de la vitesse
 let aleatoireChoisi = false;
 let vengeanceChoisie = false;
+let decouverteChoisie = false;
 function vitesseConseillee(n) { return n >= 7 ? 'flash' : 'soiree'; }
 
 function messageDemarrer() {
   const n = (etat ? etat.joueurs.length : salon.joueurs.length) || 2;
-  const m = { type: 'sw_demarrer', vitesse: vitesseChoisie || vitesseConseillee(n), aleatoire: aleatoireChoisi, vengeance: vengeanceChoisie };
+  const m = { type: 'sw_demarrer', vitesse: vitesseChoisie || vitesseConseillee(n), aleatoire: aleatoireChoisi, decouverte: decouverteChoisie, vengeance: vengeanceChoisie };
   // Sans choix de l'hôte, le serveur prend le nombre de tours conseillé pour ce nombre de joueurs
   if (toursChoisis) m.tours = toursChoisis;
   return m;
@@ -1767,14 +1821,19 @@ function blocReglage(n) {
   const caseA = document.createElement('label');
   caseA.className = 'case';
   const a = document.createElement('input'); a.type = 'checkbox'; a.checked = aleatoireChoisi;
-  a.addEventListener('change', () => { aleatoireChoisi = a.checked; });
+  a.addEventListener('change', () => { aleatoireChoisi = a.checked; if (a.checked) decouverteChoisie = dc.checked = false; });
   caseA.append(a, document.createTextNode(' 🎲 Partie aléatoire (12 races, 15 pouvoirs)'));
   const caseV = document.createElement('label');
   caseV.className = 'case';
   const vg = document.createElement('input'); vg.type = 'checkbox'; vg.checked = vengeanceChoisie;
   vg.addEventListener('change', () => { vengeanceChoisie = vg.checked; });
   caseV.append(vg, document.createTextNode(' 😤 Vengeance'));
-  r2.append(caseA, caseV);
+  const caseD = document.createElement('label');
+  caseD.className = 'case';
+  const dc = document.createElement('input'); dc.type = 'checkbox'; dc.checked = decouverteChoisie;
+  dc.addEventListener('change', () => { decouverteChoisie = dc.checked; if (dc.checked) aleatoireChoisi = a.checked = false; });
+  caseD.append(dc, document.createTextNode(' 🎓 Partie découverte (peuples simples, pour débuter)'));
+  r2.append(caseD, caseA, caseV);
   d.appendChild(r2);
   if (n >= 7 && !vitesseChoisie) d.appendChild(aide('À ' + n + ' joueurs, Flash est conseillé : l’attente entre deux tours reste courte.'));
   return d;
@@ -1843,6 +1902,7 @@ window.royaumesEssai = {
     return { x: (v.x + 1) / 2 * window.innerWidth, y: (1 - v.y) / 2 * window.innerHeight };
   },
   etat: () => etat,
+  catalogue: () => cata,
   moi: () => MOI,
 };
 lisserScene(scene);
