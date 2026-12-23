@@ -1268,7 +1268,7 @@ function panneauFin(etat) {
 function panneauSpectateur(etat) {
   const p = ouvrirPanneau('Spectateur');
   if (etat.question && etat.phase !== 'fin') p.appendChild(blocQuestion(etat.question));
-  p.appendChild(aide('La partie a commencé sans toi : tu la suis en direct, et tu t’assois à la suivante.'));
+  p.appendChild(aide('La table est complète : tu suis la partie en direct. Une place se libère quand quelqu’un part.'));
   const r = rangee();
   r.appendChild(bouton('Quitter le salon', 'sombre', salon.quitter));
   p.appendChild(r);
@@ -1347,7 +1347,7 @@ const salon = creerSalon({
     invite: 'En attente du créateur du salon (il choisit les catégories)...',
   },
   deconnecte: 'Ta place est gardée ; en attendant, la table avance sans toi. Reconnecte-toi pour la reprendre.',
-  qrEnPartie: 'Partie en cours : celui qui rejoint regarde et entre à la partie suivante. Pour quelqu’un qui s’est fait couper, ce lien lui rend sa place.',
+  qrEnPartie: 'Partie en cours : celui qui rejoint joue tout de suite. Pour quelqu’un qui s’est fait couper, ce lien lui rend sa place.',
 });
 
 // =====================================================================
