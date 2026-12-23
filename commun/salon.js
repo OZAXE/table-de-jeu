@@ -123,6 +123,8 @@ export function creerSalon(o) {
     erreur() { rappeler('Erreur de connexion au serveur'); },
   });
 
+  Soiree.envoyerTable = lien.envoyer;
+
   function seConnecter() {
     Soiree.memoriser(code, serveur);
     if (!jeton) {

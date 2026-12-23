@@ -61,6 +61,8 @@ Chaque page doit donc transmettre les options de `Soiree.lancer` à son message 
 
 « Changer de jeu » (`commun/changer.js`, posé par `soiree.js` sous ou à côté de « Règles ») : la liste des jeux qui vont au nombre
 de présents (`jeux` de `/soiree/{code}`). Choisir ouvre la salle d'attente du jeu (`&changer=1` : pas de « Ta table joue à… »).
+« Faire voter la table » dans la même feuille : trois jeux tirés par le serveur (`vote.py`), un vote par téléphone, la salle d'attente du gagnant
+s'ouvre chez tous. La page donne son envoi par `Soiree.envoyerTable`.
 `Soiree.suivreAbsents(element)` : dans la salle d'attente, qui est dans la soirée sans être à table.
 
 Serveur endormi (plan gratuit Render, 30 à 60 s de réveil) : `soiree.js` sonne le serveur

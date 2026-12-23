@@ -3,6 +3,10 @@
 // ouvre sa salle d'attente ; la partie en cours n'est remplacée que si
 // quelqu'un le lance, et après confirmation (Soiree.lancer).
 //
+// « Faire voter la table » : le serveur (vote.py) tire trois jeux, chacun vote sur
+// son téléphone (Changer.vote reçoit ses messages « vote_… »), et la salle d'attente
+// du gagnant s'ouvre chez tout le monde.
+//
 // Posé par commun/soiree.js à la connexion d'une page de jeu : Changer.poser(jeu).
 // Script classique, exposé en window.Changer.
 (function () {
@@ -26,6 +30,11 @@
     .changer-feuille button { border: 0 !important; border-radius: 0 !important; box-shadow: none !important; cursor: pointer; min-height: 48px; text-align: left;
       padding: 10px 12px !important; background: #161413 !important; color: #fffaf0 !important; font: 400 23px/1.05 'League Gothic', 'Arial Narrow', Impact, sans-serif !important; }
     .changer-feuille .grille { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .changer-feuille .voter { width: 100%; margin-bottom: 12px; text-align: center; background: #ff5232 !important; color: #161413 !important; }
+    .changer-feuille .grille.vote { grid-template-columns: 1fr; }
+    .changer-feuille .grille.vote button { min-height: 58px; font-size: 28px !important; display: flex; justify-content: space-between; align-items: center; }
+    .changer-feuille .grille.vote button.continuer { background: #d8cfc4 !important; color: #161413 !important; }
+    .changer-feuille .grille.vote button.choisi { background: #ffcf24 !important; color: #161413 !important; }
     .changer-feuille .pied { display: flex; gap: 8px; margin-top: 12px; }
     .changer-feuille .pied button { flex: 1; text-align: center; background: #d8cfc4 !important; color: #161413 !important; }
     @media (min-width: 761px) { .changer-voile { align-items: center; } }
@@ -71,26 +80,101 @@
     }
   }
 
+  const el = (balise, texte, classe) => {
+    const e = document.createElement(balise);
+    if (balise === 'button') e.type = 'button';
+    if (texte) e.textContent = texte;
+    if (classe) e.className = classe;
+    return e;
+  };
+  function ouvrirFeuille(titre) {
+    const voile = el('div', '', 'changer-voile'), feuille = el('div', '', 'changer-feuille');
+    feuille.setAttribute('role', 'dialog');
+    feuille.setAttribute('aria-label', titre);
+    voile.addEventListener('click', (e) => { if (e.target === voile) voile.remove(); });
+    voile.appendChild(feuille);
+    document.body.appendChild(voile);
+    return { voile, feuille };
+  }
+
+  // --- Le vote ---
+  let vote = null;      // { msg, fin, choix, voile, compte, minuteur }
+  function recevoirVote(msg) {
+    if (msg.type === 'vote_refus') { annoncer('Pas de vote', msg.message); return; }
+    if (msg.type === 'vote_ouvert') {
+      const dejaVote = vote && vote.msg.id === msg.id ? vote.choix : null;
+      fermerVote();
+      vote = { msg, fin: Date.now() + msg.secondes * 1000, choix: dejaVote };
+      montrerVote();
+      return;
+    }
+    if ((!vote || msg.id !== vote.msg.id) && !msg.gagnant) return;
+    if (msg.type === 'vote_etat') { vote.msg.voix = msg.voix; vote.msg.votants = msg.votants; compter(); return; }
+    // vote_fin
+    const continuer = vote && vote.msg.continuer;
+    fermerVote();
+    if (msg.gagnant) {
+      const n = msg.voix[msg.gagnant] || 0;
+      annoncer(msg.titre + ' !', 'Choisi par ' + n + ' voix. On y va…');
+      const s = Soiree.actuelle();
+      setTimeout(() => { location.href = Soiree.lienJeu(msg.gagnant, s && s.table) + '&changer=1'; }, 2200);
+    } else if (msg.raison !== 'annule') {
+      annoncer(continuer ? 'On continue' : 'Pas de changement',
+        msg.raison === 'personne' ? 'Personne n’a voté.' : msg.raison === 'participation' ? 'Moins de la moitié de la table a voté.' : 'La table préfère finir la partie.');
+    }
+  }
+  function annoncer(gros, petit) { Soiree.annonce(gros, petit, { duree: 2.4 }); }
+  function fermerVote() {
+    if (!vote) return;
+    clearInterval(vote.minuteur);
+    if (vote.voile) vote.voile.remove();
+    vote = null;
+  }
+  function montrerVote() {
+    const v = vote;
+    // Mini-jeu de La Tournée au doigt et au chrono : la question attend qu'il soit fini.
+    if (document.querySelector('#calque-minijeu.ouvert')) {
+      setTimeout(() => { if (vote === v && Date.now() < v.fin) montrerVote(); }, 1000);
+      return;
+    }
+    document.querySelectorAll('.changer-voile').forEach((x) => x.remove());
+    const { voile, feuille } = ouvrirFeuille('Voter pour le jeu suivant');
+    v.voile = voile;
+    feuille.append(el('h2', 'On joue à quoi ?'),
+      el('p', v.msg.par + ' demande un vote.' + (v.msg.continuer ? ' Si un jeu gagne, la partie de ' + v.msg.titre + ' s’arrête.' : '')));
+    const grille = el('div', '', 'grille vote');
+    const ajouter = (id, texte, classe) => {
+      const b = el('button', texte, classe);
+      b.dataset.vote = id;
+      if (v.choix === id) b.classList.add('choisi');
+      b.addEventListener('click', () => {
+        v.choix = id;
+        grille.querySelectorAll('button').forEach((x) => x.classList.toggle('choisi', x === b));
+        Soiree.envoyerTable({ type: 'vote_voter', id: v.msg.id, choix: id });
+      });
+      grille.appendChild(b);
+    };
+    v.msg.choix.forEach((c) => ajouter(c.jeu, ((Soiree.JEUX[c.jeu] || {}).icone || '🎲') + ' ' + c.titre));
+    if (v.msg.continuer) ajouter('continuer', '✋ On continue ' + v.msg.titre, 'continuer');
+    v.compte = el('p');
+    v.compte.style.margin = '12px 0 0';
+    feuille.append(grille, v.compte);
+    v.minuteur = setInterval(compter, 500);
+    compter();
+    try { if (navigator.vibrate) navigator.vibrate(150); } catch (e) { /* pas de vibreur */ }
+  }
+  function compter() {
+    if (!vote || !vote.compte) return;
+    const s = Math.max(0, Math.ceil((vote.fin - Date.now()) / 1000));
+    vote.compte.textContent = vote.msg.voix + ' sur ' + vote.msg.votants + (vote.msg.voix > 1 ? ' ont voté' : ' a voté') + ' · encore ' + s + ' s';
+    if (Date.now() > vote.fin + 4000) fermerVote();      // connexion coupée : la fin n'est pas arrivée
+  }
+
   async function ouvrir() {
     const s = Soiree.actuelle();
     if (!s || document.querySelector('.changer-voile')) return;
-    const voile = document.createElement('div');
-    voile.className = 'changer-voile';
-    const feuille = document.createElement('div');
-    feuille.className = 'changer-feuille';
-    feuille.setAttribute('role', 'dialog');
-    feuille.setAttribute('aria-label', 'Changer de jeu');
+    const { voile, feuille } = ouvrirFeuille('Changer de jeu');
     const fermer = () => voile.remove();
-    voile.addEventListener('click', (e) => { if (e.target === voile) fermer(); });
-    voile.appendChild(feuille);
-    document.body.appendChild(voile);
-
-    const el = (balise, texte, classe) => {
-      const e = document.createElement(balise);
-      if (texte) e.textContent = texte;
-      if (classe) e.className = classe;
-      return e;
-    };
     const dessiner = (info) => {
       feuille.textContent = '';
       feuille.appendChild(el('h2', 'Changer de jeu'));
@@ -100,10 +184,14 @@
       const jeux = Object.keys(Soiree.JEUX).filter((j) => j !== jeuPage && (!n || !bornes[j] || (n >= bornes[j][0] && n <= bornes[j][1])));
       feuille.appendChild(el('p', (n && info.jeux ? 'Les jeux qui vont à ' + n + '. ' : '') +
         'Tu ouvres la salle d’attente du jeu : la partie en cours continue tant que personne ne le lance.'));
+      if (table && info.jeux && (table.joueurs || []).length > 1 && Soiree.envoyerTable) {
+        const voter = el('button', '🗳️ Faire voter la table (3 jeux au hasard)', 'voter');
+        voter.addEventListener('click', () => { fermer(); Soiree.envoyerTable({ type: 'vote_proposer' }); });
+        feuille.appendChild(voter);
+      }
       const grille = el('div', '', 'grille');
       jeux.forEach((j) => {
         const b = el('button', Soiree.JEUX[j].icone + ' ' + Soiree.JEUX[j].titre);
-        b.type = 'button';
         b.dataset.jeu = j;
         b.addEventListener('click', () => { location.href = Soiree.lienJeu(j, s.table) + '&changer=1'; });
         grille.appendChild(b);
@@ -111,7 +199,6 @@
       feuille.appendChild(grille);
       const pied = el('div', '', 'pied');
       const accueil = el('button', 'Accueil'), rester = el('button', 'Rester ici');
-      accueil.type = rester.type = 'button';
       accueil.addEventListener('click', () => { location.href = 'index.html'; });
       rester.addEventListener('click', fermer);
       pied.append(accueil, rester);
@@ -123,5 +210,5 @@
     dessiner(info);
   }
 
-  window.Changer = { poser };
+  window.Changer = { poser, vote: recevoirVote };
 })();

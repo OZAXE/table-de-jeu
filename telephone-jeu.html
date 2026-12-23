@@ -1056,6 +1056,8 @@ const lien = creerLien({
   abandon: ecranDeconnecte,
 });
 
+Soiree.envoyerTable = lien.envoyer;
+
 function seConnecter() {
   Soiree.memoriser(codeSalon, serveurChoisi);
   const s = lireLocal('telephone.session', null);

@@ -575,6 +575,9 @@
 
     // --- Dans une page de jeu ---
 
+    // Envoi vers la table, donné par la page (commun/salon.js) : sert au vote pour le jeu suivant.
+    envoyerTable: null,
+
     // À appeler sur chaque message du serveur, avant le jeu. Renvoie vrai si
     // le message concernait la soirée (le jeu n'a alors rien à en faire).
     traiterMessage(msg, jeuPage) {
@@ -585,6 +588,12 @@
       suivrePartie(msg, jeuPage);
       if (suivreInactif(msg)) return true;
       if (msg.type === 'soiree_alerte') { recevoirAlerte(msg); return true; }
+      if (/^vote_(ouvert|etat|fin|refus)$/.test(msg.type)) {
+        // Un vote a fait changer de jeu : la partie s'arrête exprès, elle n'est pas perdue.
+        if (msg.gagnant) { clearTimeout(partiePerdue); partieVue = false; }
+        chargerChanger(() => Changer.vote(msg));
+        return true;
+      }
       if (msg.type === 'salon_jeu') {
         if (msg.jeu === jeuPage) { cacherBandeau(); return true; }
         const titre = msg.titre || (JEUX[msg.jeu] || {}).titre || 'un autre jeu';
@@ -1014,13 +1023,15 @@
     document.head.appendChild(sc);
   }
   // Le bouton « Changer de jeu » (commun/changer.js), dans les pages de jeu seulement.
-  function chargerChanger() {
-    if (window.Changer) { Changer.poser(jeuDeLaPage); return; }
-    if (!ICI || document.getElementById('script-changer')) return;
+  let suitesChanger = null;      // à faire une fois le script chargé
+  function chargerChanger(suite) {
+    if (window.Changer) { Changer.poser(jeuDeLaPage); if (suite) suite(); return; }
+    if (!ICI) return;
+    if (suitesChanger) { if (suite) suitesChanger.push(suite); return; }
+    suitesChanger = suite ? [suite] : [];
     const sc = document.createElement('script');
-    sc.id = 'script-changer';
     sc.src = ICI.replace(/soiree\.js(\?.*)?$/, 'changer.js');
-    sc.onload = () => Changer.poser(jeuDeLaPage);
+    sc.onload = () => { Changer.poser(jeuDeLaPage); suitesChanger.forEach((f) => f()); };
     document.head.appendChild(sc);
   }
   // Le profil du joueur (commun/profil.js) : son signe de vie, sur toutes les
