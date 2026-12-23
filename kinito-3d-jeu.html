@@ -1087,6 +1087,7 @@ const serveur = {
   finManche(indexPerdant, menteur, message, gorgees, scoreReel, scoreBase) {
     const e = this.etat;
     gorgees = appliquerDifficulte(e, gorgees);
+    const annonceur = e.joueur_courant, accusateur = this.joueurSuivant(annonceur);
     e.joueur_courant = this.joueurSuivant(indexPerdant);
     e.phase = 'resultat';
     this.diffuser({
@@ -1094,6 +1095,8 @@ const serveur = {
       perdant: this.noms[indexPerdant],
       index_perdant: indexPerdant,
       menteur, message,
+      index_annonceur: annonceur,
+      index_accusateur: accusateur,
       gorgees,                 // null = cul sec (cas du 21)
       score_reel: scoreReel,   // null si on ne révèle pas
       score_base: scoreBase,
@@ -1207,9 +1210,11 @@ function clientRecevoir(msg) {
         const l = libelleScore(annonce);
         quandLibre(() => afficherAnnonce3D(l.n, msg.annonceur + (l.sub ? ' · ' + l.sub : ''), '#ffdca0', 1.4));
       }
-      if (msg.index_reacteur !== MOI) {
-        elRappel.textContent = `${msg.annonceur} annonce à ${msg.reacteur}…`;
-      }
+      // Le bandeau ne dit plus le score à battre : « Moins » demande justement
+      // de s'en souvenir. Dans la file, sinon l'état d'avant le réécrirait.
+      quandLibre(() => {
+        elRappel.textContent = msg.index_reacteur === MOI ? 'À toi de répondre.' : `${msg.annonceur} annonce à ${msg.reacteur}…`;
+      });
       break;
     }
 
@@ -1244,6 +1249,7 @@ function clientRecevoir(msg) {
     }
 
     case 'fin_manche':
+      devoiler(msg);
       quandLibre(() => panneauResultat(msg));
       break;
 
@@ -1285,7 +1291,7 @@ function appliquerEtat(etat) {
 
   if (etat.message) elMessage.textContent = etat.message;
   const sensTxt = etat.sens === 1 ? '↻ horaire' : '↺ anti-horaire';
-  const prec = etat.premiere_annonce ? 'aucune annonce à battre' : `à battre : ${etat.annonce_precedente}`;
+  const prec = etat.phase === 'reaction' ? 'réponse attendue' : etat.premiere_annonce ? 'aucune annonce à battre' : `à battre : ${etat.annonce_precedente}`;
   const diff = etat.difficulte ? ` · ${etat.difficulte}` : '';
   elRappel.textContent = `${sensTxt} · ${prec}${diff}`;
 
@@ -1490,6 +1496,53 @@ function panneauMoins(annonceur) {
   r.className = 'rangee';
   r.appendChild(bouton('← Retour', 'sombre', () => panneauReaction(annonceur, false)));
   p.appendChild(r);
+}
+
+// Après un « Menteur ! », tout le monde voit les dés : le gobelet vient au
+// centre, s'ouvre, puis le verdict s'affiche en grand. Le serveur retarde
+// l'écran de résultat d'autant (DELAI_REVELATION).
+function devoiler(msg) {
+  if (msg.score_reel === null || msg.score_reel === undefined || msg.index_annonceur === undefined) return;
+  if (JSON.stringify(msg) === resultatCompte) return;   // même résultat renvoyé après une coupure
+  const moiAnnonce = msg.index_annonceur === MOI, moiAccuse = msg.index_accusateur === MOI;
+  const nom = i => (sieges[i] ? sieges[i].nom : '');
+  const nomAnnonceur = nom(msg.index_annonceur), nomAccusateur = nom(msg.index_accusateur);
+  const concerne = moiAnnonce || moiAccuse;
+  quandLibre(() => {
+    cacherPanneau();
+    elMessage.textContent = 'Menteur !';
+    elRappel.textContent = '';
+    afficherAnnonce3D('MENTEUR !', moiAccuse ? 'Tu accuses ' + nomAnnonceur
+      : nomAccusateur + (moiAnnonce ? ' t’accuse' : ' accuse ' + nomAnnonceur), '#ff6b8a', 1.4);
+    montrerDes(false);
+    gobeletObjectif.set(0, 0, 0);
+    regardeDedans = true;
+    camObjectifPos = new THREE.Vector3(0, GLASS_BOTTOM_Y + GLASS_HEIGHT + 0.95, 0.2);
+    camObjectifCible = new THREE.Vector3(0, FLOOR_Y, 0);
+  });
+  quandLibre(() => poserDes(desDuScore(msg.score_reel)), 700);
+  quandLibre(() => {
+    const vrai = msg.score_reel === msg.score_base;
+    const l = libelleScore(msg.score_reel);
+    Soiree.annonce(vrai ? 'VRAI' : 'MENSONGE', vrai
+      ? 'C’était bien ' + l.n + ' : ' + (moiAccuse ? 'tu bois' : nomAccusateur + ' boit')
+      : 'C’était ' + l.n + ', pas ' + msg.score_base + ' : ' + (moiAnnonce ? 'tu bois' : nomAnnonceur + ' boit'),
+    { couleur: vrai ? '#5dffa0' : '#ff4d6a', duree: 2.2, flash: true,
+      vibrer: concerne && (!navigator.userActivation || navigator.userActivation.hasBeenActive) ? [120, 60, 120] : null });
+  }, 700);
+  quandLibre(vueTable, 1900);
+}
+
+// Les dés déjà posés sur leur score, sans les relancer.
+function poserDes(valeurs) {
+  des.forEach((d, i) => {
+    d.valeurImposee = valeurs[i];
+    d.mesh.position.set(i ? 0.09 : -0.09, FLOOR_Y + d.radius, i ? -0.03 : 0.03);
+    demarrerSnap(d);
+    d.mesh.quaternion.copy(d.targetQuat);
+    d.done = true;
+  });
+  montrerDes(true);
 }
 
 function panneauResultat(msg) {
