@@ -647,10 +647,8 @@
   // en cours n'est pas dérangée. Fermer le calque le cache sans le détruire,
   // pour garder la connexion et l'état.
   const PARALLELES = {
-    enquete: { icone: '🔍', titre: 'l\'enquête', page: 'enquete.html?dans=1', haut: '42%', fond: '#1a0b0e',
-      bord: 'rgba(201,162,74,.5)', teinte: 'rgba(26,11,14,.88)', texte: '#f3e6cf', message: 'enquete' },
-    bingo: { icone: '🎯', titre: 'le bingo', page: 'bingo.html?dans=1', haut: 'calc(42% + 52px)', fond: '#050a14',
-      bord: 'rgba(52,211,153,.55)', teinte: 'rgba(5,10,20,.9)', texte: '#d1fae5', message: null },
+    enquete: { icone: '🔍', titre: 'l\'enquête', page: 'enquete.html?dans=1', haut: '42%', couleur: '#ff5232', message: 'enquete' },
+    bingo: { icone: '🎯', titre: 'le bingo', page: 'bingo.html?dans=1', haut: 'calc(42% + 52px)', couleur: '#ff9fc6', message: null },
   };
   const calques = {};
   function boutonParallele(cle) {
@@ -661,9 +659,10 @@
     b.type = 'button';
     b.setAttribute('aria-label', 'Ouvrir ' + p.titre);
     b.textContent = p.icone;
-    b.style.cssText = 'position:fixed;left:0;top:' + p.haut + ';z-index:99990;border:1px solid ' + p.bord + ';' +
-      'border-left:0;border-radius:0 14px 14px 0;padding:10px 9px 10px 7px;font-size:20px;line-height:1;' +
-      'background:' + p.teinte + ';color:' + p.texte + ';cursor:pointer;box-shadow:0 6px 18px rgba(0,0,0,.4)';
+    // !important : les boutons des jeux 3D ont leur propre style imposé (da/affiche.css).
+    b.style.cssText = 'position:fixed;left:0;top:' + p.haut + ';z-index:99990;border:0 !important;' +
+      'padding:10px 9px 10px 7px !important;min-height:0;font-size:20px !important;line-height:1 !important;' +
+      'background:' + p.couleur + ' !important;color:#161413 !important;cursor:pointer;box-shadow:0 6px 18px rgba(0,0,0,.4) !important';
     b.addEventListener('click', () => ouvrirParallele(cle));
     document.body.appendChild(b);
   }
@@ -672,12 +671,12 @@
     let calque = calques[cle];
     if (!calque) {
       calque = calques[cle] = document.createElement('div');
-      calque.style.cssText = 'position:fixed;inset:0;z-index:99995;background:' + p.fond + ';display:flex;flex-direction:column';
+      calque.style.cssText = 'position:fixed;inset:0;z-index:99995;background:#161413;display:flex;flex-direction:column';
       const fermer = document.createElement('button');
       fermer.type = 'button';
       fermer.textContent = '✕ Retour au jeu';
-      fermer.style.cssText = 'align-self:flex-end;margin:max(10px, env(safe-area-inset-top)) 12px 0 0;border:1px solid ' + p.bord + ';' +
-        'border-radius:999px;padding:8px 14px;background:rgba(255,255,255,.08);color:' + p.texte + ';font:600 14px Outfit, system-ui, sans-serif;cursor:pointer';
+      fermer.style.cssText = 'align-self:flex-end;margin:max(10px, env(safe-area-inset-top)) 12px 0 0;border:0 !important;' +
+        'padding:11px 14px 8px !important;min-height:0;background:#fffaf0 !important;color:#161413 !important;font:400 20px/1 ' + POLICE_TITRE + ' !important;cursor:pointer';
       const cadre = document.createElement('iframe');
       fermer.addEventListener('click', () => {
         calque.style.display = 'none';
