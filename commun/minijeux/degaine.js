@@ -1,11 +1,12 @@
 // Dégaine : touche l'écran dès que « TCHIN ! » s'affiche. 3 manches.
 // Score = somme des temps de réaction en millisecondes (le plus bas gagne).
-// Trop tôt : 1 000 ms pour la manche (2 faux départs : 1 gorgée). Rien au bout de 2 s : 2 000 ms.
+// Trop tôt : 1 000 ms pour la manche (2 faux départs : 1 gorgée), 2 000 en duel. Rien au bout de 2 s : 2 000 ms.
 import { aleatoire, creerToile, boucle, bandeau, texteCentre } from './outils.js';
 
-const MANCHES = 3, TROP_TOT = 1000, TROP_TARD = 2000;
+const TROP_TOT = 1000, TROP_TARD = 2000;
 
-export function jouer({ hote, graine, duree, rapporter }) {
+export function jouer({ hote, graine, duree, court = false, rapporter }) {
+  const MANCHES = court ? 1 : 3;
   const rng = aleatoire(graine);
   const attentes = Array.from({ length: MANCHES }, () => 1.3 + rng() * 2.4);
   const toile = creerToile(hote);
@@ -29,7 +30,7 @@ export function jouer({ hote, graine, duree, rapporter }) {
   };
   const toucher = (e) => {
     e.preventDefault();
-    if (etape === 'attente') { fauxDeparts++; suivante(TROP_TOT, fauxDeparts >= 2 ? 'Encore trop tôt ! 🍺 1 gorgée' : 'Trop tôt ! +1 000 ms'); }
+    if (etape === 'attente') { fauxDeparts++; suivante(court ? TROP_TARD : TROP_TOT, fauxDeparts >= 2 ? 'Encore trop tôt ! 🍺 1 gorgée' : court ? 'Trop tôt !' : 'Trop tôt ! +1 000 ms'); }
     else if (etape === 'signal') {
       const ms = Math.round((performance.now() - signal));
       suivante(ms, ms + ' ms');
@@ -47,7 +48,7 @@ export function jouer({ hote, graine, duree, rapporter }) {
 
     ctx.fillStyle = etape === 'signal' ? '#1f7a3e' : '#2a1216';
     ctx.fillRect(0, 0, l, h);
-    bandeau(ctx, l, 'Dégaine · manche ' + Math.min(manche + 1, MANCHES) + ' / ' + MANCHES, duree - t, duree);
+    bandeau(ctx, l, court ? 'Dégaine' : 'Dégaine · manche ' + Math.min(manche + 1, MANCHES) + ' / ' + MANCHES, duree - t, duree);
     if (etape === 'attente') {
       texteCentre(ctx, 'Attends…', l / 2, h * 0.45, 46, '#e0c8b4');
       texteCentre(ctx, 'Touche dès que ça trinque', l / 2, h * 0.45 + 50, 18, '#a08a7a', 600);

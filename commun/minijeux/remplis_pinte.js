@@ -2,9 +2,8 @@
 // 3 pintes, chacune sur 100 (écart au trait), 0 si ça déborde.
 import { aleatoire, creerToile, boucle, bandeau, texteCentre } from './outils.js';
 
-const PINTES = 3;
-
-export function jouer({ hote, graine, duree, rapporter }) {
+export function jouer({ hote, graine, duree, court = false, rapporter }) {
+  const PINTES = court ? 1 : 3;
   const rng = aleatoire(graine);
   const cibles = Array.from({ length: PINTES }, () => 0.55 + rng() * 0.33);
   const vitesses = [0.28, 0.36, 0.46].map(v => v * (0.9 + rng() * 0.2));

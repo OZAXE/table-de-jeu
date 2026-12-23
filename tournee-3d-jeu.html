@@ -157,6 +157,10 @@
   .rayon button { text-align: left; display: flex; justify-content: space-between; gap: 10px; align-items: center; }
   .rayon button small { display: block; font-size: 12px; opacity: 0.8; font-weight: 400; }
   .rayon .prix { white-space: nowrap; font-weight: 700; }
+  .rangee.cibles button { border-width: 3px; border-style: solid; }
+  .face-a-face { display: flex; align-items: center; justify-content: center; gap: 12px; margin: 6px 0 10px; font-size: 20px; font-weight: 700; color: var(--texte); }
+  .face-a-face > span { padding: 6px 14px; border-radius: 12px; border: 3px solid var(--bord); }
+  .face-a-face small { display: block; font-size: 13px; font-weight: 400; color: var(--texte-doux); }
   .cache { display: none !important; }
   .note { font-size: 12px; margin-top: 10px; }
   .alerte { font-size: 13px; color: #e0a05a; margin-top: 8px; }
@@ -259,10 +263,10 @@
       <tr><td>🏁 Départ</td><td>Passer dessus rapporte <span class="accent">5 pièces</span>.</td></tr>
       <tr><td>🪙 Pièces</td><td>+3 pièces (double pendant la happy hour).</td></tr>
       <tr><td>🍺 Piège</td><td>Des pièces perdues et des gorgées (plus à la Cave).</td></tr>
-      <tr><td>🍻 Tournée</td><td>Tu <span class="accent">distribues des gorgées</span>.</td></tr>
+      <tr><td>🍻 Tournée</td><td>Tu <span class="accent">distribues des gorgées</span> : tu choisis qui boit.</td></tr>
       <tr><td>❓ Événement</td><td>Une surprise : pourboire, pickpocket, raccourci vers la capsule…</td></tr>
       <tr><td>🍀 Chance</td><td>Jackpot, poche trouée, échange de place…</td></tr>
-      <tr><td>⚔️ Duel</td><td>Contre un joueur au hasard : le gagnant prend 5 pièces (une capsule à la Cave), le perdant boit.</td></tr>
+      <tr><td>⚔️ Duel</td><td>Contre un joueur au hasard : un jeu très court, <span class="accent">chacun sur son téléphone</span>. Le gagnant prend 5 pièces (une capsule à la Cave), le perdant boit. Égalité : rien ne se passe.</td></tr>
       <tr><td>🕳️ Trappe</td><td>Tu ressors par l'autre trappe.</td></tr>
       <tr><td>🎁 Objet</td><td>Un objet gratuit (poches pleines : +5 pièces).</td></tr>
       <tr><td>🛒 Boutique</td><td>Passer devant ouvre la boutique.</td></tr>
@@ -802,15 +806,14 @@ function texteEffet(e) {
   if (e.type === 'capsule_ratee') return ['Il manque ' + e.manque + ' 🪙', '#ff9a8a'];
   if (e.type === 'pieces') return ['+' + e.pieces + ' 🪙', '#8ab8ff'];
   if (e.type === 'piege') return [e.pieces + ' 🪙' + (e.boit ? ' · 🍺 ' + e.boit : ''), '#ff8a8a'];
-  if (e.type === 'tournee') return ['🍻 Distribue ' + e.distribue, '#8affb0'];
+  if (e.type === 'tournee') return [e.cible === undefined ? '🍻 Distribue ' + e.distribue : '🍻 ' + prenom(e.cible) + ' boit ' + e.distribue, '#8affb0'];
   if (e.type === 'evenement' || e.type === 'chance') {
     let t = (e.type === 'chance' ? '🍀 ' : '❓ ') + (TITRES_EVENEMENTS[e.id] || 'Surprise');
     if (e.id === 'vol_capsule') t += e.rate ? ' (personne à voler)' : ' : 🏆 de ' + prenom(e.victime);
     return [t, e.type === 'chance' ? '#b8ff8a' : '#d9a6ff'];
   }
   if (e.type === 'duel') {
-    const gain = e.capsules ? '🏆 1' : (e.pieces || 0) + ' 🪙';
-    return ['⚔️ ' + prenom(e.gagnant) + ' gagne ' + gain + ' · 🍺 ' + prenom(e.perdant), '#ffb070'];
+    return ['⚔️ Duel contre ' + prenom(e.adversaire), '#ffb070'];
   }
   if (e.type === 'trappe') return ['🕳️ Trappe !', '#b8a6ff'];
   if (e.type === 'videur') return ['🕶️ Le videur te sort ! 🍺 ' + e.boit, '#ff6a6a'];
@@ -876,7 +879,8 @@ function animerDeplacements(etat, instantane) {
         if (e.vers !== undefined) sautVers(i, e.vers, e.type === 'transport' ? 1.2 : 0.4);
         // Échange de place : l'autre joueur prend la case qu'on quitte.
         if (e.avec !== undefined && pions[e.avec]) sautVers(e.avec, ancienne, 0.4);
-        if (e.boit) encaisser(e.perdant !== undefined ? e.perdant : i);
+        if (e.boit) encaisser(i);
+        if (e.cible !== undefined) encaisser(e.cible);
       });
       t += 0.6 * v;
     });
@@ -1189,8 +1193,8 @@ function clientRecevoir(msg) {
       break;
     case 'tr_etat':
       msg.recu = Date.now();
-      // Mini-jeu et boutique ont un temps compté : les pions finissent leur trajet d'un coup.
-      quandLibre(() => appliquerEtat(msg), 0, msg.phase === 'minijeu' || msg.phase === 'boutique');
+      // Mini-jeu, duel et boutique ont un temps compté : les pions finissent leur trajet d'un coup.
+      quandLibre(() => appliquerEtat(msg), 0, ['minijeu', 'boutique', 'distribution', 'duel'].includes(msg.phase));
       break;
     case 'tr_de':
       // Le dé de chacun s'affiche tout de suite au-dessus de sa place.
@@ -1215,10 +1219,21 @@ function clientRecevoir(msg) {
     case 'tr_achat':
       if (msg.index !== MOI && etatCourant) elRappel.textContent = prenom(msg.index) + (msg.objet ? ' achète ' + nomObjet(msg.objet) : ' ne prend rien') + '.';
       break;
+    case 'tr_distribution': {
+      const pour = compterCibles(msg.cibles);
+      const boit = pour.get(MOI);
+      const detail = [...pour].map(([k, n]) => (k === MOI ? 'tu bois ' : prenom(k) + ' boit ') + n).join(', ');
+      const qui = msg.index === MOI ? 'Tu distribues' : prenom(msg.index) + ' distribue';
+      quandLibre(() => {
+        annoncer('🍻 ' + qui, detail.charAt(0).toUpperCase() + detail.slice(1), '#8affb0', 2.0, { flash: !!boit, vibrer: boit ? 200 : 0 });
+        pour.forEach((n, k) => encaisser(k));
+      }, 0, true);
+      break;
+    }
     case 'tr_score_recu':
       scoreEnAttente = null;
       monScore = msg.score;
-      if (etatCourant && etatCourant.phase === 'minijeu') rafraichirPanneau(true);
+      if (epreuve(etatCourant)) rafraichirPanneau(true);
       break;
     case 'erreur':
       elRappel.textContent = msg.message;
@@ -1248,7 +1263,8 @@ function appliquerEtat(etat) {
   if (MANCHES.includes(etat.nb_tours)) toursChoisis = etat.nb_tours;
   if (etat.carte && PLATEAUX.some(x => x.id === etat.carte.id)) plateauChoisi = etat.carte.id;
 
-  const nouvellePhase = !avant || avant.phase !== etat.phase || avant.tour !== etat.tour;
+  const nouvellePhase = !avant || avant.phase !== etat.phase || avant.tour !== etat.tour
+    || !!(etat.duel && avant.duel && etat.duel.jeu.graine !== avant.duel.jeu.graine);
   if (etat.phase === 'des' && nouvellePhase) {
     finAnimation = 0;
     placerPions(etat);
@@ -1282,8 +1298,10 @@ function appliquerEtat(etat) {
   }
   if (etat.phase !== 'des') objetEnCours = null;
   if (etat.phase === 'boutique' && nouvellePhase && etat.boutiques && etat.boutiques[MOI]) annoncer('🛒 ' + etat.boutiques[MOI].nom, 'Un petit achat ?', '#ff9ad0', 1.8);
-  if (etat.phase === 'minijeu') ouvrirMinijeu(etat);
+  if (epreuve(etat)) ouvrirMinijeu(etat);
   else fermerMinijeu();
+  if (etat.phase === 'duel_fin' && nouvellePhase) annoncerDuel(etat);
+  if (etat.phase !== 'boutique' && etat.phase !== 'distribution') ciblesChoisies = [];
   if (etat.phase === 'resultats' && nouvellePhase) annoncerResultats(etat);
   if (etat.phase === 'fin' && nouvellePhase) { placerPions(etat); }
 
@@ -1293,6 +1311,16 @@ function appliquerEtat(etat) {
   majBandeau(etat);
   majCompteur();
   rafraichirPanneau(nouvellePhase);
+}
+
+function annoncerDuel(etat) {
+  const r = etat.duel.resultat;
+  if (r.gagnant === null) { annoncer('⚔️ Match nul', etat.duel.joueurs.map(prenom).join(' et ') + ' se rassoient.', '#fff4e6', 2.2); return; }
+  const gain = r.capsules ? 'une capsule 🏆' : r.pieces + ' 🪙';
+  if (r.gagnant === MOI) annoncer('⚔️ Duel gagné !', 'Tu prends ' + gain + ' à ' + prenom(r.perdant), '#ffc23a', 2.6, { flash: true, vibrer: [60, 40, 120] });
+  else if (r.perdant === MOI) annoncer('⚔️ Duel perdu', 'Tu bois ' + r.boit + ' et tu perds ' + gain, '#ff8a6a', 2.6, { vibrer: 200 });
+  else annoncer('⚔️ ' + prenom(r.gagnant) + ' gagne', prenom(r.perdant) + ' boit ' + r.boit + ' et perd ' + gain, '#ffb070', 2.6);
+  encaisser(r.perdant);
 }
 
 function annoncerResultats(etat) {
@@ -1310,21 +1338,32 @@ function annoncerResultats(etat) {
 
 // --- Le mini-jeu : consignes, compte à rebours, puis le module du jeu ---
 const elCalque = document.getElementById('calque-minijeu');
+
+// Ce que je dois jouer sur ce téléphone : le mini-jeu du tour, ou mon duel (même calque, même envoi).
+function epreuve(etat) {
+  if (!etat || MOI >= etat.joueurs.length || etat.partis[MOI]) return null;
+  if (etat.phase === 'minijeu' && etat.minijeu) return { m: etat.minijeu, marge: 6, fait: etat.a_joue[MOI], type: 'tr_score' };
+  if (etat.phase === 'duel' && etat.duel && etat.duel.joueurs.includes(MOI)) {
+    const k = etat.duel.joueurs.indexOf(MOI);
+    return { m: etat.duel.jeu, marge: etat.duel.jeu.marge, fait: etat.duel.faits[k], type: 'tr_duel', contre: etat.duel.joueurs[1 - k] };
+  }
+  return null;
+}
 function ouvrirMinijeu(etat) {
-  const m = etat.minijeu;
-  if (!m || MOI >= etat.joueurs.length || etat.partis[MOI]) return;
+  const ep = epreuve(etat), m = ep.m;
   const cle = etat.tour + '|' + m.graine;
-  if (scoreEnAttente && scoreEnAttente.cle === cle && !etat.a_joue[MOI]) {
+  if (scoreEnAttente && scoreEnAttente.cle === cle && !ep.fait) {
     // Fini pendant une coupure : le score n'est jamais arrivé, on le renvoie.
     monScore = scoreEnAttente.msg.score;
     envoyerIntention(MOI, scoreEnAttente.msg);
   }
   if (cle === cleMinijeu) return;
   cleMinijeu = cle;
-  monScore = etat.a_joue[MOI] ? monScore : null;
-  if (etat.a_joue[MOI]) return;
+  fermerMinijeu();
+  monScore = ep.fait ? monScore : null;
+  if (ep.fait) return;
   // Le temps déjà passé (page rechargée en plein mini-jeu).
-  const total = m.consignes + m.duree + 6;
+  const total = m.consignes + m.duree + ep.marge;
   const passe = Math.max(0, total - (etat.delai || 0));
   const consignes = Math.max(0, m.consignes - passe);
   const duree = Math.min(m.duree, m.consignes + m.duree - passe);
@@ -1336,6 +1375,10 @@ function ouvrirMinijeu(etat) {
   c.innerHTML = '<h2></h2><p></p><div class="decompte"></div>';
   c.querySelector('h2').textContent = m.nom;
   c.querySelector('p').textContent = m.regle;
+  if (ep.contre !== undefined) {
+    c.querySelector('h2').textContent = '⚔️ Duel contre ' + prenom(ep.contre);
+    c.querySelector('p').textContent = m.nom + ' : ' + m.regle;
+  }
   if (m.equipes) {
     // En équipes : qui joue avec qui (score d'équipe = moyenne).
     const eq = document.createElement('div');
@@ -1391,7 +1434,7 @@ async function lancerModule(m, cle, duree) {
   hote.className = 'jeu';
   elCalque.appendChild(hote);
   let rapporte = false;
-  partieMinijeu = module.jouer({ hote, graine: m.graine, duree, deja: Math.max(0, m.duree - duree), rapporter: (score, extra) => {
+  partieMinijeu = module.jouer({ hote, graine: m.graine, duree, deja: Math.max(0, m.duree - duree), court: etatCourant.phase === 'duel', rapporter: (score, extra) => {
     if (rapporte) return;
     rapporte = true;
     envoyerScore(cle, score, extra && extra.gorgees);
@@ -1400,9 +1443,10 @@ async function lancerModule(m, cle, duree) {
   } });
 }
 function envoyerScore(cle, score, gorgees) {
-  if (cleMinijeu !== cle || (etatCourant && etatCourant.phase !== 'minijeu')) return;
+  const ep = epreuve(etatCourant);
+  if (cleMinijeu !== cle || !ep) return;
   monScore = Math.round(score);
-  const msg = { type: 'tr_score', score: monScore };
+  const msg = { type: ep.type, score: monScore };
   if (gorgees > 0) msg.gorgees = Math.round(gorgees);
   scoreEnAttente = { cle, msg };
   envoyerIntention(MOI, msg);
@@ -1419,6 +1463,7 @@ function majIcones(etat) {
     let sym = null;
     if (etat.phase === 'des' && etat.des[i] !== undefined) sym = '🎲';
     else if (etat.phase === 'minijeu' && etat.a_joue[i]) sym = '✔️';
+    else if (etat.duel && etat.duel.joueurs.includes(i)) sym = '⚔️';
     else if (etat.phase === 'resultats' && etat.resultat_minijeu) {
       const l = etat.resultat_minijeu.lignes.find(x => x.joueur === i);
       if (l && l.rang === 1 && l.score !== null) sym = '🥇';
@@ -1438,6 +1483,8 @@ function majBandeau(etat) {
   else if (etat.phase === 'des') elMessage.textContent = '🎲 Tour ' + etat.tour + ' / ' + etat.nb_tours;
   else if (etat.phase === 'deplacement') elMessage.textContent = '🚶 En route';
   else if (etat.phase === 'boutique') elMessage.textContent = '🛒 Boutique';
+  else if (etat.phase === 'distribution') elMessage.textContent = '🍻 Tournée';
+  else if (etat.phase === 'duel' || etat.phase === 'duel_fin') elMessage.textContent = '⚔️ Duel';
   else if (etat.phase === 'minijeu') elMessage.textContent = '🎮 ' + (etat.minijeu ? etat.minijeu.nom : 'Mini-jeu');
   else elMessage.textContent = '📋 Résultats';
   elRappel.textContent = etat.message || '';
@@ -1447,7 +1494,7 @@ function presents(etat) { return etat.joueurs.map((_, i) => i).filter(i => !etat
 
 function majCompteur() {
   const etat = etatCourant;
-  if (!etat || !enPartie || etat.phase === 'fin' || etat.phase === 'deplacement') { elCompteur.innerHTML = ''; return; }
+  if (!etat || !enPartie || etat.phase === 'fin' || etat.phase === 'deplacement' || etat.phase === 'duel_fin') { elCompteur.innerHTML = ''; return; }
   const parts = [];
   const pr = presents(etat);
   if (etat.phase === 'des') parts.push('Dés <b>' + pr.filter(i => etat.des[i] !== undefined).length + ' / ' + pr.length + '</b>');
@@ -1529,13 +1576,15 @@ function rafraichirPanneau(forcer) {
   const cle = [etat.phase, etat.tour, MOI >= etat.joueurs.length, etat.des[MOI], (etat.choix || {})[MOI], monScore,
     JSON.stringify(((etat.options || {})[MOI] || []).map(o => o.arrivee)), ((etat.objets || [])[MOI] || []).join(','),
     (etat.objet_tour || {})[MOI], objetEnCours, etat.pieces[MOI], etat.phase === 'boutique' ? String((etat.achats || {})[MOI]) : '',
+    JSON.stringify([etat.a_distribuer, etat.distributions, etat.duel && [etat.duel.jeu.graine, etat.duel.faits]]),
     etat.phase === 'resultats' ? etat.suivants[MOI] : '', etat.phase === 'fin' ? joueursProchainePartie(etat) : ''].join('|');
   if (!forcer && cle === clePanneau) { majPanneauLeger(etat); return; }
   clePanneau = cle;
+  if (etat.duel) { panneauDuel(etat); return; }
   if (MOI >= etat.joueurs.length) { panneauSpectateur(etat); return; }
   if (etat.phase === 'des') { panneauDes(etat); return; }
   if (etat.phase === 'deplacement') { panneauDeplacement(etat); return; }
-  if (etat.phase === 'boutique') { panneauBoutique(etat); return; }
+  if (etat.phase === 'boutique' || etat.phase === 'distribution') { panneauBoutique(etat); return; }
   if (etat.phase === 'minijeu') { panneauMinijeu(etat); return; }
   if (etat.phase === 'resultats') { panneauResultats(etat); return; }
   if (etat.phase === 'fin') { panneauFin(etat); return; }
@@ -1667,7 +1716,64 @@ function panneauDes(etat) {
   majPanneauLeger(etat);
 }
 
+// Case Tournée : on touche un prénom par gorgée, le choix part à la dernière.
+let ciblesChoisies = [];
+function compterCibles(cibles) {
+  const m = new Map();
+  cibles.forEach(k => m.set(k, (m.get(k) || 0) + 1));
+  return m;
+}
+function panneauDistribution(etat, n) {
+  const reste = n - ciblesChoisies.length, pour = compterCibles(ciblesChoisies);
+  const p = ouvrirPanneau('🍻 Qui boit ?');
+  p.appendChild(aide((n > 1 ? 'Touche un prénom par gorgée. ' : 'Touche un prénom. ') + 'Encore ' + reste + ' gorgée' + (reste > 1 ? 's' : '') + ' à distribuer.'));
+  const r = rangee();
+  r.classList.add('cibles');
+  presents(etat).filter(i => i !== MOI).forEach(i => {
+    const b = bouton(etat.joueurs[i] + (pour.get(i) ? ' 🍺' + pour.get(i) : ''), 'sombre', () => {
+      ciblesChoisies.push(i);
+      if (ciblesChoisies.length < n) { rafraichirPanneau(true); return; }
+      const cibles = ciblesChoisies;
+      ciblesChoisies = [];
+      agir({ type: 'tr_distribuer', cibles });
+    });
+    b.dataset.cible = String(i);
+    b.style.setProperty('border-color', couleurCss(i), 'important');
+    r.appendChild(b);
+  });
+  p.appendChild(r);
+  if (ciblesChoisies.length) {
+    const r2 = rangee();
+    r2.appendChild(bouton('Recommencer', 'sombre petit', () => { ciblesChoisies = []; rafraichirPanneau(true); }));
+    p.appendChild(r2);
+  }
+}
+
+// Le duel, vu de la table (les duellistes ont le jeu en plein écran).
+function panneauDuel(etat) {
+  const d = etat.duel, r = d.resultat, unite = d.jeu.sens === 'petit' ? ' ms' : '';
+  const p = ouvrirPanneau('⚔️ ' + d.jeu.nom);
+  const f = document.createElement('div');
+  f.className = 'face-a-face';
+  d.joueurs.forEach((j, k) => {
+    if (k) f.appendChild(document.createTextNode('contre'));
+    const s = document.createElement('span');
+    s.style.borderColor = couleurCss(j);
+    s.textContent = (r && r.gagnant === j ? '🥇 ' : '') + prenom(j) + (j === MOI ? ' (toi)' : '');
+    const sm = document.createElement('small');
+    sm.textContent = r ? (r.scores[k] === null ? 'pas joué' : r.scores[k] + unite) : d.faits[k] ? 'a fini' : 'joue…';
+    s.appendChild(sm);
+    f.appendChild(s);
+  });
+  p.appendChild(f);
+  if (r) p.appendChild(aide(r.gagnant === null ? 'Match nul : rien ne se passe.'
+    : '🍺 ' + prenom(r.perdant) + ' boit ' + r.boit + ' et donne ' + (r.capsules ? 'une capsule' : r.pieces + ' pièces') + '.'));
+  else if (!d.joueurs.includes(MOI)) p.appendChild(aide('Le perdant boit. Encourage-les !'));
+}
+
 function panneauBoutique(etat) {
+  const aServir = (etat.a_distribuer || {})[MOI];
+  if (aServir && !etat.distributions[MOI]) { panneauDistribution(etat, aServir); return; }
   const offre = (etat.boutiques || {})[MOI];
   const achete = (etat.achats || {})[MOI];
   if (offre && achete === undefined) {
@@ -1699,10 +1805,12 @@ function panneauBoutique(etat) {
     p.appendChild(r);
     return;
   }
-  const p = ouvrirPanneau('🛒 Boutique');
+  const servent = Object.keys(etat.a_distribuer || {}).map(Number).filter(i => !etat.distributions[i] && !etat.partis[i]);
+  const p = ouvrirPanneau(etat.phase === 'distribution' ? '🍻 Tournée' : '🛒 Boutique');
+  if (servent.length) p.appendChild(aide(servent.map(prenom).join(', ') + (servent.length > 1 ? ' choisissent' : ' choisit') + ' qui boit…'));
   const qui = Object.keys(etat.boutiques || {}).map(Number).filter(i => (etat.achats || {})[i] === undefined);
   if (offre) p.appendChild(aide(achete ? 'Merci ! ' + nomObjet(achete) + ' rejoint ta poche.' : 'Pas d’achat cette fois.'));
-  p.appendChild(aide(qui.length ? qui.map(i => etat.joueurs[i]).join(', ') + (qui.length > 1 ? ' font' : ' fait') + ' ses courses…' : 'Le mini-jeu arrive…'));
+  p.appendChild(aide(qui.length ? qui.map(i => etat.joueurs[i]).join(', ') + (qui.length > 1 ? ' font leurs' : ' fait ses') + ' courses…' : servent.length ? '' : 'Le mini-jeu arrive…'));
 }
 
 function ligneJournal(etat, l) {

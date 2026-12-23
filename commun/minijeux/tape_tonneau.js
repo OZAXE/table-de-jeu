@@ -2,9 +2,10 @@
 // 3 s de préparation, puis 8 s de tapes. Score = nombre de tapes.
 import { creerToile, boucle, bandeau, texteCentre, fond, pave, emoji } from './outils.js';
 
-const PREP = 3, JEU = 8, POUR_PLEIN = 70;
+const PREP = 3;
 
-export function jouer({ hote, duree, rapporter }) {
+export function jouer({ hote, duree, court = false, rapporter }) {
+  const JEU = court ? 5 : 8, POUR_PLEIN = court ? 45 : 70;
   const toile = creerToile(hote);
   const { canvas, ctx } = toile;
   let tapes = 0, fini = false, maintenant = 0, choc = 0;
