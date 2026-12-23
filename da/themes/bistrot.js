@@ -11,6 +11,7 @@
 // =====================================================================
 import * as THREE from 'three';
 import { boite } from '../patte.js';
+import { fusionner } from '../../commun/fusion3d.js';
 import {
   aleatoire, texture, mat, lueur, veinage, grain, ambiance, ombreAuSol, dessinerEtiquetteTheme, quandPolices,
 } from './outils.js';
@@ -148,6 +149,7 @@ export function creerDecorBistrot(scene, { nom = '', solY = -1.2, leger = false 
   sol.rotation.x = -Math.PI / 2;
   sol.position.y = solY;
   sol.rotation.z = Math.PI / 4; sol.receiveShadow = true;
+  sol.renderOrder = 2; // dessiné après la table : ce qu'elle cache n'est pas calculé
   decor.add(sol);
 
   // Murs : lambris de bois en bas, peinture jaunie par les années au-dessus.
@@ -357,6 +359,7 @@ export function creerDecorBistrot(scene, { nom = '', solY = -1.2, leger = false 
     decor.add(pied, socle, assise);
   }
 
+  fusionner(THREE, decor); // rien ne bouge ici : la course ne change que son image
   scene.add(decor);
 
   let derniere = -1;

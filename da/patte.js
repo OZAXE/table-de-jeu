@@ -83,14 +83,30 @@ export function pinte() {
   }
   const g = new THREE.Group();
   g.add(ombreContact(0.16, 0.6));
-  const biere = new THREE.Mesh(G.biere, G.mBiere), mousse = new THREE.Mesh(G.mousse, G.mMousse);
+  const biere = new THREE.Mesh(G.biere, G.mBiere), mousse = new THREE.Group();
   biere.castShadow = true;
+  mousse.add(new THREE.Mesh(G.mousse, G.mMousse));
   g.add(biere, mousse, new THREE.Mesh(G.anse, G.mAnse), new THREE.Mesh(G.verre, G.mVerre));
   [[0.06, 0.275, 0.04, 0.045], [-0.045, 0.278, 0.05, 0.05], [-0.01, 0.28, -0.055, 0.05]].forEach(([a, b, c, r]) => {
-    const bulle = new THREE.Mesh(G.bulle, G.mMousse); bulle.position.set(a, b, c); bulle.scale.set(r, r * 0.8, r); g.add(bulle);
+    const bulle = new THREE.Mesh(G.bulle, G.mMousse); bulle.position.set(a, b, c); bulle.scale.set(r, r * 0.8, r); mousse.add(bulle);
   });
-  g.userData.biere = biere;
+  Object.assign(g.userData, { biere, mousse });
   return g;
+}
+
+// Niveau de la pinte, de 0 à 1 (gorgées bues). Il reste toujours un fond de bière, pour la reconnaître
+// dès le début ; avec fond: 0 elle peut être vide. rouge : elle rougit en se remplissant.
+export function remplir(p, niveau, { fond = 0.35, rouge = false } = {}) {
+  const { biere, mousse } = p.userData, k = Math.min(1, Math.max(0, niveau || 0)), h = Math.max(0.001, fond + (1 - fond) * k);
+  biere.visible = mousse.visible = h > 0.02;
+  biere.scale.y = h; biere.position.y = 0.022 * (1 - h);
+  // La mousse descend avec la bière, et rentre dans le verre dès qu'elle ne déborde plus.
+  const largeur = 0.89 + 0.11 * Math.max(0, (h - 0.9) / 0.1);
+  mousse.position.y = -0.213 * (1 - h); mousse.scale.set(largeur, 1, largeur);
+  if (rouge) {
+    if (biere.material === G.mBiere) biere.material = G.mBiere.clone();
+    biere.material.color.setRGB(1, 1 - 0.6 * k, 1 - 0.5 * k);
+  }
 }
 
 // Sous-bock épais à la couleur du joueur, bord ivoire. userData.materiaux : ce qui s'allume à son tour.
