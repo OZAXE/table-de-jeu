@@ -23,6 +23,8 @@ Le serveur multijoueur est le dépôt `kinito-serveur` (son README décrit tous 
 - `da/affiche.css` : l'identité du site dans les jeux 3D (panneaux déchirés, boutons, joueurs, règles, annonces), chargée après
   le thème. La couleur vient de `<html data-famille="bluff|duels|plateau|potes">`, la famille du jeu sur l'accueil.
   Un nouveau jeu 3D la charge et donne sa famille. Les écrans de résultat (`commun/soiree.js`) ont le même style.
+- `da/parallele.css` : la même identité pour l'Enquête et le Bingo, chargée avant le style de la page (`data-famille` donne
+  la couleur). Dans l'Enquête, l'univers garde le décor 3D, sa police pour le récit et sa couleur pour le narrateur.
 - `da/mise-en-page.css` est chargé en DERNIER, après le style du jeu et son thème : il garantit
   que rien ne se superpose (téléphone, paysage). `da/cadrage.js` cadre la caméra sur la table
   dans la place qui reste.
