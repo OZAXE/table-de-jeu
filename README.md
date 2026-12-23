@@ -81,6 +81,8 @@ passent par `Soiree.appelReveil(url, surAttente)`, qui réessaie jusqu'à 90 s e
 Un mur d'affiches de concert : fond noir, papier déchiré, titres en League Gothic, une couleur par famille de jeux
 (Bluff rouge, Duels jaune, Plateau bleu, Entre potes rose). Le titre déchiré est `icons/titre.svg`,
 l'icône de l'appli `icons/icone.svg` (les `icon-*.png` en sont des captures ; en changer = augmenter leur `?v=`).
+`icone-ronde.svg` a plus de marge, pour les icônes rondes d'Android ; `onglet.svg` n'a pas le mot, illisible en tout petit.
+Les versions `-fetes` servent à l'onglet et à l'ouverture de l'appli, jamais à l'icône installée : un iPhone la garderait toute l'année.
 Une affiche par jeu : photo en gros points, nom, ce qu'on y fait, nombre de joueurs. Un nouveau jeu = une carte
 `<a class="jeu ..." data-min data-max>` dans sa famille de `#liste-jeux` (mêmes bornes que le serveur) : le compteur,
 le filtre « Vous êtes combien ? » et le nombre de places par table s'en servent. `--l` sur le nom est sa largeur en

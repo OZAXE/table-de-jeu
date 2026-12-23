@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>SHIELD</title>
 <link rel="manifest" href="manifest.json">
-<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png?v=3">
-<link rel="apple-touch-icon" href="icons/icon-180.png?v=3">
+<link rel="icon" type="image/png" sizes="96x96" href="icons/onglet-96.png?v=4">
+<link rel="apple-touch-icon" href="icons/icon-180.png?v=4">
 <meta name="theme-color" content="#161413">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -20,6 +20,22 @@
 <link rel="stylesheet" href="da/hiver.css">
 </head>
 <body>
+  <!-- Appli installée : le logo à l'ouverture, une fois par lancement (da/mur.css). En fêtes, sa version enneigée. -->
+  <div class="ouverture" id="ouverture" aria-hidden="true"></div>
+  <script src="commun/fete.js"></script>
+  <script>
+    (function () {
+      const o = document.getElementById('ouverture');
+      let vue = false;
+      try { vue = !!sessionStorage.getItem('shield.ouverture'); sessionStorage.setItem('shield.ouverture', '1'); } catch (e) { /* tant pis */ }
+      if (vue || !matchMedia('(display-mode: standalone)').matches) { o.remove(); return; }
+      const logo = new Image();
+      logo.src = Fete.active() ? 'icons/icone-fetes.svg' : 'icons/icone.svg';
+      logo.alt = '';
+      o.append(logo);
+      o.addEventListener('animationend', (e) => { if (e.target === o) o.remove(); });
+    })();
+  </script>
   <main class="page">
     <header class="entete">
       <h1><img class="titre-mur" src="icons/titre.svg" width="346" height="118" alt="SHIELD"><img class="titre-hiver" src="icons/titre-hiver.svg" width="346" height="130" alt="SHIELD"></h1>
@@ -250,7 +266,6 @@
   </nav>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrious/4.0.2/qrious.min.js"></script>
-<script src="commun/fete.js"></script>
 <script src="commun/metiers.js"></script>
 <script src="commun/soiree.js"></script>
 <script src="commun/profil.js"></script>

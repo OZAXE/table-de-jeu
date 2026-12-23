@@ -62,6 +62,9 @@
     renommage(jeu) { return Fete.active() ? RENOMMAGES[jeu] || null : null; },
     appliquer() {
       document.documentElement.classList.toggle('fete-nouvelan', Fete.active());
+      // L'onglet porte le bouclier enneigé. Pas l'icône installée : le téléphone la garderait toute l'année.
+      const onglet = document.querySelector('link[rel="icon"]');
+      if (onglet) onglet.href = onglet.href.replace(/onglet(-fetes)?-96/, Fete.active() ? 'onglet-fetes-96' : 'onglet-96');
       try { window.dispatchEvent(new CustomEvent('shield-fete')); } catch (e) { /* vieux navigateur */ }
     },
     // « Plus que 10 j 09 h 25 min » ; null une fois minuit passé.
