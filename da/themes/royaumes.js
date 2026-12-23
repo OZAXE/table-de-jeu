@@ -10,6 +10,7 @@
 // =====================================================================
 import * as THREE from 'three';
 import { boite, eclairer, pinte, sousBock } from '../patte.js';
+import { fusionner, mobile } from '../../commun/fusion3d.js';
 import { metal, surface } from '../metal.js';
 import { aleatoire, texture, mat, lueur, veinage, planches, ambiance } from './outils.js';
 
@@ -68,6 +69,7 @@ export function creerSalleRoyaumes(scene, { solY = -1.2, couleurs = [], leger = 
       for (let k = 0; k < 1800; k++) { ctx.fillStyle = `rgba(40,30,30,${rr() * 0.08})`; ctx.fillRect(rr() * L, rr() * L, 3, 3); }
     }, 512, 512, [14, 14])));
   sol.rotation.x = -Math.PI / 2; sol.position.y = solY; sol.receiveShadow = true;
+  sol.renderOrder = 2; // dessiné après la table : ce qu'elle cache n'est pas calculé
   scene.add(sol);
 
   // Dans ce groupe, z = 0 est le mur du fond.
@@ -95,7 +97,7 @@ export function creerSalleRoyaumes(scene, { solY = -1.2, couleurs = [], leger = 
   const flammes = [];
   const geoFlamme = new THREE.LatheGeometry([V(0, 0), V(0.16, 0.05), V(0.22, 0.2), V(0.16, 0.45), V(0.06, 0.72), V(0, 0.9)], 16);
   [[-0.5, 0.8, 0xff7a1e], [0, 1.25, 0xff9a2a], [0.48, 0.9, 0xff7a1e], [-0.2, 0.75, 0xffd36a], [0.22, 0.7, 0xffd36a]].forEach(([x, s, c], k) => {
-    const f = poser(geoFlamme, lueur(c, 1.25), x, 0.35, k > 2 ? 0.75 : 0.6, foyer); f.scale.set(s, s, s); flammes.push({ f, s, k });
+    const f = poser(geoFlamme, lueur(c, 1.25), x, 0.35, k > 2 ? 0.75 : 0.6, foyer); f.scale.set(s, s, s); mobile(f); flammes.push({ f, s, k });
   });
   // Un écu d'or sur le manteau.
   const ecu = new THREE.Shape();
@@ -126,6 +128,7 @@ export function creerSalleRoyaumes(scene, { solY = -1.2, couleurs = [], leger = 
     for (const y of [0.24, 0.86]) poser(new THREE.TorusGeometry(0.495, 0.035, 8, 36), or, x, solY + y, z).rotation.x = Math.PI / 2;
   }
   scene.add(decor);
+  const cousu = fusionner(THREE, decor);
 
   // Deux pintes sur la table, au fond, hors du plateau.
   const pintes = [];
@@ -149,6 +152,7 @@ export function creerSalleRoyaumes(scene, { solY = -1.2, couleurs = [], leger = 
   function animer(t) {
     if (leger) return;
     flammes.forEach(({ f, s, k }) => { f.scale.y = s * (1 + Math.sin(t * 7 + k * 1.9) * 0.14); f.rotation.z = Math.sin(t * 3.1 + k) * 0.08; });
+    cousu.maj();
   }
   return { decor, animer, placer };
 }

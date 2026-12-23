@@ -11,6 +11,7 @@
 // =====================================================================
 import * as THREE from 'three';
 import { boite } from '../patte.js';
+import { fusionner, mobile } from '../../commun/fusion3d.js';
 import { metal, surface } from '../metal.js';
 import {
   aleatoire, texture, mat, lueur, grain, planches, ambiance, ombreAuSol, quandPolices,
@@ -133,6 +134,7 @@ export function creerDecorBrasserie(scene, { nom = '', solY = -1.2, leger = fals
       for (let k = 0; k < 2200; k++) { ctx.fillStyle = `rgba(80,60,30,${rr() * 0.08})`; ctx.fillRect(rr() * L, rr() * L, 3, 3); }
     }, 512, 512, [9, 9])));
   sol.rotation.x = -Math.PI / 2; sol.position.y = solY; sol.receiveShadow = true;
+  sol.renderOrder = 2; // dessiné après la table : ce qu'elle cache n'est pas calculé
   decor.add(sol);
 
   // Murs : chaux et colombages, soubassement bleu sous une main courante de cuivre.
@@ -225,7 +227,7 @@ export function creerDecorBrasserie(scene, { nom = '', solY = -1.2, leger = fals
   geoFanion.computeVertexNormals();
   for (const [x1, x2] of [[-6, 0], [0, 6]]) for (let k = 0; k <= 14; k++) {
     const t = k / 14;
-    fanions.push(poser(geoFanion, mats[k % 2], x1 + (x2 - x1) * t, solY + 4.0 - Math.sin(t * Math.PI) * 0.5, Z_MUR + 0.5));
+    fanions.push(mobile(poser(geoFanion, mats[k % 2], x1 + (x2 - x1) * t, solY + 4.0 - Math.sin(t * Math.PI) * 0.5, Z_MUR + 0.5)));
   }
 
   // Enseigne au nom de la brasserie.
@@ -252,10 +254,12 @@ export function creerDecorBrasserie(scene, { nom = '', solY = -1.2, leger = fals
   }
 
   scene.add(decor);
+  const cousu = fusionner(THREE, decor);
 
   function animer(t) {
     if (leger) return;
     fanions.forEach((f, k) => { f.rotation.x = Math.sin(t * 1.6 + k * 0.7) * 0.18; });
+    cousu.maj();
   }
   return { decor, animer };
 }

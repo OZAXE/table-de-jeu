@@ -10,6 +10,7 @@
 // =====================================================================
 import * as THREE from 'three';
 import { boite } from '../patte.js';
+import { fusionner, mobile } from '../../commun/fusion3d.js';
 import { metal, surface } from '../metal.js';
 import { aleatoire, texture, mat, lueur, veinage, grain, ambiance, ombreAuSol, quandPolices } from './outils.js';
 
@@ -113,13 +114,14 @@ export function creerDecorCasino(scene, { nom = '', solY = -1.2, leger = false }
       for (let k = 0; k < 2500; k++) { ctx.fillStyle = `rgba(40,0,5,${rr() * 0.12})`; ctx.fillRect(rr() * L, rr() * L, 3, 3); }
     }, 512, 512, [16, 16])), 0, solY, 0);
   moquette.rotation.x = -Math.PI / 2;   // percée sous le tapis, qui reçoit seul l'ombre de la table
+  moquette.renderOrder = 2; // sols dessinés après la table : ce qu'elle cache n'est pas calculé
   // Tapis rond bordé d'or : il isole la table du motif.
   const rond = poser(new THREE.CircleGeometry(3.35, 72), surface(texture((ctx, L) => {
       grain('#6d0f1e', { intensite: 0.05, nb: 5000, graine: 9 })(ctx, L, L);
       ctx.strokeStyle = OR_CSS;
       for (const [r, l] of [[8, 14], [34, 4]]) { ctx.lineWidth = l; ctx.beginPath(); ctx.arc(L / 2, L / 2, L / 2 - r, 0, Math.PI * 2); ctx.stroke(); }
     }, 1024)), 0, solY + 0.004, 0);
-  rond.rotation.x = -Math.PI / 2; rond.receiveShadow = true;
+  rond.rotation.x = -Math.PI / 2; rond.receiveShadow = true; rond.renderOrder = 2;
 
   // Mur : tenture rouge à larges rayures, soubassement ivoire et or.
   const murTex = texture((ctx, L, H) => {
@@ -172,7 +174,7 @@ export function creerDecorCasino(scene, { nom = '', solY = -1.2, leger = false }
     poser(new THREE.PlaneGeometry(0.7, 0.35), new THREE.MeshBasicMaterial({ map: tex }), 0, 1.28, 0.305, m);
     poser(new THREE.CylinderGeometry(0.028, 0.028, 0.5, 10), or, 0.56, 1.25, 0.05, m);
     poser(new THREE.SphereGeometry(0.085, 18, 14), mat(0xf3e4c8, { roughness: 0.25 }), 0.56, 1.53, 0.05, m);
-    const lampes = poser(boite(0.72, 0.12, 0.06, 0.03, 1), lueur(0xffd27a, 1.5), 0, 1.84, 0.33, m);
+    const lampes = mobile(poser(boite(0.72, 0.12, 0.06, 0.03, 1), lueur(0xffd27a, 1.5), 0, 1.84, 0.33, m));
     m.position.set(x, solY, Z_MUR + 1.45);
     decor.add(m);
     const dessiner = () => {
@@ -216,7 +218,7 @@ export function creerDecorCasino(scene, { nom = '', solY = -1.2, leger = false }
   const lustres = [];
   const globe = lueur(0xffedc4, 1.35), geoGlobe = new THREE.SphereGeometry(0.085, 14, 10);
   for (const [x, z] of (leger ? [[0, -3.0]] : [[-3, -3.2], [3, -3.2]])) {
-    const l = new THREE.Group();
+    const l = mobile(new THREE.Group());
     for (const [rayonC, y, nb] of [[0.62, 0, 10], [0.34, 0.26, 6]]) {
       poser(new THREE.TorusGeometry(rayonC, 0.03, 8, 40), or, 0, y, 0, l).rotation.x = Math.PI / 2;
       for (let k = 0; k < nb; k++) { const a = k / nb * Math.PI * 2; poser(geoGlobe, globe, Math.cos(a) * rayonC, y + 0.09, Math.sin(a) * rayonC, l); }
@@ -228,6 +230,7 @@ export function creerDecorCasino(scene, { nom = '', solY = -1.2, leger = false }
   }
 
   scene.add(decor);
+  const cousu = fusionner(THREE, decor);
 
   let dernier = -1;
   function animer(t) {
@@ -240,6 +243,7 @@ export function creerDecorCasino(scene, { nom = '', solY = -1.2, leger = false }
     }
     machines.forEach(m => { m.lampes.material.color.setRGB(1, 0.82, 0.48).multiplyScalar(1.2 + Math.sin(t * 6 + m.phase) * 0.4); });
     lustres.forEach((l, k) => { l.rotation.y = Math.sin(t * 0.2 + k) * 0.05; });
+    cousu.maj();
   }
   return { decor, animer };
 }

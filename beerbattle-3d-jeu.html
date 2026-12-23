@@ -335,8 +335,7 @@ import {
   lisser as lisserScene, quandPoliceChargee, POLICE,
 } from './da/bar-moderne.js';
 import { modeLeger, optionsRendu, reglerRendu, surveillerFluidite } from './da/qualite.js';
-import { eclairer, sousBock, pion as pionPatte, prenom, ombreContact, boite } from './da/patte.js';
-import { pinteNiveau } from './da/pinte-niveau.js';
+import { eclairer, pinte, remplir, sousBock, pion as pionPatte, prenom, ombreContact, boite } from './da/patte.js';
 import { metal } from './da/metal.js';
 import { suivreZoneLibre } from './da/cadrage.js';
 import { creerSalon } from './commun/salon.js';
@@ -934,7 +933,7 @@ function creerVerres(noms) {
     const dir = new THREE.Vector3(Math.sin(angle), 0, Math.cos(angle));
     const groupe = new THREE.Group();
 
-    const verre = pinteNiveau();
+    const verre = pinte();
     verre.scale.setScalar(1.05);
     verre.position.copy(dir).multiplyScalar(R_VERRE);
     verre.position.y = 0.018;
@@ -969,7 +968,7 @@ function majNiveauxVerres(etat) {
 // Applique le niveau animé à la géométrie du verre.
 function dessinerVerre(v) {
   // Plus le verre se remplit, plus il vire au rouge : on voit venir les 20.
-  v.verre.userData.regler(v.niveau, { alerte: Math.max(0, v.niveau - 0.4) / 0.6 });
+  remplir(v.verre, v.niveau, { rouge: true });
 }
 
 // =====================================================================

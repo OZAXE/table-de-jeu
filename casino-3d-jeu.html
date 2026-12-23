@@ -359,8 +359,7 @@ import {
   lisser as lisserScene, quandPoliceChargee, POLICE,
 } from './da/bar-moderne.js';
 import { modeLeger, optionsRendu, reglerRendu, surveillerFluidite } from './da/qualite.js';
-import { eclairer, sousBock, prenom } from './da/patte.js';
-import { pinteNiveau } from './da/pinte-niveau.js';
+import { eclairer, pinte, remplir, sousBock, prenom } from './da/patte.js';
 import { metal } from './da/metal.js';
 import { mesurerZone, suivreZoneLibre } from './da/cadrage.js';
 import { creerSalon } from './commun/salon.js';
@@ -983,7 +982,7 @@ function creerSieges(noms) {
     const avatar = sousBock(COULEURS[i % COULEURS.length]);
     avatar.scale.setScalar(0.8);
     avatar.position.set(base.x, 0.012, base.z);
-    const chope = pinteNiveau();
+    const chope = pinte();
     chope.scale.setScalar(0.95);
     chope.position.set(base.x, 0.029, base.z);
     chope.rotation.y = -0.5;
@@ -1006,7 +1005,7 @@ function creerSieges(noms) {
   }
 }
 
-function dessinerChope(s) { s.chope.userData.regler(s.niveau); }
+function dessinerChope(s) { remplir(s.chope, s.niveau); }
 function niveauGorgees(g) { return Math.min(1, g / VERRE_PLEIN); }
 
 function posCarteSiege(s, k, n) {
