@@ -88,6 +88,8 @@ export function creerDecorSaloon(scene, { nom = '', solY = -1.2, leger = false }
   // Plancher miel et mur de planches.
   const sol = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), mat(0xffffff, { map: texture(planches('#c07a42', { nb: 6, vertical: true, graine: 7, usure: 0.12 }), 512, 512, [11, 11]), roughness: 0.7 }));
   sol.rotation.x = -Math.PI / 2; sol.position.y = solY; sol.receiveShadow = true;
+  // Dessiné après la table : ce qu'elle cache n'est pas calculé.
+  sol.renderOrder = 2;
   decor.add(sol);
   const matMur = mat(0xffffff, { map: texture(planches('#a5603a', { nb: 8, vertical: true, graine: 13, usure: 0.12 }), 512, 512, [5, 1]), roughness: 0.75 });
   poser(new THREE.PlaneGeometry(26, 7), matMur, 0, 3.5, Z_MUR);

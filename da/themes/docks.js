@@ -104,6 +104,8 @@ export function creerDecorDocks(scene, { nom = '', solY = -1.2, leger = false } 
     }, 512, 512, [18, 18]),
   }));
   sol.rotation.x = -Math.PI / 2; sol.position.y = solY; sol.receiveShadow = true;
+  // Dessiné après la table : ce qu'elle cache n'est pas calculé.
+  sol.renderOrder = 2;
   decor.add(sol);
   const bande = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 0.34), mat(0xffffff, {
     roughness: 0.7,

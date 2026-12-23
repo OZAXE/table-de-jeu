@@ -26,6 +26,7 @@ export function tableRonde(rayon, { rayonFeutre, plateau, chant, tapis, leger = 
   const dessus = new THREE.Mesh(new THREE.CylinderGeometry(rayon - 0.05, rayon - 0.05, 0.08, 96), plateau);
   dessus.position.y = -0.04;
   dessus.receiveShadow = true;
+  dessus.renderOrder = 1;   // après le tapis : ce qu'il cache n'est pas calculé
   const bord = new THREE.Mesh(new THREE.LatheGeometry([V(rayon - 0.3, -0.15), V(rayon, -0.15), V(rayon + 0.08, -0.12), V(rayon + 0.11, -0.04), V(rayon + 0.08, 0.03), V(rayon, 0.05), V(rayon - 0.05, 0.035), V(rayon - 0.06, 0)], 96), chant);
   bord.castShadow = !leger; bord.receiveShadow = true;
   const feutre = new THREE.Mesh(new THREE.CylinderGeometry(rayonFeutre, rayonFeutre, 0.012, 96), mat(0xffffff, { map: texture(tapis, 1024), roughness: 0.9 }));

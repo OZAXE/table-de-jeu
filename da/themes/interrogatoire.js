@@ -102,8 +102,8 @@ export function creerDecorInterrogatoire(scene, { nom = '', solY = -1.2, leger =
   const laiton = mat(0xe0b050, { metalness: 0.6, roughness: 0.3 });
   const noyer = mat(0x7a4424, { roughness: 0.4 });
 
-  // Sol : parquet en chevrons, grand tapis rond moutarde sous la table.
-  const sol = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), mat(0xffffff, {
+  // Sol : parquet en chevrons (évidé sous le tapis), grand tapis rond moutarde sous la table.
+  const sol = new THREE.Mesh(new THREE.RingGeometry(3.3, 20, 72), mat(0xffffff, {
     roughness: 0.5,
     map: texture((ctx, L) => {
       const r = aleatoire(5), l = L / 4, h = L / 8;
@@ -128,6 +128,8 @@ export function creerDecorInterrogatoire(scene, { nom = '', solY = -1.2, leger =
     }, 512),
   }));
   tapis.rotation.x = -Math.PI / 2; tapis.position.y = solY + 0.004; tapis.receiveShadow = true;
+  // Dessiné après la table : ce qu'elle cache n'est pas calculé.
+  sol.renderOrder = tapis.renderOrder = 2;
   decor.add(sol, tapis);
 
   // Murs bleu pétrole, lambris de noyer en bas, baguette de laiton.
