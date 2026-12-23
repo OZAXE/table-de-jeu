@@ -64,6 +64,10 @@ Serveur endormi (plan gratuit Render, 30 à 60 s de réveil) : `soiree.js` sonne
 passent par `Soiree.appelReveil(url, surAttente)`, qui réessaie jusqu'à 90 s en affichant
 `Soiree.texteReveil(secondes)`. Un pingueur cron-job.org garde aussi le serveur éveillé.
 
+## Le pari des éliminés (`commun/paris.js`)
+
+Panneau et textes communs à BeerBattle et Cal 12 ; les règles sont dans `paris.py` au serveur.
+
 ## Le salon, commun aux jeux 3D (`commun/salon.js` et `commun/lien.js`)
 - `commun/lien.js` : la connexion seule (battement, reconnexion, resynchronisation), sans affichage.
   Test instantané : `node tests/lien_essai.mjs`, à lancer après toute modification.
