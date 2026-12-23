@@ -1,0 +1,124 @@
+/* =====================================================================
+   Tirage des récipients (tirage.html), le Secret Santa de la soirée.
+   L'habit de fêtes de l'accueil (da/hiver.css), toute l'année ici : nuit
+   d'hiver, feuilles de neige déchirées, guirlande, et un paquet cadeau à
+   ouvrir pour découvrir son tirage.
+   Les badges et leur éditeur viennent de commun/metiers.js.
+   ===================================================================== */
+:root {
+  --nuit: #0f2238;
+  --neige: #f7fbff;
+  --rouge: #f4574a;
+  --or: #f3c44d;
+  --glace: #a6d8f2;
+  --alerte: #c2281b;
+  --doux: #3d5168;
+  --titre: 'League Gothic', 'Arial Narrow', Impact, sans-serif;
+  --texte: 'Archivo Narrow', 'Arial Narrow', Arial, sans-serif;
+  --congere: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 16' preserveAspectRatio='none'%3E%3Cpath fill='%23f7fbff' d='M0 16V8q8-7 18-4t17 0q10-7 22-2t20 2q9-5 18-2t25 6v8z'/%3E%3C/svg%3E");
+}
+* { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html { background: var(--nuit); color-scheme: dark; }
+body {
+  font: 700 1.08rem/1.35 var(--texte); color: var(--neige); min-height: 100vh; min-height: 100dvh; overflow-x: hidden; overflow-x: clip;
+  background: var(--nuit) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' fill='none' stroke='%231d3a5b' stroke-width='2.5' stroke-linecap='round'%3E%3Cpath d='M30 12v36M14 21l32 18M46 21 14 39M26 15l4 5 4-5M26 45l4-5 4 5M90 74v28M78 81l24 14M102 81 78 95'/%3E%3C/svg%3E");
+  padding: max(12px, env(safe-area-inset-top)) 12px calc(40px + env(safe-area-inset-bottom));
+}
+:focus-visible { outline: 3px solid var(--or); outline-offset: 2px; }
+.page { max-width: 620px; margin: 0 auto; }
+
+/* --- En-tête : grand titre, puis la guirlande --- */
+header { position: relative; padding-top: 44px; margin-bottom: 12px; }
+header h1 { font: 400 clamp(3.4rem, 19vw, 6.4rem)/0.86 var(--titre); }
+header h1 small { display: block; margin-top: 10px; font: 700 1.05rem/1.2 var(--texte); color: var(--or); }
+header a {
+  position: absolute; right: 0; top: 0; padding: 9px 14px 6px; background: var(--neige); color: var(--nuit); text-decoration: none; font: 400 1.25rem/1 var(--titre);
+}
+header::after { content: ''; display: block; height: 42px; margin: 8px -12px 0; background: url('../icons/guirlande.svg') 50% 0 repeat-x; }
+
+/* --- Cartes : feuilles de neige déchirées --- */
+.carte {
+  background: var(--neige); color: var(--nuit); padding: 22px 16px 24px; margin: 0 -4px 6px;
+  clip-path: polygon(0 5px, 6% 1px, 13% 6px, 21% 2px, 29% 7px, 38% 1px, 46% 5px, 55% 0, 63% 6px, 72% 2px, 81% 7px, 90% 1px, 100% 5px,
+    100% calc(100% - 3px), 93% calc(100% - 8px), 84% calc(100% - 2px), 75% calc(100% - 7px), 66% calc(100% - 1px), 57% calc(100% - 6px), 48% calc(100% - 2px), 39% calc(100% - 8px), 30% calc(100% - 1px), 20% calc(100% - 6px), 10% calc(100% - 2px), 0 calc(100% - 7px));
+}
+.carte h2 { font: 400 2.1rem/1 var(--titre); margin-bottom: 10px; }
+.carte p + p { margin-top: 8px; }
+.carte :focus-visible { outline-color: var(--nuit); }
+.ligne { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 12px; }
+input[type=text], body .editeur-badge input[type=text] {
+  flex: 1 1 150px; min-width: 0; min-height: 46px; padding: 0 12px; border: 3px solid var(--nuit); border-radius: 0; background: #fff; color: var(--nuit);
+  font: 700 1.1rem var(--texte);
+}
+input::placeholder { color: #56677b; }
+input.code { flex: 0 1 120px; text-transform: uppercase; letter-spacing: 0.15em; text-align: center; }
+button, .bouton, body .editeur-badge .eb-bouton {
+  min-height: 46px; padding: 12px 16px 9px; border: 0; border-radius: 0; cursor: pointer; text-decoration: none; display: inline-block;
+  background: var(--rouge); color: var(--nuit); font: 400 1.45rem/1 var(--titre);
+}
+button.discret, .bouton.discret, body .editeur-badge .eb-bouton { background: var(--glace); }
+button.danger { background: var(--nuit); color: var(--neige); }
+button:disabled { opacity: 0.5; cursor: default; }
+button:active { transform: translateY(2px); }
+.erreur { background: var(--or); color: var(--nuit); padding: 10px 12px; margin-bottom: 8px; }
+.erreur:empty { display: none; }
+.code-grand { font: 400 4.6rem/0.9 var(--titre); letter-spacing: 0.04em; }
+.qr { display: grid; justify-items: center; gap: 6px; margin-top: 12px; }
+.qr canvas { width: min(200px, 60vw); height: auto; background: #f6f1e4; padding: 8px; }
+.zone-badge { display: grid; justify-items: center; gap: 12px; margin: 12px 0; }
+.participants { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+.participant { display: inline-flex; align-items: center; gap: 4px; }
+.participant .etat { font-size: 0.9rem; }
+.participant button { min-height: 32px; padding: 7px 9px 5px; font-size: 1.05rem; }
+.note { font-size: 0.98rem; margin-top: 8px; color: var(--doux); }
+/* « body » : commun/metiers.js ajoute ses styles après cette feuille */
+body .badge-metier, body .badge-mini { font-family: var(--texte); }
+.zone-badge .zone-badge { width: 100%; }
+body .editeur-badge .eb-metiers button { min-height: 0; border: 0; border-radius: 0; background: #dfeaf4; font: 700 0.86rem/1.1 var(--texte); }
+body .editeur-badge .eb-metiers button[aria-pressed="true"] { background: var(--or); }
+body .editeur-badge .eb-note { font-size: 0.95rem; opacity: 1; }
+
+/* --- Le paquet cadeau : on le touche pour voir son tirage --- */
+.secret {
+  position: relative; display: grid; place-items: center; align-content: center; text-align: center; gap: 10px; min-height: 230px; padding: 24px 16px;
+  cursor: pointer; user-select: none; -webkit-user-select: none; color: var(--nuit);
+  background:
+    linear-gradient(90deg, transparent calc(50% - 17px), var(--or) calc(50% - 17px) calc(50% + 17px), transparent calc(50% + 17px)),
+    linear-gradient(transparent calc(50% - 17px), var(--or) calc(50% - 17px) calc(50% + 17px), transparent calc(50% + 17px)),
+    radial-gradient(circle, var(--neige) 0 3px, transparent 3.6px) 0 0 / 26px 26px, var(--rouge);
+}
+.secret .gros { font: 400 2.1rem/1 var(--titre); }
+.secret:not(.ouvert) > div { background: var(--neige); padding: 9px 14px 7px; }
+.secret:not(.ouvert) .gros { transform: rotate(-2deg); padding: 13px 18px 9px; }
+.secret.ouvert { cursor: default; background: var(--or); }
+.secret.ouvert .gros { font-size: 3.4rem; }
+
+/* --- Révélation du soir --- */
+.paires { display: grid; }
+.paire { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 9px 0; border-top: 3px solid var(--nuit); }
+.paire .fleche { color: var(--alerte); }
+.scene, .decouverte {
+  position: fixed; inset: 0; display: grid; place-items: center; text-align: center; padding: 24px; color: var(--nuit);
+  background: radial-gradient(circle, rgba(15, 34, 56, 0.16) 0 2.6px, transparent 3px) 0 0 / 14px 14px, var(--rouge);
+}
+.scene { z-index: 99990; animation: entree 0.5s ease both; cursor: pointer; }
+.scene .qui { font-size: clamp(1.2rem, 5.5vw, 1.8rem); }
+.scene .nom { font: 400 clamp(4.4rem, 24vw, 9rem)/0.9 var(--titre); margin: 6px 0 16px; overflow-wrap: anywhere; }
+.scene .badges { display: grid; justify-items: center; gap: 14px; }
+
+/* Découverte de son tirage : cadeau qui tremble, roulette des prénoms, puis le badge du receveur. */
+.decouverte { z-index: 99991; animation: entree 0.4s ease both; }
+.decouverte .etape { display: grid; justify-items: center; gap: 14px; width: min(360px, 100%); }
+.decouverte .cadeau { font-size: clamp(6rem, 34vw, 10rem); line-height: 1; animation: secoue 0.5s ease-in-out infinite; }
+.decouverte .cadeau.ouvre { animation: ouvre 0.55s ease-in forwards; }
+.decouverte .legende { font-size: 1.25rem; }
+.decouverte .roulette { font: 400 clamp(3.6rem, 19vw, 5.6rem)/1 var(--titre); max-width: 100%; overflow-wrap: anywhere; padding: 16px 24px 10px; background: var(--neige); }
+.decouverte .roulette.trouve { background: var(--or); transform: rotate(-2deg); animation: pop 0.5s cubic-bezier(.2, 1.6, .4, 1); }
+.decouverte .badge-metier { animation: retourne 0.8s cubic-bezier(.2, .8, .2, 1) both; }
+.decouverte button { background: var(--nuit); color: var(--neige); }
+@keyframes secoue { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(-9deg) scale(1.04); } 75% { transform: rotate(9deg) scale(1.04); } }
+@keyframes ouvre { to { transform: scale(2.4); opacity: 0; } }
+@keyframes pop { from { transform: rotate(-2deg) scale(0.6); } to { transform: rotate(-2deg) scale(1); } }
+@keyframes retourne { from { transform: perspective(700px) rotateY(90deg); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes entree { from { opacity: 0; transform: scale(1.06); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }

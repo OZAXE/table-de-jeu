@@ -77,6 +77,10 @@
     return /^\.*$/.test(n) || !/[^\s\u200b-\u200f\u2060\ufeff]/.test(n) ? '' : n;
   }
 
+  // Polices de l'identité du site (da/mur.css, da/affiche.css), avec un repli pour les pages qui ne les chargent pas.
+  const POLICE_TITRE = "'League Gothic', 'Arial Narrow', Impact, sans-serif";
+  const POLICE_TEXTE = "'Archivo Narrow', 'Arial Narrow', Arial, sans-serif";
+
   // Bandeau discret en haut de l'écran, au-dessus de tout (scène 3D comprise).
   let bandeau = null;
   function afficherBandeau(texte, boutons) {
@@ -87,9 +91,8 @@
       bandeau.style.cssText = [
         'position:fixed', 'left:12px', 'right:12px', 'top:max(12px, env(safe-area-inset-top))',
         'z-index:99999', 'display:flex', 'flex-wrap:wrap', 'align-items:center', 'gap:8px 12px',
-        'padding:12px 14px', 'border-radius:16px', 'background:rgba(8,14,28,.94)',
-        'border:1px solid rgba(255,255,255,.14)', 'box-shadow:0 10px 30px rgba(0,0,0,.45)',
-        'color:#f4f1ea', 'font:600 15px/1.35 Outfit, system-ui, sans-serif', 'max-width:560px',
+        'padding:12px 14px', 'background:#fffaf0', 'box-shadow:0 6px 24px rgba(0,0,0,.6)',
+        'color:#161413', 'font:700 17px/1.3 ' + POLICE_TEXTE, 'max-width:560px',
         'margin:0 auto',
       ].join(';');
       document.body.appendChild(bandeau);
@@ -103,8 +106,8 @@
       const b = document.createElement('button');
       b.type = 'button';
       b.textContent = libelle;
-      b.style.cssText = 'border:0;border-radius:999px;padding:8px 14px;font:700 14px Outfit, system-ui, sans-serif;cursor:pointer;' +
-        (discret ? 'background:rgba(255,255,255,.1);color:#f4f1ea' : 'background:#dfe6ef;color:#0b1220');
+      b.style.cssText = 'border:0;padding:10px 14px 8px;font:400 20px/1 ' + POLICE_TITRE + ';cursor:pointer;' +
+        (discret ? 'background:#d8cfc4;color:#161413' : 'background:#161413;color:#fffaf0');
       b.addEventListener('click', action);
       bandeau.appendChild(b);
     });
@@ -126,8 +129,8 @@
   // Kinito, fin de partie de chaque jeu...). TOUT LE MONDE voit le même
   // écran : qui perd, qui gagne, et combien chacun boit. Le titre est
   // personnel (« Perdu ! », « Bien joué ! », « Fin de la manche ») et la
-  // ligne du joueur est mise en avant. L'écran prend les couleurs et la
-  // police du jeu (variables CSS --accent, --police-titre) ; il se ferme
+  // ligne du joueur est mise en avant. L'écran est une affiche déchirée :
+  // rouge quand on perd, jaune quand on gagne, papier sinon ; il se ferme
   // seul après quelques secondes, ou d'un toucher.
   //
   // annonce() : la grande annonce d'un coup de jeu (un tir, une révélation),
@@ -139,38 +142,36 @@
     const st = document.createElement('style');
     st.id = 'styles-resultat';
     st.textContent = `
-      .res-voile { position: fixed; inset: 0; z-index: 99993; display: grid; place-items: center; overflow: hidden; padding: 16px;
-        font-family: var(--police, Outfit, system-ui, sans-serif); animation: res-entre 0.35s ease-out both; cursor: pointer; }
+      /* Une affiche déchirée : aplat vif, trame de points, encre noire. Mêmes couleurs que da/mur.css. */
+      .res-voile, .res-annonce { --encre-res: #161413; --papier-res: #fffaf0; --titre-res: 'League Gothic', 'Arial Narrow', Impact, sans-serif;
+        --texte-res: 'Archivo Narrow', 'Arial Narrow', Arial, sans-serif; }
+      .res-voile { position: fixed; inset: 0; z-index: 99993; display: grid; place-items: center; overflow: hidden auto; padding: 16px;
+        --fond-res: #fffaf0; font: 700 18px/1.25 var(--texte-res); animation: res-entre 0.35s ease-out both; cursor: pointer; background: var(--encre-res); }
       .res-voile.sort { animation: res-sort 0.35s ease-in forwards; }
-      .res-voile.perdu { background: radial-gradient(circle at 50% 40%, rgba(170, 16, 26, 0.85), rgba(26, 0, 4, 0.96) 72%); }
-      .res-voile.gagne { background: radial-gradient(circle at 50% 40%, rgba(200, 150, 40, 0.75), rgba(20, 12, 0, 0.96) 72%); }
-      .res-voile.neutre { background: radial-gradient(circle at 50% 40%, color-mix(in srgb, var(--accent, #f59e2e) 45%, rgba(6, 6, 8, 0.9)), rgba(6, 6, 8, 0.96) 72%); }
-      .res-voile.perdu .res-carte { border-color: rgba(255, 110, 100, 0.55); }
-      .res-voile.gagne .res-carte { border-color: rgba(255, 210, 120, 0.55); }
-      .res-carte { position: relative; z-index: 2; width: min(440px, 100%); box-sizing: border-box; text-align: center; color: #fff;
-        padding: 18px 16px 14px; border-radius: 22px; background: var(--verre-fort, rgba(12, 10, 8, 0.94));
-        border: 1px solid rgba(255, 255, 255, 0.16); box-shadow: 0 24px 60px rgba(0, 0, 0, 0.6); animation: res-secousse 0.5s 0.45s both; }
-      .res-emoji { font-size: 76px; line-height: 1; display: inline-block; animation: res-chute 0.9s cubic-bezier(.3, 1.6, .5, 1) both; filter: drop-shadow(0 10px 18px rgba(0,0,0,.5)); }
-      .res-titre { margin-top: 6px; font: 400 clamp(32px, 10vw, 44px)/1.05 var(--police-titre, var(--police, Outfit)), system-ui, sans-serif; font-weight: 800;
-        letter-spacing: 0.02em; text-shadow: 0 4px 18px rgba(0,0,0,.6); animation: res-titre 0.5s 0.3s both; }
-      .res-sous { margin-top: 8px; font-size: 18px; font-weight: 600; color: #ffe8cc; animation: res-titre 0.5s 0.45s both; }
-      .res-moi { display: inline-block; margin-top: 14px; padding: 10px 20px; border-radius: 999px; font-size: 24px; font-weight: 800;
-        background: rgba(0, 0, 0, 0.55); border: 2px solid var(--accent, #f59e2e); animation: res-titre 0.5s 0.6s both; }
-      .res-liste { margin: 16px auto 0; display: flex; flex-direction: column; gap: 6px; animation: res-monte 0.45s 0.75s both; }
-      .res-ligne { display: flex; align-items: center; gap: 10px; padding: 8px 14px; border-radius: 12px; font-size: 17px; font-weight: 600;
-        background: rgba(0, 0, 0, 0.45); border: 1px solid rgba(255, 255, 255, 0.12); text-align: left; }
+      .res-voile.perdu { --fond-res: #ff5232; }
+      .res-voile.gagne { --fond-res: #ffcf24; }
+      .res-carte { position: relative; z-index: 2; width: min(440px, 100%); box-sizing: border-box; text-align: center; color: var(--encre-res);
+        padding: 30px 18px 26px; background: radial-gradient(circle, rgba(22, 20, 19, 0.2) 0 2.4px, transparent 2.8px) 0 0 / 12px 12px, var(--fond-res);
+        clip-path: polygon(0 5px, 6% 11px, 12% 3px, 19% 9px, 26% 2px, 33% 8px, 41% 4px, 49% 12px, 57% 3px, 64% 9px, 72% 1px, 80% 8px, 88% 4px, 95% 11px, 100% 3px,
+          calc(100% - 3px) 30%, 100% 62%, calc(100% - 4px) 85%, 100% calc(100% - 6px), 93% calc(100% - 12px), 85% calc(100% - 3px), 77% calc(100% - 10px), 69% calc(100% - 2px),
+          61% calc(100% - 8px), 52% calc(100% - 13px), 44% calc(100% - 4px), 36% calc(100% - 10px), 27% calc(100% - 2px), 18% calc(100% - 9px), 9% calc(100% - 4px), 0 calc(100% - 11px), 4px 70%, 0 38%);
+        animation: res-secousse 0.5s 0.45s both; }
+      .res-emoji { font-size: 64px; line-height: 1; display: inline-block; animation: res-chute 0.9s cubic-bezier(.3, 1.6, .5, 1) both; }
+      .res-titre { margin-top: 4px; font: 400 clamp(64px, 21vw, 96px)/0.9 var(--titre-res); overflow-wrap: anywhere; animation: res-titre 0.5s 0.3s both; }
+      .res-sous { margin-top: 8px; font-size: 20px; animation: res-titre 0.5s 0.45s both; }
+      .res-moi { display: inline-block; margin-top: 14px; padding: 10px 18px 7px; background: var(--encre-res); color: var(--papier-res);
+        font: 400 34px/1 var(--titre-res); transform: rotate(-1.5deg); animation: res-monte 0.5s 0.6s backwards; }
+      .res-liste { margin: 16px auto 0; display: flex; flex-direction: column; border-bottom: 3px solid var(--encre-res); animation: res-monte 0.45s 0.75s both; }
+      .res-ligne { display: flex; align-items: center; gap: 10px; padding: 7px 10px; border-top: 3px solid var(--encre-res); font-size: 19px; text-align: left; }
       .res-ligne .n { flex: 1 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-      .res-ligne .g { font-weight: 800; white-space: nowrap; }
-      .res-ligne.perdant { border-color: rgba(255, 110, 100, 0.7); background: rgba(120, 10, 16, 0.55); }
-      .res-ligne.gagnant { border-color: rgba(255, 210, 120, 0.7); background: rgba(90, 60, 0, 0.5); }
-      .res-ligne.moi { outline: 2px solid #fff; outline-offset: 1px; }
-      .res-fermer { margin-top: 14px; font-size: 13px; color: rgba(255, 255, 255, 0.55); animation: res-monte 0.4s 1s both; }
+      .res-ligne .g { white-space: nowrap; }
+      .res-ligne.moi { background: var(--encre-res); color: var(--papier-res); }
+      .res-fermer { margin-top: 14px; font-size: 15px; animation: res-monte 0.4s 1s both; }
       .res-pluie { position: absolute; z-index: 1; top: -60px; font-size: 32px; pointer-events: none; animation: res-pluie linear forwards; }
       .res-annonce { position: fixed; left: calc(var(--zone-gauche, 0px) + 8px); right: calc(var(--zone-droite, 0px) + 8px); top: calc(var(--haut-libre, 16vh) + 6px); z-index: 99970; text-align: center; pointer-events: none; }
-      .res-annonce .gros { font: 400 clamp(34px, 12vmin, 86px)/1.05 var(--police-titre, var(--police, Outfit)), system-ui, sans-serif; font-weight: 900;
-        letter-spacing: 0.03em; color: var(--c); text-shadow: 0 0 24px var(--c), 0 6px 22px rgba(0, 0, 0, 0.9); animation: res-pop 0.45s cubic-bezier(.2, 1.6, .4, 1) both; }
-      .res-annonce .petit { display: inline-block; margin-top: 10px; padding: 8px 18px; border-radius: 999px; background: rgba(0, 0, 0, 0.7);
-        border: 1px solid var(--c); color: #fff; font: 700 clamp(17px, 5vw, 23px)/1.25 var(--police, Outfit), system-ui, sans-serif; animation: res-monte 0.4s 0.12s both; }
+      .res-annonce .gros { font: 400 clamp(52px, 17vmin, 120px)/0.95 var(--titre-res); color: var(--c); text-shadow: 0 3px 0 var(--encre-res), 0 0 14px rgba(0, 0, 0, 0.75); animation: res-pop 0.45s cubic-bezier(.2, 1.6, .4, 1) both; }
+      .res-annonce .petit { display: inline-block; margin-top: 10px; padding: 8px 16px; background: var(--encre-res); color: var(--papier-res);
+        font: 700 clamp(18px, 5vw, 24px)/1.2 var(--texte-res); animation: res-monte 0.4s 0.12s both; }
       .res-annonce.sort { animation: res-sort 0.3s ease-in forwards; }
       .res-flash { position: fixed; inset: 0; z-index: 99969; pointer-events: none; background: var(--c); animation: res-flash 0.6s ease-out forwards; }
       @keyframes res-entre { from { opacity: 0; } to { opacity: 1; } }
@@ -381,11 +382,11 @@
   function confirmer(texte, oui, non) {
     return new Promise((resolve) => {
       const voile = document.createElement('div');
-      voile.style.cssText = 'position:fixed;inset:0;z-index:100000;background:rgba(0,0,0,.6);display:grid;place-items:center;padding:20px';
+      voile.style.cssText = 'position:fixed;inset:0;z-index:100000;background:rgba(10,9,9,.8);display:grid;place-items:center;padding:20px';
       const boiteC = document.createElement('div');
       boiteC.setAttribute('role', 'dialog');
-      boiteC.style.cssText = 'max-width:420px;width:100%;background:#0d1626;color:#f4f1ea;border:1px solid rgba(255,255,255,.16);' +
-        'border-radius:18px;padding:18px;font:500 16px/1.4 Outfit, system-ui, sans-serif;box-shadow:0 20px 50px rgba(0,0,0,.5)';
+      boiteC.style.cssText = 'max-width:420px;width:100%;box-sizing:border-box;background:#fffaf0;color:#161413;padding:22px 18px 18px;' +
+        'font:700 18px/1.35 ' + POLICE_TEXTE;
       const p = document.createElement('p');
       p.style.whiteSpace = 'pre-line';
       p.textContent = texte;
@@ -395,8 +396,8 @@
         const b = document.createElement('button');
         b.type = 'button';
         b.textContent = libelle;
-        b.style.cssText = 'border:0;border-radius:12px;padding:10px 16px;font:700 15px Outfit, system-ui, sans-serif;cursor:pointer;' +
-          (principal ? 'background:#dfe6ef;color:#0b1220' : 'background:rgba(255,255,255,.1);color:#f4f1ea');
+        b.style.cssText = 'border:0;padding:12px 16px 9px;font:400 22px/1 ' + POLICE_TITRE + ';cursor:pointer;' +
+          (principal ? 'background:#ff5232;color:#161413' : 'background:#d8cfc4;color:#161413');
         b.addEventListener('click', () => { voile.remove(); resolve(valeur); });
         return b;
       };
