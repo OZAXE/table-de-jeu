@@ -387,6 +387,7 @@
 <script type="module">
 import * as THREE from 'three';
 import { modeLeger, optionsRendu, reglerRendu, surveillerFluidite } from './da/qualite.js';
+import { STYLE, creerPatte, titreDechire, toile, solAffiches, NOIR, PAPIER, COULEUR as BLEU_AFFICHE, TITRE } from './da/patte.js';
 import { suivreZoneLibre } from './da/cadrage.js';
 import { creerSalon } from './commun/salon.js';
 import { FOND, preparerAmbianceSalon, creerSalon as creerDecorSalon } from './da/themes/salon.js';
@@ -2118,9 +2119,10 @@ function pointCase(k, du, dv, y) {
 // peuvent être resserrées en largeur (jusqu'à SERRAGE) : sur le plateau vu
 // d'un téléphone, c'est la hauteur des lettres qui les rend lisibles.
 const SERRAGE = 0.72;
+const POL = STYLE ? TITRE : 'Fredoka, system-ui, sans-serif';
 function ecrireLignes(ctx, texte, cx, cy, largeurMax, hauteurMax, taille, graisse) {
   for (let t = taille; t >= 12; t -= 2) {
-    ctx.font = (graisse || 600) + ' ' + t + 'px Fredoka, system-ui, sans-serif';
+    ctx.font = (STYLE ? 400 : graisse || 600) + ' ' + t + 'px ' + POL + '';
     const lignes = [];
     let ligne = '';
     for (const m of texte.split(' ')) {
@@ -2152,7 +2154,7 @@ const NOMS_COURTS = {
 };
 function ecrirePrix(ctx, prix, x, y, type) {
   ctx.fillStyle = type === 'taxe' ? '#c4362c' : '#2b2622';
-  ctx.font = '700 36px Fredoka, sans-serif';
+  ctx.font = (STYLE ? '400 ' : '700 ') + '36px ' + POL;
   ctx.fillText(prix, x, y);
 }
 
@@ -2195,7 +2197,7 @@ function textureCase(k) {
     ecrireLignes(ctx, { prison: 'Prison', allez_prison: 'En prison' }[c.type] || c.nom, W / 2, H * 0.72, W - 24, H * 0.24, 62, 700);
     if (c.type === 'depart') {
       ctx.fillStyle = '#2e9a55';
-      ctx.font = '700 40px Fredoka, sans-serif';
+      ctx.font = (STYLE ? '400 ' : '700 ') + '40px ' + POL;
       ctx.fillText('+' + PP_SALAIRE + ' €', W / 2, H * 0.9);
     }
     return cv;
@@ -2212,7 +2214,7 @@ function textureCase(k) {
     if (g.cote === 'bas') ctx.translate(W / 2, H * 0.11);
     else if (g.cote === 'haut') ctx.translate(W / 2, H * 0.89);
     else { ctx.translate(W * (g.cote === 'gauche' ? 0.89 : 0.11), H / 2); ctx.rotate(-Math.PI / 2); }
-    ctx.font = '700 42px Fredoka, sans-serif';
+    ctx.font = (STYLE ? '400 ' : '700 ') + '42px ' + POL;
     ctx.fillStyle = ['bleu_clair', 'orange', 'jaune', 'vert'].includes(c.groupe) ? '#2b2622' : '#ffffff';
     ctx.fillText(prix, 0, 2);
     ctx.restore();
@@ -2248,11 +2250,11 @@ function textureCentre() {
   ctx.fillStyle = '#e8543f';
   ctx.strokeStyle = '#ffffff';
   ctx.lineWidth = 18;
-  ctx.font = '700 150px Fredoka, sans-serif';
+  ctx.font = (STYLE ? '400 ' : '700 ') + '150px ' + POL;
   ctx.strokeText('PICOPOLY', 0, -10);
   ctx.fillText('PICOPOLY', 0, -10);
   ctx.fillStyle = '#5a7a62';
-  ctx.font = '500 44px Fredoka, sans-serif';
+  ctx.font = (STYLE ? '400 ' : '500 ') + '44px ' + POL;
   ctx.fillText('les bars de Poitiers', 0, 90);
   ctx.restore();
   // Emplacements des deux paquets.
@@ -2265,6 +2267,12 @@ function textureCentre() {
     ctx.strokeStyle = coul;
     ctx.strokeRect(-95, -130, 190, 260);
     ctx.restore();
+  });
+  if (STYLE) return toile(1024, 1024, (x, L) => {
+    x.fillStyle = BLEU_AFFICHE; x.fillRect(0, 0, L, L);
+    x.save(); x.translate(L / 2, L / 2); x.rotate(-Math.PI / 4);
+    titreDechire(x, 'PICOPOLY', 0, 0, L * 0.98, { hauteurMax: L * 0.3 });
+    x.restore();
   });
   const tex = new THREE.CanvasTexture(cv);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -2279,7 +2287,8 @@ const constructions = [];    // { maisons: [4], hotel }
 const surbrillances = [];    // voile doré pulsant (case à choisir)
 
 function creerPlateau() {
-  const socle = new THREE.Mesh(new THREE.BoxGeometry(2 * DEMI + 0.9, 0.5, 2 * DEMI + 0.9), matiere(0xd8b27a, 0.7));
+  const socle = new THREE.Mesh(new THREE.BoxGeometry(2 * DEMI + 0.9, 0.5, 2 * DEMI + 0.9), matiere(STYLE ? 0x161413 : 0xd8b27a, 0.7));
+  socle.material.userData.net = true; socle.castShadow = true;
   socle.position.y = -0.3;
   socle.receiveShadow = true;
   scene.add(socle);
@@ -2290,6 +2299,7 @@ function creerPlateau() {
 
   const centre = new THREE.Mesh(new THREE.PlaneGeometry(2 * DEMI - 2 * COIN, 2 * DEMI - 2 * COIN),
     new THREE.MeshStandardMaterial({ map: textureCentre(), roughness: 0.95 }));
+  centre.material.userData.net = true;
   centre.rotation.x = -Math.PI / 2;
   centre.position.y = Y_PLATEAU + 0.002;
   centre.receiveShadow = true;
@@ -2312,7 +2322,7 @@ function creerPlateau() {
     tuile.receiveShadow = true;
     tuile.userData.case = k;
     scene.add(tuile);
-    tuiles.push(tuile);
+  tuiles.push(tuile); tuile.material.userData.brut = true;
 
     const sb = new THREE.Mesh(new THREE.PlaneGeometry(g.l * 0.96, g.p * 0.96),
       new THREE.MeshBasicMaterial({ color: 0xffc233, transparent: true, opacity: 0.4, depthWrite: false }));
@@ -2328,6 +2338,7 @@ function creerPlateau() {
     const long = (g.cote === 'gauche' || g.cote === 'droite') ? [0.12, g.p * 0.9] : [g.l * 0.9, 0.12];
     const barre = new THREE.Mesh(new THREE.BoxGeometry(long[0], 0.05, long[1]), matiere(0xffffff, 0.5));
     barre.position.copy(pointCase(k, 0, COIN / 2 - 0.1, Y_PLATEAU + 0.03));
+    barre.material.userData.vif = true;
     barre.visible = false;
     barre.castShadow = true;
     scene.add(barre);
@@ -2397,7 +2408,7 @@ function textureDosCarte(coul, texte) {
   ctx.fillStyle = '#fff';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.font = '700 34px Fredoka, sans-serif';
+  ctx.font = (STYLE ? '400 ' : '700 ') + '34px ' + POL;
   ctx.fillText(texte, 95, 130);
   const t = new THREE.CanvasTexture(cv);
   t.colorSpace = THREE.SRGBColorSpace;
@@ -2405,8 +2416,8 @@ function textureDosCarte(coul, texte) {
 }
 
 const matsPaquet = {
-  chance: new THREE.MeshStandardMaterial({ map: textureDosCarte('#f39c33', 'CHANCE'), roughness: 0.7 }),
-  caisse: new THREE.MeshStandardMaterial({ map: textureDosCarte('#4da3e0', 'CAISSE'), roughness: 0.7 }),
+  chance: new THREE.MeshStandardMaterial({ map: textureDosCarte(STYLE ? '#ffcf24' : '#f39c33', 'CHANCE'), roughness: 0.7, userData: { net: true, vif: !!STYLE } }),
+  caisse: new THREE.MeshStandardMaterial({ map: textureDosCarte(STYLE ? '#ff5232' : '#4da3e0', 'CAISSE'), roughness: 0.7, userData: { net: true, vif: !!STYLE } }),
 };
 const matTranche = matiere(0xfdf8ec, 0.8);
 
@@ -2477,7 +2488,7 @@ function textureFaceDe(valeur, fond, encre) {
 }
 
 function creerDe(faces, fond, encre) {
-  const mats = faces.map(v => new THREE.MeshStandardMaterial({ map: textureFaceDe(v, fond, encre), roughness: 0.4 }));
+  const mats = faces.map(v => new THREE.MeshStandardMaterial({ map: textureFaceDe(v, fond, encre), roughness: 0.4, userData: { net: true } }));
   const m = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.46, 0.46), mats);
   m.castShadow = true;
   m.position.set(0, -2, 0);      // rangé sous la table tant qu'on n'a pas lancé
@@ -2777,6 +2788,7 @@ function positionPion(k, i, enPrison) {
 function creerPion(i) {
   const g = new THREE.Group();
   const mat = new THREE.MeshStandardMaterial({ color: COULEURS_JOUEURS[i % COULEURS_JOUEURS.length], roughness: 0.35, metalness: 0.05 });
+  mat.userData.vif = true;
   const socle = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.15, 0.06, 18), mat);
   socle.position.y = 0.03;
   const corps = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.11, 0.26, 16), mat);
@@ -2784,6 +2796,7 @@ function creerPion(i) {
   const tete = new THREE.Mesh(new THREE.SphereGeometry(0.085, 16, 12), mat);
   tete.position.y = 0.37;
   g.add(socle, corps, tete);
+  if (STYLE) g.scale.setScalar(1.35);
   g.traverse(o => { if (o.isMesh) o.castShadow = true; });
   scene.add(g);
   return { groupe: g, case: 0, prison: false, index: i };
@@ -4502,12 +4515,15 @@ function boucle() {
 
   if (temps - dernierChrono > 0.25) { dernierChrono = temps; majChrono(); }
 
-  renderer.render(scene, camera);
+  dessinerScene(scene, camera);
 }
 
 // =====================================================================
 // DÉMARRAGE
 // =====================================================================
+const dessinerScene = creerPatte(renderer, scene, { rayon: 9, decor: decorSalon.decor });
+if (STYLE === 'papier') scene.add(solAffiches(-0.56, 34, ['PICOPOLY', 'SHIELD', 'LOYER', 'PRISON', 'CHANCE']));
+if (STYLE) document.fonts.load("400 40px 'League Gothic'").then(() => tuiles.forEach((t, k) => { t.material.map.image = textureCase(k); t.material.map.needsUpdate = true; }));
 salon.demarrer();
 zone.mesurer();
 boucle();
