@@ -1,0 +1,953 @@
+<!doctype html>
+<html lang="fr" data-famille="potes">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
+<title>Le Mime du comptoir 3D</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" type="image/png" sizes="96x96" href="icons/onglet-96.png?v=4">
+<link rel="apple-touch-icon" href="icons/icon-180.png?v=4">
+<meta name="theme-color" content="#1a0e16">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="SHIELD">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=League+Gothic&family=Archivo+Narrow:wght@400;700&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrious/4.0.2/qrious.min.js"></script>
+<style>
+  html, body { margin: 0; padding: 0; overflow: hidden; height: 100%; background: #1a0e16; }
+  canvas { display: block; }
+
+  #overlay { position: fixed; inset: 0; pointer-events: none; font-family: 'Outfit', system-ui, sans-serif; }
+  #vignette { position: fixed; inset: 0; pointer-events: none; }
+
+  /* --- Liste des joueurs --- */
+  #joueurs { position: absolute; top: 18px; left: 18px; display: flex; flex-direction: column; gap: 6px; max-height: 70vh; overflow: hidden; }
+  .joueur {
+    display: flex; align-items: center; gap: 8px;
+    padding: 6px 12px; font-size: 16px; min-width: 190px;
+    transition: border-color 0.2s, color 0.2s;
+  }
+  .joueur.absent { opacity: 0.45; font-style: italic; }
+  .joueur .pastille { width: 12px; height: 12px; border-radius: 50%; flex: 0 0 auto; }
+  .joueur .nom { flex: 1 1 auto; }
+  .joueur .info { font-size: 13px; color: var(--texte-doux); white-space: nowrap; }
+
+  /* --- Bandeau du haut --- */
+  #bandeau { position: absolute; top: 18px; left: 50%; transform: translateX(-50%); text-align: center; max-width: 52vw; }
+  #message { font-size: 21px; }
+  #rappel { font-size: 15px; margin-top: 4px; }
+  #compteur {
+    display: inline-block; margin-top: 6px; padding: 4px 14px;
+    color: var(--texte); font-size: 14px;
+    background: var(--verre); border: 1px solid var(--bord); border-radius: 999px;
+    backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+  }
+  #compteur:empty { display: none; }
+  #compteur b { color: var(--accent); }
+  #compteur .chrono.urgent { color: #ff8a8a; font-weight: 700; }
+
+  /* --- Panneau du bas --- */
+  #panneau {
+    position: absolute; bottom: 24px; left: 50%; transform: translateX(-50%);
+    pointer-events: auto; padding: 14px 18px;
+    min-width: 320px; max-width: min(720px, 94vw); text-align: center;
+    max-height: 62vh; overflow-y: auto;
+  }
+  #panneau.cache { display: none; }
+  #panneau h2 { margin: 0 0 8px; font-size: 20px; }
+  #panneau p { margin: 0 0 10px; font-size: 16px; }
+  .rangee { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+
+  button {
+    pointer-events: auto; font-family: 'Outfit', system-ui, sans-serif;
+    font-weight: 700; font-size: 18px; padding: 11px 22px; cursor: pointer;
+  }
+  button.petit { font-size: 14px; padding: 7px 14px; }
+  button.gros { font-size: 22px; padding: 14px 30px; letter-spacing: 0.04em; }
+  button.choisi { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+  /* --- Les équipes --- */
+  .colonnes-mm { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; }
+  .colonne-mm { background: #221e1c; border-top: 5px solid var(--c); padding: 8px 10px; text-align: left; }
+  .tete-mm { font: 400 24px/1.1 var(--police-titre); color: var(--c); margin-bottom: 4px; }
+  .membre-mm { display: flex; align-items: center; gap: 7px; font-size: 15px; line-height: 1.5; color: var(--texte); overflow-wrap: anywhere; }
+  .membre-mm.moi { font-weight: 700; }
+  .membre-mm.absent { opacity: 0.45; font-style: italic; }
+  .membre-mm .pastille { width: 11px; height: 11px; border-radius: 50%; flex: 0 0 auto; }
+
+  .joueur.equipe-mm.actif .pastille { background: var(--noir) !important; }
+
+  /* --- Le tour --- */
+  .regle-mm { font-size: 17px; line-height: 1.4; color: var(--texte); margin: 0 auto 10px; max-width: 520px; }
+  .regle-mm b { color: var(--c); }
+  .haut-mm { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .consigne-mm { font: 400 25px/1 var(--police-titre); color: var(--c); }
+  .chrono-mm { font: 400 58px/1 var(--police-titre); color: var(--texte); min-width: 1.2em; text-align: right; font-variant-numeric: tabular-nums; }
+  #panneau > .chrono-mm { font-size: 84px; text-align: center; }
+  .chrono-mm.urgent { color: #ff5232; }
+  .mot-mm {
+    margin: 6px 0 14px; min-height: 2.1em; display: flex; align-items: center; justify-content: center;
+    background: var(--papier); color: var(--noir); padding: 10px 12px 6px; font: 400 44px/1.05 var(--police-titre); overflow-wrap: anywhere;
+    user-select: none; -webkit-user-select: none;
+  }
+  .mot-mm.neuf { animation: mm-mot 0.18s ease-out; }
+  @keyframes mm-mot { from { transform: translateX(26px); opacity: 0.2; } to { transform: none; opacity: 1; } }
+  #panneau .trouve-mm { flex: 1 1 100%; font-size: 34px !important; min-height: 68px; margin-bottom: 8px; }
+  .role-mm { font: 400 34px/1.1 var(--police-titre); color: var(--c); margin: 2px 0 8px; }
+  .etape { font-size: 15px; font-weight: 700; color: var(--texte-doux); margin: 10px 0 6px; }
+  .mots-mm { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin-bottom: 8px; }
+  .mots-mm span { background: var(--plat); color: var(--texte); font-size: 15px; font-weight: 700; padding: 5px 10px; }
+  .compte { font-size: 15px; color: var(--texte-doux); margin-top: 8px; }
+
+  /* --- Bilans --- */
+  .verdict-mm { font: 400 32px/1.1 var(--police-titre); color: var(--c); margin: 0 0 8px; }
+  .bilan { margin: 6px auto 10px; border-collapse: collapse; font-size: 17px; min-width: 290px; }
+  .bilan td, .bilan th { padding: 5px 10px; color: var(--texte); text-align: left; border-bottom: 1px solid var(--bord); }
+  .bilan th { font-size: 14px; color: var(--texte-doux); }
+  .bilan th + th, .bilan td.n { text-align: center; }
+  .bilan td.ok { color: var(--c); font-weight: 700; }
+  .bilan .total-mm td { font-weight: 700; border-bottom: 0; }
+  .titre-soiree { font-size: 17px; margin: 6px 0 10px; color: var(--texte); }
+
+  /* --- Réglages --- */
+  .reglage-titre { font-size: 13px; color: var(--texte-doux); margin: 8px 0 4px; }
+
+  input[type="text"] {
+    pointer-events: auto; font-family: 'Outfit', system-ui, sans-serif;
+    font-size: 18px; text-align: center; padding: 10px 14px; width: 210px; margin: 0 4px;
+  }
+  input#code-salon { width: 120px; letter-spacing: 6px; text-transform: uppercase; }
+  .code-salon { font-size: 38px; letter-spacing: 8px; margin: 2px 0 6px; }
+  .liste-attente { font-size: 17px; margin: 10px 0; line-height: 1.6; }
+  .qr { display: block; margin: 10px auto 4px; width: 168px; height: 168px; }
+  @media (max-width: 760px), (pointer: coarse) { .qr { width: 132px; height: 132px; } }
+
+  /* --- Règles --- */
+  #btn-regles { position: absolute; top: 18px; right: 18px; pointer-events: auto; font-size: 15px; padding: 8px 16px; cursor: pointer; }
+  #modale-regles {
+    position: fixed; inset: 0; z-index: 50; display: flex; align-items: flex-start; justify-content: center;
+    padding: 20px; overflow-y: auto; pointer-events: auto;
+  }
+  #modale-regles.cache { display: none; }
+  .modale { padding: 22px; max-width: 490px; width: 100%; margin: auto; line-height: 1.55; }
+  .modale h2 { font-size: 22px; margin: 0 0 12px; text-align: center; }
+  .modale h3 { font-size: 17px; margin: 16px 0 6px; }
+  .modale p { margin: 0 0 10px; font-size: 15px; }
+  .modale ul { margin: 0 0 10px 18px; font-size: 15px; padding: 0; }
+  .modale li { margin-bottom: 5px; }
+  .modale table { width: 100%; border-collapse: collapse; margin: 8px 0; font-size: 14px; }
+  .modale td { padding: 5px 7px; text-align: left; border-bottom: 1px solid var(--bord); vertical-align: top; }
+  .modale td:first-child { white-space: nowrap; color: var(--texte); }
+  .modale .accent { color: var(--accent); font-weight: 700; }
+
+  .cache { display: none !important; }
+  .note { font-size: 12px; margin-top: 10px; }
+  .alerte { font-size: 13px; color: #e0a05a; margin-top: 8px; }
+
+  /* ================= Téléphones ================= */
+  @media (max-width: 760px), (pointer: coarse) {
+    #joueurs { top: 88px; left: 8px; right: 8px; flex-direction: row; flex-wrap: wrap; gap: 4px; justify-content: center; }
+    .joueur { padding: 3px 9px; font-size: 13px; min-width: 0; gap: 5px; }
+    .joueur .info { font-size: 11px; }
+    #bandeau { top: 12px; max-width: calc(100vw - 130px); left: 8px; transform: none; text-align: left; }
+    #message { font-size: 17px; }
+    #rappel { font-size: 12px; }
+    #compteur { font-size: 11px; padding: 2px 9px; margin-top: 3px; white-space: nowrap; }
+    #btn-regles { top: 10px; right: 10px; font-size: 13px; padding: 6px 12px; }
+    #panneau {
+      bottom: 0; left: 0; right: 0; transform: none; width: 100%; max-width: none; min-width: 0; box-sizing: border-box;
+      padding: 10px 10px calc(10px + env(safe-area-inset-bottom, 0px)); max-height: 62vh;
+    }
+    #panneau h2 { font-size: 17px; margin-bottom: 6px; }
+    #panneau p { font-size: 14px; margin-bottom: 8px; }
+    button { font-size: 15px; padding: 9px 14px; }
+    button.gros { font-size: 19px; padding: 12px 24px; }
+    .rangee { gap: 7px; }
+    input[type="text"] { width: 160px; font-size: 16px; }
+    input#code-salon { width: 104px; }
+    .code-salon { font-size: 30px; letter-spacing: 6px; }
+    .modale { padding: 16px; }
+    .modale h2 { font-size: 19px; }
+    .modale p, .modale ul { font-size: 14px; }
+  }
+  /* Téléphone couché : le panneau prend la droite, le bandeau se centre dans la place qui reste. */
+  @media (max-height: 460px) and (orientation: landscape) { #bandeau { left: 28vw; } }
+  @media (max-height: 460px) {
+    #joueurs { top: 80px; }
+    #panneau { max-height: 78vh; padding: 8px 10px; }
+  }
+
+  /* Grande annonce pour toute la table (manche, fin du tour) */
+  .annonce-mm { position: fixed; left: calc(var(--zone-gauche, 0px) + 8px); right: calc(var(--zone-droite, 0px) + 8px); top: calc(var(--haut-libre, 14vh) + 6px); z-index: 60; text-align: center; pointer-events: none; }
+  .annonce-mm .gros { font: 900 clamp(30px, 10vmin, 78px)/1.05 'Outfit', system-ui, sans-serif; letter-spacing: 0.02em; color: var(--c);
+    text-shadow: 0 0 26px var(--c), 0 6px 22px rgba(0, 0, 0, 0.85); animation: mm-pop 0.45s cubic-bezier(.2, 1.6, .4, 1) both; }
+  .annonce-mm .petit { display: inline-block; margin-top: 12px; padding: 7px 16px; border-radius: 999px; background: rgba(0, 0, 0, 0.6);
+    border: 1px solid var(--c); color: #fff; font: 700 clamp(16px, 5vw, 22px)/1.25 'Outfit', system-ui, sans-serif; animation: mm-monte 0.4s 0.15s both; }
+  .annonce-mm.sort { animation: mm-sort 0.35s ease-in forwards; }
+  @keyframes mm-pop { from { opacity: 0; transform: scale(2.2) rotate(-6deg); } to { opacity: 1; transform: none; } }
+  @keyframes mm-monte { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+  @keyframes mm-sort { to { opacity: 0; transform: translateY(-16px) scale(0.92); } }
+  @media (prefers-reduced-motion: reduce) { .annonce-mm .gros, .annonce-mm .petit { animation: none; } }
+</style>
+<!-- Direction artistique commune ; le décor (petite scène de cabaret) est dans da/themes/cabaret.js. -->
+<link rel="stylesheet" href="da/bar-moderne.css">
+<link rel="stylesheet" href="da/affiche.css">
+<link rel="stylesheet" href="da/mise-en-page.css">
+</head>
+<body>
+
+<div id="overlay">
+  <button id="btn-regles">Règles &#9432;</button>
+  <div id="joueurs"></div>
+  <div id="bandeau">
+    <div id="message">Le Mime du comptoir</div>
+    <div id="rappel"></div>
+    <div id="compteur"></div>
+  </div>
+  <div id="panneau"></div>
+</div>
+<div id="vignette"></div>
+
+<div id="modale-regles" class="cache">
+  <div class="modale">
+    <h2>Règles du Mime du comptoir</h2>
+    <p>Deux équipes, les <span class="accent">Blondes</span> et les <span class="accent">Brunes</span>. À ton tour, ton téléphone affiche un mot que toi seul vois : fais-en deviner le plus possible à ton équipe en <span class="accent">40 secondes</span>. Puis c'est à l'équipe d'en face.</p>
+
+    <h3>Trois manches, les mêmes mots</h3>
+    <table>
+      <tr><td>💬 Décrire</td><td>Tu parles librement, sans dire le mot ni un mot de la même famille.</td></tr>
+      <tr><td>☝️ Un seul mot</td><td>Un seul mot comme indice.</td></tr>
+      <tr><td>🤫 Mimer</td><td>Plus un son, que des gestes.</td></tr>
+    </table>
+    <p>Une manche finit quand toute la pile est trouvée. La pile repart alors entière : plus on avance, plus tout le monde connaît les mots.</p>
+
+    <h3>Pendant ton tour</h3>
+    <ul>
+      <li><span class="accent">Trouvé</span> : 1 point pour ton équipe, et le mot suivant arrive.</li>
+      <li><span class="accent">Passer</span> : le mot retourne sous la pile, autant de fois que tu veux.</li>
+      <li><span class="accent">Faute</span> (tu as dit le mot, donné deux indices ou fait un bruit) : tu bois 1 gorgée et le mot retourne sous la pile. C'est l'équipe d'en face qui surveille.</li>
+      <li>Un mot compté par erreur ? Juste après ton tour, touche-le pour le retirer.</li>
+    </ul>
+
+    <h3>Les gorgées</h3>
+    <p>À la fin de chaque manche, l'équipe derrière boit <span class="accent">1 gorgée par mot d'écart, 3 au plus</span>, chacun. L'équipe qui a le plus de mots sur les trois manches gagne.</p>
+    <p>De 4 à 20 joueurs, 15 minutes environ avec 20 mots, 20 avec 30 mots, 30 avec 40 mots. Un retardataire entre en cours de partie dans l'équipe la moins nombreuse.</p>
+    <div class="rangee"><button id="btn-son" class="sombre petit"></button></div>
+
+    <div id="bloc-qr-regles" class="cache">
+      <h3>Inviter quelqu'un</h3>
+      <p>Salon <span class="accent" id="qr-code-salon">----</span> : fais scanner ce code, le prénom suffira.</p>
+      <canvas id="qr-regles" class="qr"></canvas>
+      <div id="qr-note-regles" class="note"></div>
+      <div class="rangee" style="margin-top:8px;">
+        <button id="copier-lien-regles" class="sombre">Copier le lien</button>
+      </div>
+    </div>
+
+    <div class="rangee" style="margin-top:14px;">
+      <button id="fermer-regles">Fermer</button>
+      <button id="quitter-table" class="sombre cache">Quitter la table</button>
+      <button id="menu-jeux" class="sombre">🎲 Tous les jeux</button>
+    </div>
+    <p class="note" style="text-align:center;">À consommer avec modération.</p>
+  </div>
+</div>
+
+<script src="commun/soiree.js"></script>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.min.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+} }
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { lisser as lisserScene } from './da/bar-moderne.js';
+import { modeLeger, optionsRendu, reglerRendu, surveillerFluidite } from './da/qualite.js';
+import { eclairer, remplir, pion, prenom as dessinerPrenom } from './da/patte.js';
+import { EN_FETE, animerFetes, cadeaux, guirlande, sapin } from './da/fetes3d.js';
+import { suivreZoneLibre } from './da/cadrage.js';
+import { creerSalon } from './commun/salon.js';
+import { FOND, SCENE, COMPTOIR, preparerAmbianceCabaret, creerDecorCabaret, pinteEquipe, pileDeMots } from './da/themes/cabaret.js';
+
+// Version légère (interrupteur de l'accueil) : même scène, moins de détails.
+const LEGER = modeLeger();
+
+const elModaleRegles = document.getElementById('modale-regles');
+document.getElementById('btn-regles').addEventListener('click', () => {
+  salon.majQR();
+  document.getElementById('quitter-table').classList.toggle('cache', !enPartie);
+  elModaleRegles.classList.remove('cache');
+});
+document.getElementById('fermer-regles').addEventListener('click', () => elModaleRegles.classList.add('cache'));
+document.getElementById('menu-jeux').addEventListener('click', () => { location.href = 'index.html'; });
+elModaleRegles.addEventListener('click', e => { if (e.target === elModaleRegles) elModaleRegles.classList.add('cache'); });
+document.getElementById('quitter-table').addEventListener('click', () => salon.quitter());
+
+// =====================================================================
+// CONSTANTES
+// =====================================================================
+const EQUIPES = [
+  { nom: 'Blondes', css: '#ffcf24', lumiere: 0xffd76a },
+  { nom: 'Brunes', css: '#e08a4a', lumiere: 0xff9a5a },
+];
+// Les trois manches : ce que fait celui qui joue, et la faute qui lui coûte une gorgée.
+const MANCHES = [
+  { icone: '💬', nom: 'Décrire', regle: 'Parle librement, sans dire le mot ni un mot de la même famille.', faute: 'J’ai dit le mot' },
+  { icone: '☝️', nom: 'Un seul mot', regle: 'Un seul mot comme indice, et rien d’autre. Les mots sont les mêmes qu’avant.', faute: 'J’en ai trop dit' },
+  { icone: '🤫', nom: 'Mimer', regle: 'Plus un son : des gestes, et c’est tout. Toujours les mêmes mots.', faute: 'J’ai fait un bruit' },
+];
+const COULEURS = [0x2f7fe0, 0xe2483a, 0x2fae5c, 0xa45ce0, 0xf0b81e, 0x18b3b8, 0xf47c20, 0xee5fa2];
+const MOTS = [20, 30, 40];
+const GRANDE_TABLE = 13;     // à partir de là, 40 mots par défaut (mime_config.json)
+const URGENT = 10;           // dernières secondes : le chrono rougit et fait tic-tac
+
+// =====================================================================
+// SCÈNE / CAMÉRA / RENDU
+// =====================================================================
+const scene = new THREE.Scene();
+scene.fog = new THREE.FogExp2(FOND, 0.03);
+
+// La scène, les deux équipes et le comptoir tiennent dans la zone libre de l'écran (da/cadrage.js).
+const POINTS = [[-1.95, 0, COMPTOIR.z + 0.4], [1.95, 0, COMPTOIR.z + 0.4], [-2.4, 0.9, -0.6], [2.4, 0.9, -0.6], [0, 2.35, SCENE.z]];
+const CAM_CIBLE = new THREE.Vector3(0, 0.75, 0);
+const CAM_POS = new THREE.Vector3(0, 3, 6);
+const camera = new THREE.PerspectiveCamera(46, window.innerWidth / window.innerHeight, 0.1, 40);
+const zone = suivreZoneLibre(cadrer);
+function cadrer() {
+  const vHalf = THREE.MathUtils.degToRad(camera.fov) / 2;
+  const hHalf = Math.atan(Math.tan(vHalf) * camera.aspect);
+  const d = Math.max(2.4 / (Math.tan(hHalf) * zone.c.fracL), 1.7 / (Math.tan(vHalf) * zone.c.fracH), 4) * zone.c.zoom;
+  CAM_POS.copy(CAM_CIBLE).addScaledVector(zone.direction(0.34, 0.5), d);
+  scene.fog.density = Math.min(0.03, 0.25 / d);
+}
+cadrer();
+camera.position.copy(CAM_POS);
+camera.lookAt(CAM_CIBLE);
+
+const renderer = new THREE.WebGLRenderer(optionsRendu());
+renderer.setSize(window.innerWidth, window.innerHeight);
+reglerRendu(renderer);
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.2;
+document.body.appendChild(renderer.domElement);
+
+function redimensionner() {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  zone.recalculer();
+  cadrer();
+}
+window.addEventListener('resize', redimensionner);
+window.addEventListener('orientationchange', redimensionner);
+
+preparerAmbianceCabaret(renderer, scene, { leger: LEGER });
+eclairer(scene, { echelle: 2, chaud: 0xffe2b8, ambiance: 0xc08ab0, rebond: 0x7a4030, force: 0.8, fond: 1.15, leger: LEGER });
+const decor = creerDecorCabaret(scene, { leger: LEGER });
+
+// Les deux pintes des équipes et la pile de mots, sur le comptoir.
+const pintes = [0, 1].map((e) => {
+  const p = pinteEquipe(e);
+  p.scale.setScalar(2.3);
+  p.position.set(e ? 1.05 : -1.05, COMPTOIR.y, COMPTOIR.z);
+  p.rotation.y = e ? -0.3 : Math.PI + 0.3;
+  p.userData.niveau = p.userData.objectif = 0;
+  remplir(p, 0, { fond: 0.2 });
+  scene.add(p);
+  return p;
+});
+const pile = pileDeMots();
+pile.position.set(0, COMPTOIR.y, COMPTOIR.z);
+pile.userData.hauteur(1);
+scene.add(pile);
+let pileNiveau = 1, pileObjectif = 1;
+
+// Pendant les fêtes : guirlande le long du comptoir et de la frise, sapin et cadeaux dans la salle.
+if (EN_FETE) {
+  const feston = (demi, y, z, creux, n) => Array.from({ length: n * 6 + 1 }, (_, k) =>
+    new THREE.Vector3(-demi + k / (n * 6) * demi * 2, y - creux * Math.abs(Math.sin(k / 6 * Math.PI)), z));
+  scene.add(guirlande(feston(COMPTOIR.demi - 0.05, COMPTOIR.y - 0.08, COMPTOIR.z + 0.39, 0.12, 6), { epaisseur: 0.045, ecart: 0.26, leger: LEGER }));
+  const arbre = sapin({ leger: LEGER }); arbre.position.set(-3.3, 0, -2.2); scene.add(arbre);
+  const paquets = cadeaux(); paquets.position.set(3.0, 0, -1.9); scene.add(paquets);
+}
+
+// =====================================================================
+// LES JOUEURS : un pion chacun, les Blondes à gauche, les Brunes à droite.
+// Celui qui joue monte sur l'estrade.
+// =====================================================================
+const pions = [];       // { groupe, corps, cible, taille, saut }
+const etiquette = (() => {
+  const c = document.createElement('canvas'); c.width = 512; c.height = 128;
+  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false, fog: false, toneMapped: false }));
+  s.renderOrder = 10; s.scale.set(1.5, 0.375, 1); s.visible = false;
+  s.position.set(0, SCENE.y + 1.62, SCENE.z);
+  scene.add(s);
+  return s;
+})();
+function ecrireEtiquette(texte, couleur) {
+  const cle = texte + couleur;
+  if (etiquette.userData.cle === cle) return;
+  etiquette.userData.cle = cle;
+  dessinerPrenom(etiquette.material.map.image.getContext('2d'), texte, { couleur });
+  etiquette.material.map.needsUpdate = true;
+}
+
+function creerPions(n) {
+  while (pions.length > n) scene.remove(pions.pop().groupe);
+  while (pions.length < n) {
+    const groupe = new THREE.Group(), corps = pion(COULEURS[pions.length % COULEURS.length]);
+    groupe.add(corps);
+    lisserScene(groupe);
+    groupe.position.set(0, 0, 0.3);
+    scene.add(groupe);
+    pions.push({ groupe, corps, cible: groupe.position.clone(), taille: 1, saut: 0 });
+  }
+}
+// Rangs en quinconce, de part et d'autre de l'estrade.
+function placerPions(etat) {
+  creerPions(etat.joueurs.length);
+  const surScene = etat.phase === 'tour' || etat.phase === 'pret' ? etat.joueur : null;
+  [0, 1].forEach((e) => {
+    const membres = etat.joueurs.map((_, i) => i).filter(i => etat.equipes[i] === e && i !== surScene);
+    const rangs = membres.length > 10 ? 3 : 2, taille = membres.length > 6 ? 1 : 1.25;
+    const parRang = Math.ceil(membres.length / rangs), pas = Math.min(0.55, 2.0 / Math.max(1, parRang - 1));
+    membres.forEach((i, k) => {
+      const rang = k % rangs, colonne = Math.floor(k / rangs);
+      const x = 2.2 - rang * (rangs > 2 ? 0.3 : 0.42);
+      const z = 0.75 - colonne * pas - (rang % 2) * pas / 2;
+      pions[i].cible.set(e ? x : -x, 0, z);
+      pions[i].taille = taille * (etat.partis[i] ? 0.8 : 1);
+    });
+  });
+  if (surScene !== null) { pions[surScene].cible.set(0, SCENE.y, SCENE.z); pions[surScene].taille = 2.1; }
+  decor.projecteur(surScene !== null, EQUIPES[etat.equipe].lumiere);
+  etiquette.visible = surScene !== null;
+  if (surScene !== null) ecrireEtiquette(MANCHES[etat.manche - 1].icone + ' ' + etat.joueurs[surScene], COULEURS[surScene % COULEURS.length]);
+  pintes.forEach((p, e) => { p.userData.objectif = Math.min(1, etat.totaux[e] / (etat.nb_mots * 1.8)); });
+  pileObjectif = etat.phase === 'equipes' ? 1 : etat.restants / etat.nb_mots;
+}
+function sauterEquipe(e) { if (etatCourant) pions.forEach((p, i) => { if (etatCourant.equipes[i] === e) p.saut = 1; }); }
+
+// =====================================================================
+// SON, VIBREUR, ÉCRAN ALLUMÉ
+// Pendant un tour, personne ne regarde son téléphone : le chrono s'entend.
+// =====================================================================
+let son = null, sonActif = true;
+try { sonActif = localStorage.getItem('mime.son') !== '0'; } catch (e) { /* tant pis */ }
+// Un navigateur ne laisse sortir un son qu'après un premier appui sur la page.
+document.addEventListener('pointerdown', () => {
+  try {
+    if (!son) son = new (window.AudioContext || window.webkitAudioContext)();
+    if (son.state !== 'running') son.resume().catch(() => {});
+  } catch (e) { /* pas de son */ }
+});
+function note(frequence, duree, quand = 0, volume = 0.18, forme = 'sine') {
+  if (!sonActif || !son || son.state !== 'running') return;
+  const o = son.createOscillator(), g = son.createGain(), t = son.currentTime + quand;
+  o.type = forme; o.frequency.value = frequence;
+  g.gain.setValueAtTime(volume, t); g.gain.exponentialRampToValueAtTime(0.001, t + duree);
+  o.connect(g).connect(son.destination);
+  o.start(t); o.stop(t + duree);
+}
+const sonTrouve = () => { note(660, 0.12); note(990, 0.2, 0.09); };
+const sonTic = () => note(1100, 0.05, 0, 0.08, 'square');
+const sonFin = () => { note(330, 0.35, 0, 0.25, 'sawtooth'); note(220, 0.7, 0.3, 0.25, 'sawtooth'); };
+function vibrer(motif) { try { if (navigator.vibrate) navigator.vibrate(motif); } catch (e) { /* pas de vibreur */ } }
+const btnSon = document.getElementById('btn-son');
+function majBoutonSon() { btnSon.textContent = sonActif ? '🔔 Son du chrono : oui' : '🔕 Son du chrono : non'; }
+btnSon.addEventListener('click', () => {
+  sonActif = !sonActif;
+  try { localStorage.setItem('mime.son', sonActif ? '1' : '0'); } catch (e) { /* tant pis */ }
+  majBoutonSon();
+  if (sonActif) sonTrouve();
+});
+majBoutonSon();
+
+// L'écran reste allumé pendant la partie : un téléphone en veille se déconnecte,
+// et son joueur risquerait de manquer son tour.
+let veille = null;
+async function garderAllume() {
+  if (!enPartie || veille || document.hidden || !navigator.wakeLock) return;
+  try {
+    veille = await navigator.wakeLock.request('screen');
+    veille.addEventListener('release', () => { veille = null; });
+  } catch (e) { veille = null; /* refusé (batterie faible) : tant pis */ }
+}
+document.addEventListener('visibilitychange', garderAllume);
+
+// Grande annonce HTML, la même pour tous.
+let annonce = null, minuteurAnnonce = null;
+function annoncer(gros, petit, couleur, duree) {
+  if (annonce) annonce.remove();
+  clearTimeout(minuteurAnnonce);
+  const a = annonce = document.createElement('div');
+  a.className = 'annonce-mm';
+  a.style.setProperty('--c', couleur);
+  a.appendChild(element('div', 'gros', gros));
+  if (petit) a.appendChild(element('div', 'petit', petit));
+  document.body.appendChild(a);
+  minuteurAnnonce = setTimeout(() => { a.classList.add('sort'); setTimeout(() => a.remove(), 350); }, duree * 1000);
+}
+
+// =====================================================================
+// CLIENT : messages du serveur
+// =====================================================================
+let MOI = 0;
+const elMessage = document.getElementById('message');
+const elRappel = document.getElementById('rappel');
+const elCompteur = document.getElementById('compteur');
+const elPanneau = document.getElementById('panneau');
+const elJoueurs = document.getElementById('joueurs');
+
+let etatCourant = null;
+let monMot = null;            // { mot, numero } : reçu par celui qui joue, et lui seul
+let echeanceLocale = null;
+let clePanneau = '';
+let motsChoisis = null;       // null : le nombre conseillé pour la table
+let derniereSeconde = null;
+
+function element(balise, classe, texte) {
+  const e = document.createElement(balise);
+  if (classe) e.className = classe;
+  if (texte !== undefined) e.textContent = texte;
+  return e;
+}
+const pluriel = (n, mot) => n + ' ' + mot + (n > 1 ? 's' : '');
+const couleurCss = (i) => '#' + COULEURS[i % COULEURS.length].toString(16).padStart(6, '0');
+const assis = (etat) => MOI < etat.joueurs.length;
+
+function clientRecevoir(msg) {
+  switch (msg.type) {
+    case 'ton_index':
+      MOI = msg.index;
+      salon.garderPlace(msg);
+      if (!enPartie) salon.panneauAttente();
+      break;
+    case 'joueur_rejoint':
+      salon.joueurs = msg.joueurs;
+      if (enPartie) elRappel.textContent = msg.nom + (msg.retour ? ' est revenu.' : ' rejoint la partie.');
+      else salon.panneauAttente();
+      break;
+    case 'joueur_parti':
+      salon.joueurs = msg.joueurs;
+      if (enPartie) elRappel.textContent = msg.nom + ' a quitté la table.';
+      else salon.panneauAttente();
+      break;
+    case 'mm_demarree':
+      enPartie = true;
+      etatCourant = null;
+      monMot = null;
+      clePanneau = '';
+      garderAllume();
+      break;
+    case 'mm_mot':
+      MOI = msg.index;
+      monMot = { mot: msg.mot, numero: msg.numero };
+      majMot();
+      break;
+    case 'mm_etat':
+      appliquerEtat(msg);
+      break;
+    case 'erreur':
+      elRappel.textContent = msg.message;
+      if (enPartie && etatCourant) rafraichirPanneau(true);
+      break;
+  }
+}
+
+function appliquerEtat(etat) {
+  const avant = etatCourant;
+  enPartie = true;
+  etatCourant = etat;
+  echeanceLocale = etat.delai === null || etat.delai === undefined ? null : Date.now() + etat.delai * 1000;
+  if (etat.phase !== 'tour' || etat.joueur !== MOI) monMot = null;
+
+  const nouvellePhase = !avant || avant.phase !== etat.phase || avant.manche !== etat.manche || avant.joueur !== etat.joueur;
+  const m = MANCHES[etat.manche - 1];
+  if (avant && nouvellePhase) {
+    if (etat.phase === 'pret' && (avant.phase === 'equipes' || avant.phase === 'manche')) {
+      annoncer(m.icone + ' ' + m.nom, 'Manche ' + etat.manche + ' sur 3', '#ff9fc6', 2.2);
+    }
+    if (avant.phase === 'tour' && etat.phase !== 'tour') {
+      sonFin();
+      if (avant.joueur === MOI) vibrer([200, 80, 300]);
+      if (etat.phase === 'pret' && etat.tour) annoncer('⏱ Terminé !', etat.joueurs[etat.tour.joueur] + ' : ' + pluriel(etat.tour.trouves.length, 'mot'), EQUIPES[etat.tour.equipe].css, 2);
+      if (etat.phase === 'manche') annoncer('Plus de mots !', 'Fin de la manche ' + etat.manche, '#ff9fc6', 2);
+    }
+    if (etat.phase === 'pret' && etat.joueur === MOI) vibrer(120);
+    if (etat.phase === 'fin' && etat.final && etat.final.gagnante === null) annoncer('Égalité !', 'Personne ne perd', '#ff9fc6', 2.4);
+  }
+  if (avant && etat.phase === 'tour' && avant.phase === 'tour' && avant.tour) {
+    if (etat.tour.trouves.length > avant.tour.trouves.length) { sonTrouve(); sauterEquipe(etat.equipe); }
+    if (etat.tour.fautes > avant.tour.fautes) note(180, 0.4, 0, 0.2, 'square');
+  }
+  if (nouvellePhase) derniereSeconde = null;
+
+  placerPions(etat);
+  majBandeau(etat);
+  majScores(etat);
+  rafraichirPanneau(nouvellePhase);
+  majChrono();
+}
+
+// =====================================================================
+// BANDEAU, SCORES, CHRONO
+// =====================================================================
+function majBandeau(etat) {
+  const m = MANCHES[etat.manche - 1];
+  elMessage.textContent = etat.phase === 'fin' ? 'Fin de la partie' : etat.phase === 'equipes' ? 'Les équipes' : m.icone + ' Manche ' + etat.manche + ' : ' + m.nom;
+  elRappel.textContent = etat.message || '';
+}
+// Deux lignes seulement, une par équipe : à vingt, la liste des joueurs cacherait la scène.
+function majScores(etat) {
+  elJoueurs.textContent = '';
+  EQUIPES.forEach((q, e) => {
+    const joue = (etat.phase === 'tour' || etat.phase === 'pret') && etat.equipe === e;
+    const d = element('div', 'joueur equipe-mm' + (joue ? ' actif' : ''));
+    d.style.setProperty('--c', q.css);
+    const p = element('span', 'pastille');
+    p.style.background = q.css;
+    const nb = etat.equipes.filter(x => x === e).length;
+    d.append(p, element('span', 'nom', q.nom + (assis(etat) && etat.equipes[MOI] === e ? ' (toi)' : '')),
+      element('span', 'info', etat.phase === 'equipes' ? pluriel(nb, 'joueur') : pluriel(etat.totaux[e], 'mot')));
+    elJoueurs.appendChild(d);
+  });
+}
+function majChrono() {
+  const etat = etatCourant;
+  if (!etat || !enPartie || etat.phase === 'fin') { elCompteur.textContent = ''; return; }
+  const s = echeanceLocale ? Math.max(0, Math.ceil((echeanceLocale - Date.now()) / 1000)) : null;
+  const parts = [];
+  if (etat.phase === 'pret' || etat.phase === 'tour') parts.push('Reste ' + pluriel(etat.restants, 'mot'));
+  if (s !== null && etat.phase !== 'tour') parts.push('⏱ ' + s + ' s');
+  elCompteur.textContent = parts.join(' · ');
+  const chrono = document.getElementById('chrono-mm');
+  if (chrono && etat.phase === 'tour' && s !== null) {
+    chrono.textContent = s;
+    chrono.classList.toggle('urgent', s <= URGENT);
+    if (s <= URGENT && s > 0 && s !== derniereSeconde) sonTic();
+    derniereSeconde = s;
+  }
+}
+setInterval(majChrono, 200);
+
+// =====================================================================
+// PANNEAUX
+// =====================================================================
+function cacherPanneau() { elPanneau.className = 'cache'; elPanneau.innerHTML = ''; clePanneau = ''; }
+function bouton(texte, classe, onClick) {
+  const b = element('button', classe || '', texte);
+  b.addEventListener('click', onClick);
+  return b;
+}
+function boutonMenuJeux() { return bouton('🎲 Tous les jeux', 'sombre', () => { location.href = 'index.html'; }); }
+function ouvrirPanneau(titre) {
+  elPanneau.className = '';
+  elPanneau.innerHTML = '';
+  if (titre) elPanneau.appendChild(element('h2', '', titre));
+  return elPanneau;
+}
+function aide(texte) { return element('p', 'aide', texte); }
+function rangee(...boutons) { const r = element('div', 'rangee'); r.append(...boutons); return r; }
+// Gèle le panneau le temps que l'état suivant arrive ; rendu après 3 s si le message s'est perdu.
+function agir(msg) {
+  elPanneau.querySelectorAll('button').forEach(b => { b.disabled = true; });
+  salon.envoyer(msg);
+  const cle = clePanneau;
+  setTimeout(() => { if (cle === clePanneau) rafraichirPanneau(true); }, 3000);
+}
+
+// Reconstruit seulement quand il change de forme : pendant un tour, les boutons
+// restent sous le doigt et seuls le mot et le chrono changent.
+function rafraichirPanneau(forcer) {
+  if (!enPartie || !etatCourant) return;
+  const etat = etatCourant, t = etat.tour;
+  const cle = [etat.phase, etat.manche, MOI, etat.joueur, etat.phase === 'equipes' ? etat.equipes.join() + etat.partis.join() : '',
+    etat.phase === 'pret' && t ? t.trouves.join() : '', etat.phase === 'manche' ? etat.suivants[MOI] : '',
+    etat.phase === 'fin' ? joueursProchainePartie(etat) + '/' + motsChoisis : '', etat.joueurs.length].join('|');
+  if (!forcer && cle === clePanneau) { majLeger(etat); return; }
+  clePanneau = cle;
+  const defile = elPanneau.scrollTop;
+  ({ equipes: panneauEquipes, pret: panneauPret, tour: panneauTour, manche: panneauManche, fin: panneauFin })[etat.phase](etat);
+  if (!forcer) elPanneau.scrollTop = defile;
+  majLeger(etat);
+}
+function majLeger(etat) {
+  const c = elPanneau.querySelector('.compte');
+  if (c && etat.phase === 'manche') {
+    const pr = etat.joueurs.map((_, i) => i).filter(i => !etat.partis[i]);
+    c.textContent = pr.filter(i => etat.suivants[i]).length + ' / ' + pr.length + ' prêts pour la suite';
+  } else if (c && etat.phase === 'tour') {
+    c.textContent = pluriel(etat.tour.trouves.length, 'mot') + ' trouvé' + (etat.tour.trouves.length > 1 ? 's' : '') + ' ce tour-ci';
+  }
+}
+
+// --- Choix des équipes ---
+function listeEquipe(etat, e) {
+  const d = element('div', 'colonne-mm');
+  d.style.setProperty('--c', EQUIPES[e].css);
+  d.appendChild(element('div', 'tete-mm', EQUIPES[e].nom));
+  etat.joueurs.forEach((nom, i) => {
+    if (etat.equipes[i] !== e) return;
+    const l = element('div', 'membre-mm' + (i === MOI ? ' moi' : '') + (etat.partis[i] ? ' absent' : ''));
+    const p = element('span', 'pastille');
+    p.style.background = couleurCss(i);
+    l.append(p, element('span', '', nom + (i === MOI ? ' (toi)' : '')));
+    d.appendChild(l);
+  });
+  return d;
+}
+function panneauEquipes(etat) {
+  const p = ouvrirPanneau('Les équipes');
+  const g = element('div', 'colonnes-mm');
+  g.append(listeEquipe(etat, 0), listeEquipe(etat, 1));
+  p.appendChild(g);
+  if (!assis(etat)) { p.appendChild(aide('La table est complète : tu suis la partie en direct.')); return; }
+  const autre = 1 - etat.equipes[MOI];
+  p.appendChild(rangee(
+    bouton('Passer chez les ' + EQUIPES[autre].nom, 'sombre petit', () => agir({ type: 'mm_camp', equipe: autre })),
+    bouton('🔀 Mélanger', 'sombre petit', () => agir({ type: 'mm_melanger' }))));
+  const assez = [0, 1].every(e => etat.equipes.filter(x => x === e).length >= 2);
+  const go = bouton('C’est parti ▶', 'gros', () => agir({ type: 'mm_lancer' }));
+  go.disabled = !assez;
+  const r = rangee(go);
+  r.classList.add('lancement');
+  p.appendChild(r);
+  p.appendChild(aide(assez ? 'N’importe qui peut lancer, quand tout le monde est dans la bonne équipe.' : 'Il faut au moins 2 joueurs dans chaque équipe.'));
+}
+
+// --- Entre deux tours : le suivant se prépare ---
+function blocRegle(n) {
+  const m = MANCHES[n - 1], d = element('div', 'regle-mm');
+  d.append(element('b', '', m.icone + ' ' + m.nom + ' : '), document.createTextNode(m.regle));
+  return d;
+}
+function panneauPret(etat) {
+  const moi = etat.joueur === MOI && assis(etat);
+  const q = EQUIPES[etat.equipe];
+  const p = ouvrirPanneau(moi ? 'À toi de jouer !' : 'Au tour de ' + etat.joueurs[etat.joueur]);
+  p.appendChild(blocRegle(etat.manche));
+  if (moi) {
+    p.appendChild(aide('Mets-toi face aux ' + q.nom + ' et cache ton écran : toi seul vois le mot. Le chrono part quand tu touches le bouton.'));
+    p.appendChild(rangee(bouton('Je suis prêt ▶', 'gros', () => agir({ type: 'mm_commencer' }))));
+  } else {
+    const mienne = assis(etat) && etat.equipes[MOI] === etat.equipe;
+    p.appendChild(aide((mienne ? 'C’est ton équipe : prépare-toi à deviner à voix haute.' : 'Les ' + q.nom + ' devinent, l’autre équipe surveille les fautes.')
+      + (etat.ensuite === MOI && assis(etat) ? ' Ensuite, c’est toi.' : '')));
+  }
+  const t = etat.tour;
+  if (t && t.trouves.length) {
+    const correction = t.joueur === MOI && assis(etat);
+    p.appendChild(element('div', 'etape', etat.joueurs[t.joueur] + ' a fait deviner ' + pluriel(t.trouves.length, 'mot') + ' :'));
+    const liste = element('div', 'mots-mm');
+    t.trouves.forEach((mot) => {
+      if (correction) liste.appendChild(bouton(mot + ' ✕', 'sombre petit', () => agir({ type: 'mm_retirer', mot })));
+      else liste.appendChild(element('span', '', mot));
+    });
+    p.appendChild(liste);
+    if (correction) p.appendChild(aide('Un mot compté par erreur ? Touche-le pour le retirer.'));
+  } else if (t) p.appendChild(aide(etat.joueurs[t.joueur] + ' n’a rien fait deviner ce tour-ci.'));
+}
+
+// --- Le tour ---
+function panneauTour(etat) {
+  const m = MANCHES[etat.manche - 1];
+  const p = ouvrirPanneau('');
+  const chrono = element('div', 'chrono-mm');
+  chrono.id = 'chrono-mm';
+  if (etat.joueur === MOI && assis(etat)) {
+    const haut = element('div', 'haut-mm');
+    haut.append(element('span', 'consigne-mm', m.icone + ' ' + m.nom), chrono);
+    p.appendChild(haut);
+    const mot = element('div', 'mot-mm');
+    mot.id = 'mot-mm';
+    p.appendChild(mot);
+    const jouer = (type) => () => {
+      if (!monMot) return;
+      const numero = monMot.numero;
+      salon.envoyer({ type, numero });
+      actionsMot(false);
+      // Appui perdu en route (réseau) : on rend la main sur le même mot.
+      setTimeout(() => { if (monMot && monMot.numero === numero) actionsMot(true); }, 2500);
+    };
+    p.appendChild(rangee(bouton('✓ Trouvé', 'gros trouve-mm', jouer('mm_trouve'))));
+    p.appendChild(rangee(bouton('Passer', 'sombre', jouer('mm_passer')), bouton(m.faute + ' (1 gorgée)', 'sombre', jouer('mm_faute'))));
+    majMot();
+    return;
+  }
+  const mienne = assis(etat) && etat.equipes[MOI] === etat.equipe;
+  p.appendChild(chrono);
+  p.appendChild(element('div', 'role-mm', !assis(etat) ? 'Tu regardes la partie' : mienne ? 'Devine, à voix haute !' : 'Chut, et ouvre l’œil !'));
+  p.appendChild(aide(mienne ? etat.joueurs[etat.joueur] + ' te fait deviner un mot après l’autre.' + (etat.manche > 1 ? ' Ce sont les mêmes qu’à la première manche.' : '')
+    : etat.joueurs[etat.joueur] + ' joue pour les ' + EQUIPES[etat.equipe].nom + '. ' + ['Le mot est lâché ? Faute, 1 gorgée.', 'Plus d’un mot ? Faute, 1 gorgée.', 'Le moindre son ? Faute, 1 gorgée.'][etat.manche - 1]));
+  p.appendChild(element('div', 'compte'));
+}
+function actionsMot(actif) { elPanneau.querySelectorAll('button').forEach(b => { b.disabled = !actif; }); }
+function majMot() {
+  const e = document.getElementById('mot-mm');
+  if (!e) return;
+  e.textContent = monMot ? monMot.mot : '…';
+  e.classList.remove('neuf'); void e.offsetWidth; e.classList.add('neuf');
+  actionsMot(!!monMot);
+}
+
+// --- Fin de manche ---
+function tableauScores(etat) {
+  const t = element('table', 'bilan'), tete = element('tr');
+  ['', ...EQUIPES.map(q => q.nom)].forEach(x => tete.appendChild(element('th', '', x)));
+  t.appendChild(tete);
+  const ligne = (titre, s, classe) => {
+    const tr = element('tr', classe);
+    tr.appendChild(element('td', '', titre));
+    s.forEach((n, e) => tr.appendChild(element('td', 'n' + (n > s[1 - e] ? ' ok' : ''), String(n))));
+    t.appendChild(tr);
+  };
+  etat.scores.forEach((s, k) => { if (etat.phase === 'fin' ? s[0] + s[1] : k < etat.manche) ligne(MANCHES[k].icone + ' ' + MANCHES[k].nom, s); });
+  ligne('Total', etat.totaux, 'total-mm');
+  return t;
+}
+function panneauManche(etat) {
+  const b = etat.bilan, p = ouvrirPanneau('Fin de la manche ' + b.manche);
+  const nul = b.perdante === null;
+  const pourMoi = assis(etat) && b.boivent.includes(MOI);
+  const v = element('div', 'verdict-mm', nul ? 'Égalité, personne ne boit' : pourMoi ? '🍺 Tu bois ' + pluriel(b.gorgees, 'gorgée')
+    : '🍺 Les ' + EQUIPES[b.perdante].nom + ' boivent ' + pluriel(b.gorgees, 'gorgée'));
+  p.appendChild(v);
+  if (!nul) p.appendChild(aide(b.score[1 - b.perdante] + ' mots contre ' + b.score[b.perdante] + ' : 1 gorgée par mot d’écart, 3 au plus, pour chacun des ' + EQUIPES[b.perdante].nom + '.'));
+  p.appendChild(tableauScores(etat));
+  if (etat.manche < 3) {
+    p.appendChild(element('div', 'etape', 'Ensuite, avec les mêmes mots :'));
+    p.appendChild(blocRegle(etat.manche + 1));
+  }
+  if (assis(etat)) {
+    const s = bouton(etat.suivants[MOI] ? 'En attente des autres…' : etat.manche < 3 ? 'Manche suivante ▶' : 'Voir le résultat ▶', '', () => agir({ type: 'mm_suivant' }));
+    s.disabled = !!etat.suivants[MOI];
+    p.appendChild(rangee(s));
+  }
+  p.appendChild(element('div', 'compte'));
+}
+
+// --- Fin de partie ---
+function panneauFin(etat) {
+  const f = etat.final;
+  const p = ouvrirPanneau(f.gagnante === null ? 'Égalité parfaite' : '🏆 Les ' + EQUIPES[f.gagnante].nom + ' gagnent !');
+  p.appendChild(tableauScores(etat));
+  if (f.meilleurs.length) {
+    p.appendChild(element('div', 'titre-soiree', '🎭 ' + (f.meilleurs.length > 1 ? 'Meilleurs mimes' : 'Meilleur mime') + ' : '
+      + f.meilleurs.map(i => i === MOI ? 'toi' : etat.joueurs[i]).join(', ') + ' (' + pluriel(etat.trouves[f.meilleurs[0]], 'mot') + ')'));
+  }
+  if (assis(etat)) p.appendChild(aide('Toi : ' + pluriel(etat.trouves[MOI], 'mot') + ' fait' + (etat.trouves[MOI] > 1 ? 's' : '') + ' deviner, ' + pluriel(etat.gorgees[MOI], 'gorgée') + '.'));
+  const n = joueursProchainePartie(etat);
+  p.appendChild(blocReglage(n, () => rafraichirPanneau(true)));
+  if (n < JOUEURS_MIN) p.appendChild(aide('Il faut au moins ' + JOUEURS_MIN + ' joueurs présents pour rejouer.'));
+  const b = bouton('Rejouer', '', () => Soiree.lancer('mime', (options) => agir({ ...messageDemarrer(), ...options })));
+  b.disabled = n < JOUEURS_MIN || n > JOUEURS_MAX;
+  p.appendChild(rangee(b, boutonMenuJeux()));
+}
+
+// --- Réglage : la taille de la pile ---
+function joueursProchainePartie(etat) {
+  return Math.max(0, (salon.joueurs.length || etat.joueurs.length) - etat.partis.filter(Boolean).length);
+}
+// Sans choix, le serveur prend le nombre conseillé pour la table.
+function messageDemarrer() { return { type: 'mm_demarrer', mots: motsChoisis }; }
+function blocReglage(n, redessiner) {
+  const d = element('div');
+  d.appendChild(element('div', 'reglage-titre', 'Nombre de mots (20 : environ 15 min, 30 : 20 min, 40 : 30 min)'));
+  const actuel = motsChoisis || (n >= GRANDE_TABLE ? 40 : 30);
+  d.appendChild(rangee(...MOTS.map(m => bouton(String(m), 'sombre petit' + (m === actuel ? ' choisi' : ''), () => { motsChoisis = m; redessiner(); }))));
+  return d;
+}
+
+// =====================================================================
+// ACCUEIL ET SALON
+// =====================================================================
+let enPartie = false;
+const JOUEURS_MIN = 4;
+const JOUEURS_MAX = 20;
+
+// Écran d'accueil, connexion, salle d'attente et QR : communs à tous les jeux.
+const salon = creerSalon({
+  jeu: 'mime',
+  titre: 'Le Mime du comptoir',
+  accroche: 'Deux équipes, les mêmes mots trois fois : décris, résume, mime',
+  joueursMin: JOUEURS_MIN,
+  joueursMax: JOUEURS_MAX,
+  ui: { ouvrirPanneau, cacherPanneau, bouton, aide, message: elMessage, rappel: elRappel, compteur: elCompteur },
+  enPartie: () => enPartie,
+  moi: () => MOI,
+  recevoir: clientRecevoir,
+  attente: {
+    invitation: 'De 4 à 20 joueurs, en deux équipes : fais deviner les mots de ton téléphone à voix haute, puis en un mot, puis en mimant. Le QR de la soirée est sur l’accueil.',
+    reglages: (p, n, redessiner) => p.appendChild(blocReglage(n, redessiner)),
+    bouton: 'Démarrer la partie',
+    demarrer: messageDemarrer,
+    aide: 'Les équipes se choisissent juste après.',
+    trop: (n) => 'Vous êtes ' + n + ' : Le Mime du comptoir se joue à ' + JOUEURS_MAX + ' au plus.',
+    invite: 'En attente du créateur du salon...',
+  },
+  deconnecte: 'Ta place est gardée dans ton équipe. Reconnecte-toi pour la reprendre.',
+  qrEnPartie: 'Partie en cours : celui qui rejoint entre tout de suite dans l’équipe la moins nombreuse.',
+});
+
+// =====================================================================
+// BOUCLE DE RENDU
+// =====================================================================
+const clock = new THREE.Clock();
+function boucle() {
+  requestAnimationFrame(boucle);
+  const dt = Math.min(clock.getDelta(), 0.1), t = clock.elapsedTime;
+  const k = 1 - Math.exp(-dt * 6);
+  const etat = etatCourant, joue = etat && etat.phase === 'tour' ? etat.joueur : null;
+
+  pions.forEach((p, i) => {
+    p.groupe.position.lerp(p.cible, k);
+    p.groupe.scale.setScalar(p.groupe.scale.x + (p.taille - p.groupe.scale.x) * k);
+    p.saut = Math.max(0, p.saut - dt * 1.8);
+    let y = Math.abs(Math.sin(p.saut * Math.PI * 2)) * 0.18 * p.saut, rx = 0, ry = 0, rz = 0;
+    if (i === joue) {
+      if (etat.manche === 3) {        // il mime : il se démène
+        y += Math.abs(Math.sin(t * 5)) * 0.1; ry = Math.sin(t * 2.6) * 0.9; rz = Math.sin(t * 5) * 0.22;
+      } else { rx = Math.sin(t * 7) * 0.05; ry = Math.sin(t * 1.4) * 0.35; }
+    }
+    p.corps.position.y = y;
+    p.corps.rotation.set(rx, ry, rz);
+  });
+  pintes.forEach((p) => {
+    const u = p.userData;
+    if (Math.abs(u.niveau - u.objectif) > 0.002) { u.niveau += (u.objectif - u.niveau) * k; remplir(p, u.niveau, { fond: 0.2 }); }
+  });
+  if (Math.abs(pileNiveau - pileObjectif) > 0.002) { pileNiveau += (pileObjectif - pileNiveau) * k; pile.userData.hauteur(pileNiveau); }
+  else if (!pileObjectif) pile.userData.hauteur(0);
+
+  decor.animer(t);
+  animerFetes(t);
+  camera.position.lerp(CAM_POS, 1 - Math.exp(-dt * 7));
+  camera.lookAt(CAM_CIBLE);
+  zone.appliquer(camera, { points: POINTS }, { pos: CAM_POS, cible: CAM_CIBLE });
+  renderer.render(scene, camera);
+}
+
+// Quelques pions dès l'accueil : le spectacle a l'air prêt.
+creerPions(8);
+pions.forEach((p, i) => { p.cible.set((i % 2 ? 1 : -1) * (2.2 - (i > 3) * 0.42), 0, 0.75 - (Math.floor(i / 2) % 2) * 0.55 - (i > 3) * 0.27); p.groupe.position.copy(p.cible); p.taille = 1.25; });
+
+salon.demarrer();
+lisserScene(scene);
+zone.mesurer();
+boucle();
+surveillerFluidite();
+</script>
+<script>
+  // Appli installable (PWA) : voir service-worker.js
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('service-worker.js').catch(() => {});
+</script>
+</body>
+</html>
