@@ -134,6 +134,25 @@ export function creerSalon(o) {
     lien.connecter();
   }
 
+  // --- Écran allumé pendant la partie ---
+  // On parle parfois plusieurs minutes sans toucher l'écran : le téléphone se mettait en veille,
+  // la connexion tombait et la table jouait sans lui. Le verrou saute dès que la page est cachée,
+  // et le téléphone peut le refuser (batterie faible, vieux navigateur) : on le redemande.
+  let verrou = null, demandeVerrou = false;
+  async function garderAllume() {
+    if (!navigator.wakeLock || demandeVerrou) return;
+    if (!o.enPartie()) {
+      if (verrou) { verrou.release().catch(() => {}); verrou = null; }
+      return;
+    }
+    if (document.hidden || (verrou && !verrou.released)) return;
+    demandeVerrou = true;
+    try { verrou = await navigator.wakeLock.request('screen'); } catch (e) { verrou = null; }
+    demandeVerrou = false;
+  }
+  setInterval(garderAllume, 5000);
+  document.addEventListener('visibilitychange', garderAllume);
+
   function quitter() {
     oublierSession();
     lien.fermer();
