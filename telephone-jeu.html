@@ -321,6 +321,8 @@ function nomJ(i) {
   return i === MOI ? n + ' (toi)' : n;
 }
 function joue() { return etat && MOI !== null && MOI < etat.joueurs.length; }
+// Celui qui regarde vote aussi pendant la révélation (le serveur ne l'attend pas).
+function peutVoter() { return etat && MOI !== null; }
 function suisHote() { return etat && etat.hote === MOI; }
 function lireLocal(cle, defaut) { try { return JSON.parse(localStorage.getItem(cle)) ?? defaut; } catch (e) { return defaut; } }
 function ecrireLocal(cle, v) { try { localStorage.setItem(cle, JSON.stringify(v)); } catch (e) { /* tant pis */ } }
@@ -874,7 +876,7 @@ function ecranSpectateur() {
   vue.append(el('div', { class: 'carte attente' },
     el('div', { class: 'gros', text: '👀' }),
     el('h2', { text: 'Partie en cours' }),
-    el('p', { class: 'doux', text: 'Tu regardes : tu joueras à la prochaine partie. La révélation sera visible par tous.' })));
+    el('p', { class: 'doux', text: 'Les albums tournent déjà : tu regardes, tu votes pendant la révélation, et tu joueras à la prochaine partie.' })));
 }
 
 function ecranPret() {
@@ -914,7 +916,7 @@ function carteContribution(c, opts = {}) {
 
 function barreReactions() {
   const liste = (etat.regles && etat.regles.reactions) || [];
-  if (!joue() || !liste.length) return null;
+  if (!peutVoter() || !liste.length) return null;
   return el('div', { class: 'reactions' }, liste.map(e =>
     el('button', { text: e, 'aria-label': 'Réagir ' + e, onclick: () => envoyer(etat.phase === 'revelation'
       ? { type: 'td_reaction', emoji: e, album: etat.revelation.album, cible: etat.revelation.montre - 1 }
@@ -984,13 +986,13 @@ function ecranVoteFinal() {
   const nb = etat.a_vote.filter(Boolean).length;
   vue.append(el('div', { class: 'carte' },
     el('h2', { text: '🤔 Le dessin le plus mal compris ?' }),
-    el('p', { class: 'doux', text: joue() ? 'Celui qui a le plus fait dérailler la chaîne (pas le tien). Son auteur boit.' : 'Les joueurs votent.' }),
+    el('p', { class: 'doux', text: 'Celui qui a le plus fait dérailler la chaîne' + (joue() ? ' (pas le tien)' : '') + '. Son auteur boit.' }),
     el('p', { class: 'pale', text: `${nb} vote${nb > 1 ? 's' : ''} · ${etat.reste !== null ? etat.reste + ' s' : ''}` })));
   if (!galerie) { vue.append(el('p', { class: 'pale', text: 'Chargement des dessins…' })); return; }
   const grille = el('div', { class: 'galerie' });
   for (const [a, k] of etat.candidats) {
     const c = galerie[a][k];
-    const peut = joue() && c.auteur !== MOI;
+    const peut = peutVoter() && c.auteur !== MOI;
     const choisi = monVote && monVote[0] === a && monVote[1] === k;
     grille.append(carteContribution(c, { votable: peut, legende: malentendu(a, k), monVote: choisi,
       onclick: peut ? () => { monVote = [a, k]; envoyer({ type: 'td_voter', album: a, cible: k }); rendre(true); } : null }));

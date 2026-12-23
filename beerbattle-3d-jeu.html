@@ -2065,9 +2065,9 @@ function rafraichirPanneau() {
 
   if (etat.phase !== 'jeu') { cacherPanneau(); return; }
 
-  // Arrivé après le début : le serveur ne nous a pas fait de place dans la
-  // partie en cours. Mieux vaut le dire que de laisser croire à un bug.
-  if (MOI >= etat.joueurs.length) { panneauSpectateur(); return; }
+  // Arrivé trop tard pour entrer : mieux vaut le dire que de laisser croire à
+  // un bug. « joueurs » compte aussi ceux qui regardent, « verres » non.
+  if (MOI >= etat.verres.length) { panneauSpectateur(); return; }
 
   if (etat.elimine[MOI]) { panneauElimine(etat); return; }
 
@@ -2108,7 +2108,7 @@ function panneauElimine(etat) {
 
 function panneauSpectateur() {
   const p = ouvrirPanneau('Spectateur');
-  p.appendChild(aide('La partie avait déjà commencé quand tu es arrivé : BeerBattle distribue les cartes au lancement, on ne peut pas ajouter un joueur en cours de route. Tu suis la partie, et tu joueras la prochaine.'));
+  p.appendChild(aide('On n’entre plus quand quelqu’un est déjà éliminé, ou quand le plateau est complet. Tu suis la partie, et tu joueras la prochaine.'));
   const r = document.createElement('div');
   r.className = 'rangee';
   r.appendChild(bouton('Quitter le salon', 'sombre', salon.quitter));
@@ -2661,7 +2661,7 @@ const salon = creerSalon({
   deconnecte: 'Ta place est gardée : reconnecte-toi avec le même prénom.',
   // Dire la vérité plutôt que de laisser espérer : BeerBattle distribue toutes
   // les cartes au lancement, on ne peut pas insérer un joueur après.
-  qrEnPartie: () => (partieFinie ? '' : 'Partie en cours : celui qui rejoint maintenant sera spectateur et jouera la prochaine. Pour quelqu’un qui s’est fait couper, en revanche, ce lien lui rend sa place.'),
+  qrEnPartie: () => (partieFinie ? '' : 'Partie en cours : tant que personne n’est éliminé, celui qui rejoint joue tout de suite. Pour quelqu’un qui s’est fait couper, en revanche, ce lien lui rend sa place.'),
   qrCouleurs: { fond: '#e8f0e6', encre: '#0d2a1f' },
 });
 

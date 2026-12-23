@@ -1257,7 +1257,7 @@ function appliquerEtat(etat) {
     else construireTable(etat.joueurs);
   }
   construirePlateau(etat.carte, etat.plateau);
-  if (pions.length !== n) creerPions(n);
+  if (pions.length !== n) { creerPions(n); placerPions(etat); }   // un retardataire vient de s'asseoir
   etatCourant = etat;
   echeanceLocale = etat.delai === null || etat.delai === undefined ? null : Date.now() + etat.delai * 1000;
   if (MANCHES.includes(etat.nb_tours)) toursChoisis = etat.nb_tours;
@@ -1968,7 +1968,9 @@ function panneauFin(etat) {
 
 function panneauSpectateur(etat) {
   const p = ouvrirPanneau('Spectateur');
-  p.appendChild(aide('La partie a commencé sans toi : tu la suis en direct, et tu t’assois à la suivante.'));
+  p.appendChild(aide(etat.joueurs.length < JOUEURS_MAX
+    ? 'Tu entres au prochain tour, avec autant de pièces et de capsules que le dernier de la table.'
+    : 'La table est complète : tu suis la partie en direct, et tu t’assois à la suivante.'));
   const r = rangee();
   r.appendChild(bouton('Quitter le salon', 'sombre', salon.quitter));
   p.appendChild(r);
@@ -2044,7 +2046,7 @@ const salon = creerSalon({
     invite: 'En attente du créateur du salon (il choisit le nombre de tours)...',
   },
   deconnecte: 'Ta place est gardée ; en attendant, la table avance sans toi. Reconnecte-toi pour la reprendre.',
-  qrEnPartie: 'Partie en cours : celui qui rejoint regarde et entre à la partie suivante. Pour quelqu’un qui s’est fait couper, ce lien lui rend sa place.',
+  qrEnPartie: 'Partie en cours : celui qui rejoint entre au tour suivant. Pour quelqu’un qui s’est fait couper, ce lien lui rend sa place.',
 });
 
 // =====================================================================

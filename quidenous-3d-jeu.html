@@ -774,6 +774,7 @@ function clientRecevoir(msg) {
 function appliquerEtat(etat) {
   const avant = etatCourant;
   const n = etat.joueurs.length;
+  const placesChangees = sieges.length > 0 && n !== sieges.length;
   if (!sieges.length || n !== sieges.length || moiDeLaTable !== MOI) {
     if (!enPartie) demarrerScene(etat.joueurs);
     else construireTable(etat.joueurs);
@@ -804,6 +805,8 @@ function appliquerEtat(etat) {
     if (!instantane) attendre(duree, () => annoncerManche(etat));
   }
 
+  // Un retardataire s'est assis : les places ont tourné, les jetons suivent.
+  if (etat.phase === 'revelation' && !nouvellePhase && placesChangees) animerRevelation(etat, true);
   if (etat.phase === 'fin' && nouvellePhase) viderJetons();
   sieges.forEach((s, i) => { s.objectif = niveauGorgees(etat.gorgees[i] || 0); });
   majEcran(etat);
@@ -1220,7 +1223,7 @@ function panneauFin(etat) {
 function panneauSpectateur(etat) {
   const p = ouvrirPanneau('Spectateur');
   if (etat.carte && etat.phase !== 'fin') p.appendChild(blocCarte(etat.carte));
-  p.appendChild(aide('La partie a commencé sans toi : tu la suis en direct, et tu t’assois à la suivante.'));
+  p.appendChild(aide('La table est complète : tu suis la partie en direct. Une place se libère quand quelqu’un part.'));
   const r = rangee();
   r.appendChild(bouton('Quitter le salon', 'sombre', salon.quitter));
   p.appendChild(r);
@@ -1293,7 +1296,7 @@ const salon = creerSalon({
     invite: 'En attente du créateur du salon (il choisit le paquet)...',
   },
   deconnecte: 'Ta place est gardée ; en attendant, la table avance sans toi. Reconnecte-toi pour la reprendre.',
-  qrEnPartie: 'Partie en cours : celui qui rejoint regarde et entre à la partie suivante. Pour quelqu’un qui s’est fait couper, ce lien lui rend sa place.',
+  qrEnPartie: 'Partie en cours : celui qui rejoint joue tout de suite. Pour quelqu’un qui s’est fait couper, ce lien lui rend sa place.',
 });
 
 // =====================================================================

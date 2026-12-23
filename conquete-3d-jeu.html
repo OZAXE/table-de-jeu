@@ -1087,9 +1087,12 @@ function clientRecevoir(msg) {
 
 function recevoirCatalogue(msg) {
   const cle = msg.carte.nom + '|' + msg.joueurs.join(',');
+  const enCours = etat && etat.phase === 'jeu' ? etat.joueurs.length : 0;
   cata = msg;
   enPartie = true;
   document.getElementById('btn-journal').classList.remove('cache');
+  // Quelqu'un arrive en pleine partie : même carte, un joueur de plus.
+  if (enCours && msg.joueurs.length > enCours) elRappel.textContent = msg.joueurs.at(-1) + ' rejoint la partie.';
   if (cle !== carteCle) {
     carteCle = cle;
     construireCarte(msg.carte);
@@ -1396,7 +1399,7 @@ function panneauAttenteTour() {
   p.appendChild(ligne);
   if (selection != null) p.appendChild(ficheRegion(selection));
   p.appendChild(blocMonPeuple());
-  if (MOI >= etat.joueurs.length) p.appendChild(aide('Tu regardes cette partie : tu joueras à la suivante.'));
+  if (MOI >= etat.joueurs.length) p.appendChild(aide('La carte est pleine, ou la partie touche à sa fin : tu regardes, et tu joueras à la suivante.'));
   if (vueFile) p.appendChild(blocFile(false));
   const r = rangee();
   r.appendChild(bouton(vueFile ? 'Cacher la file' : '👀 La file des peuples', 'sombre petit', () => { vueFile = !vueFile; rafraichir(); }));
@@ -1777,7 +1780,7 @@ const salon = creerSalon({
     invite: 'En attente du créateur du salon (il règle la vitesse et lance la partie)...',
   },
   deconnecte: 'Ta place est gardée ; en attendant, le minuteur joue ton tour. Reconnecte-toi pour la reprendre.',
-  qrEnPartie: 'Partie en cours : celui qui rejoint regarde et entre à la partie suivante. Pour quelqu’un qui s’est fait couper, ce lien lui rend sa place.',
+  qrEnPartie: 'Partie en cours : celui qui rejoint joue dès ce tour de table, s’il reste de la place sur la carte. Pour quelqu’un qui s’est fait couper, ce lien lui rend sa place.',
 });
 
 function blocReglage(n) {
