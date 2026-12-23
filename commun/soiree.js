@@ -450,6 +450,7 @@
   // pu rater l'annonce « salon_jeu » (connexion restée ouverte mais muette),
   // et la page croirait encore jouer à l'ancien jeu.
   let jeuDeLaPage = null;
+  let texteAbsents = '';         // dernière liste de Soiree.suivreAbsents, gardée quand la salle d'attente se redessine
   let questionPosee = false;     // « Remplacer la partie ? » déjà à l'écran
 
   const Soiree = {
@@ -576,12 +577,44 @@
       const rep = await fetch(Soiree.http(serveur) + '/soiree/' + encodeURIComponent(code) + '/nouvelle-table');
       return rep.json();
     },
+    // Salle d'attente : qui est dans la soirée sans être assis à une table. L'élément se remplit
+    // seul, et se met à jour tant qu'il est affiché.
+    suivreAbsents(element) {
+      const s = Soiree.actuelle();
+      if (!s) return element;
+      element.textContent = texteAbsents;
+      element.style.display = texteAbsents ? '' : 'none';
+      const lire = async () => {
+        if (!element.isConnected) return;
+        if (!document.hidden) {
+          try {
+            const info = await Soiree.infoSoiree(s.code, s.serveur);
+            const noms = Soiree.pasATable(info).map((x) => x.nom);
+            const debut = noms.length > 1 ? noms.slice(0, -1).join(', ') + ' et ' + noms[noms.length - 1] : noms[0];
+            texteAbsents = !noms.length ? '' : debut + (noms.length > 1 ? ' sont dans la soirée, mais pas encore à table.' : ' est dans la soirée, mais pas encore à table.');
+          } catch (e) { /* serveur injoignable : on garde la dernière liste */ }
+          element.textContent = texteAbsents;
+          element.style.display = texteAbsents ? '' : 'none';
+        }
+        setTimeout(lire, 5000);
+      };
+      setTimeout(lire, 0);      // une fois l'élément posé dans la page
+      return element;
+    },
+    // Les présents de la soirée (réponse de infoSoiree) qui ne sont assis à aucune table.
+    pasATable(info) {
+      const assis = (info.tables || []).flatMap((t) => t.joueurs || []);
+      return (info.presents || []).filter((x) => !assis.some((n) => egal(n, x.nom)));
+    },
     lienJeu(jeu, code) {
       const page = JEUX[jeu] ? JEUX[jeu].page : jeu;
       return code ? page + '?salon=' + encodeURIComponent(code) : page;
     },
 
     // --- Dans une page de jeu ---
+
+    // Envoi vers la table, donné par la page (commun/salon.js) : sert au vote pour le jeu suivant.
+    envoyerTable: null,
 
     // À appeler sur chaque message du serveur, avant le jeu. Renvoie vrai si
     // le message concernait la soirée (le jeu n'a alors rien à en faire).
@@ -592,6 +625,13 @@
       if (msg.type === 'table_resultat') { animerResultat(msg); return true; }
       suivrePartie(msg, jeuPage);
       if (suivreInactif(msg)) return true;
+      if (msg.type === 'soiree_alerte') { recevoirAlerte(msg); return true; }
+      if (/^vote_(ouvert|etat|fin|refus)$/.test(msg.type)) {
+        // Un vote a fait changer de jeu : la partie s'arrête exprès, elle n'est pas perdue.
+        if (msg.gagnant) { clearTimeout(partiePerdue); partieVue = false; }
+        chargerChanger(() => Changer.vote(msg));
+        return true;
+      }
       if (msg.type === 'salon_jeu') {
         if (msg.jeu === jeuPage) { cacherBandeau(); return true; }
         const titre = msg.titre || (JEUX[msg.jeu] || {}).titre || 'un autre jeu';
@@ -615,11 +655,14 @@
       jeuDeLaPage = jeuPage;
       Soiree.ongletsParalleles();
       Soiree.modeTest(jeuPage);
+      chargerChanger();
       const s = Soiree.actuelle();
       if (!s) return;
       try {
         const info = await Soiree.info(s.table, s.serveur);
         if (info.existe && info.jeu && info.jeu !== jeuPage && JEUX[info.jeu]) {
+          // Venu par « Changer de jeu » : il sait très bien à quoi joue sa table.
+          if (new URLSearchParams(location.search).has('changer')) { cacherBandeau(); return; }
           const j = JEUX[info.jeu];
           const ou = Soiree.numeroTable(s.table) > 1 ? ' (table ' + Soiree.numeroTable(s.table) + ')' : '';
           afficherBandeau(j.icone + ' Ta table joue à ' + j.titre + ou + '.', [
@@ -706,6 +749,7 @@
   }
   function ouvrirParallele(cle) {
     const p = PARALLELES[cle];
+    oublierAlertes(cle);
     let calque = calques[cle];
     if (!calque) {
       calque = calques[cle] = document.createElement('div');
@@ -738,10 +782,104 @@
   // quand il se termine. Revérifié toutes les 30 s et au retour sur l'appli : une enquête
   // lancée pendant la partie fait apparaître sa loupe sans recharger.
   const COUCHES = { enquete: 'enq', bingo: 'bng' };
+
+  // --- Leurs alertes, par-dessus le jeu en cours ---
+  // Le serveur prévient chaque joueur à sa place à table (« soiree_alerte ») : un
+  // bandeau quelques secondes, et une pastille sur l'onglet jusqu'à son ouverture.
+  // Une alerte urgente (on attend ce joueur) passe devant et reste jusqu'à l'échéance.
+  const DUREE_ALERTE = 7000;
+  let alertes = [], alerteVue = null, elAlerte = null, minuteurAlerte = null;
+  const calqueVisible = (cle) => !!calques[cle] && calques[cle].style.display !== 'none';
+  function recevoirAlerte(a) {
+    const cle = Object.keys(COUCHES).find((k) => COUCHES[k] === a.couche);
+    if (!cle || (a.fin && !resultatNouveau(a.couche, a.fin))) return;
+    if (calqueVisible(cle)) return;           // il l'a déjà sous les yeux
+    boutonParallele(cle);
+    marquerOnglet(cle, true);
+    // Du même jeu, une alerte ordinaire chasse la précédente ; la fin de partie chasse tout.
+    alertes = alertes.filter((x) => x.cle !== cle || (x.urgent && !a.fin));
+    alertes.push({ cle, texte: a.texte, bouton: a.bouton, urgent: !!a.urgent,
+      duree: a.duree ? a.duree * 1000 : DUREE_ALERTE, limite: a.urgent && a.duree ? Date.now() + a.duree * 1000 : 0 });
+    if (a.urgent) { try { if (navigator.vibrate) navigator.vibrate([200, 80, 200]); } catch (e) { /* pas de vibreur */ } }
+    if (!alerteVue || (a.urgent && !alerteVue.urgent) || !alertes.includes(alerteVue)) montrerAlerte();
+  }
+  function montrerAlerte() {
+    clearTimeout(minuteurAlerte);
+    alerteVue = null;
+    alertes = alertes.filter((x) => !x.limite || x.limite > Date.now());
+    const a = alertes.find((x) => x.urgent) || alertes[0];
+    if (!a) { if (elAlerte) elAlerte.style.display = 'none'; return; }
+    // Mini-jeu de La Tournée au doigt et au chrono : ce qui n'est pas urgent attend.
+    if (!a.urgent && document.querySelector('#calque-minijeu.ouvert')) {
+      if (elAlerte) elAlerte.style.display = 'none';
+      minuteurAlerte = setTimeout(montrerAlerte, 2000);
+      return;
+    }
+    alerteVue = a;
+    if (!elAlerte) {
+      elAlerte = document.createElement('div');
+      elAlerte.id = 'alerte-soiree';
+      elAlerte.setAttribute('role', 'status');
+      document.body.appendChild(elAlerte);
+    }
+    // Sous le bandeau de la table s'il est affiché : les deux restent lisibles.
+    const dessous = bandeau && bandeau.style.display !== 'none' ? bandeau.getBoundingClientRect().bottom + 8 + 'px' : 'max(12px, env(safe-area-inset-top))';
+    elAlerte.style.cssText = 'position:fixed;left:12px;right:12px;top:' + dessous + ';z-index:99991;display:flex;align-items:center;gap:10px;' +
+      'box-sizing:border-box;max-width:560px;margin:0 auto;padding:10px 8px 10px 12px;background:' + PARALLELES[a.cle].couleur + ';color:#161413;' +
+      'box-shadow:0 6px 24px rgba(0,0,0,.6);font:700 17px/1.25 ' + POLICE_TEXTE;
+    elAlerte.textContent = '';
+    const t = document.createElement('span');
+    t.style.flex = '1';
+    t.textContent = PARALLELES[a.cle].icone + ' ' + a.texte;
+    const bouton = (texte, style, action) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = texte;
+      b.style.cssText = 'border:0 !important;min-height:0;cursor:pointer;color:#161413 !important;box-shadow:none !important;' + style;
+      b.addEventListener('click', action);
+      return b;
+    };
+    const fermer = bouton('✕', 'padding:12px 10px !important;background:none !important;font:700 18px/1 ' + POLICE_TEXTE + ' !important', () => {
+      alertes = alertes.filter((x) => x !== a);
+      montrerAlerte();
+    });
+    fermer.setAttribute('aria-label', 'Fermer');
+    elAlerte.append(t, bouton(a.bouton || 'Ouvrir', 'padding:12px 14px 9px !important;background:#161413 !important;color:#fffaf0 !important;font:400 20px/1 ' + POLICE_TITRE + ' !important',
+      () => ouvrirParallele(a.cle)), fermer);
+    minuteurAlerte = setTimeout(() => {
+      alertes = alertes.filter((x) => x !== a);
+      montrerAlerte();
+    }, a.limite ? a.limite - Date.now() : a.duree);
+  }
+  function oublierAlertes(cle) {
+    marquerOnglet(cle, false);
+    alertes = alertes.filter((x) => x.cle !== cle);
+    if (alerteVue && alerteVue.cle === cle) montrerAlerte();
+  }
+  function marquerOnglet(cle, oui) {
+    const b = document.getElementById('onglet-' + cle);
+    if (!b) return;
+    let p = b.querySelector('.pastille-alerte');
+    if (!oui) { if (p) p.remove(); return; }
+    if (p) return;
+    p = document.createElement('span');
+    p.className = 'pastille-alerte';
+    p.textContent = '!';
+    p.style.cssText = 'position:absolute;top:-8px;right:-9px;width:22px;height:22px;border-radius:50%;background:#fffaf0;color:#161413;' +
+      'font:700 16px/22px ' + POLICE_TEXTE + ';text-align:center;box-shadow:0 2px 6px rgba(0,0,0,.5)';
+    b.appendChild(p);
+  }
+  // Le résultat final ne s'annonce qu'une fois par téléphone (alerte reçue ou lecture de la soirée).
+  function resultatNouveau(couche, id) {
+    if (lire('shield.fin.' + couche) === id) return false;
+    ecrire('shield.fin.' + couche, id);
+    return true;
+  }
+
   let suiviParalleles = null;
   async function majOngletsParalleles() {
     const s = Soiree.actuelle();
-    let couches = [];
+    let couches = [], finies = {};
     if (s) {
       try {
         const info = await Soiree.infoSoiree(s.code, s.serveur, Soiree.nom(), s.table);
@@ -749,11 +887,17 @@
         // d'attente ni un bingo terminé). Ancien serveur sans cette liste :
         // aucun onglet plutôt que des onglets fantômes.
         couches = info.existe ? info.couches_en_cours || [] : [];
+        // Fini depuis peu : l'onglet reste un moment, pour lire le résultat.
+        finies = info.existe ? info.couches_finies || {} : {};
       } catch (e) { return; }      // serveur injoignable : on ne touche à rien
     }
     Object.entries(COUCHES).forEach(([cle, couche]) => {
       if (couches.includes(couche)) boutonParallele(cle);
-      else {
+      else if (finies[couche]) {
+        boutonParallele(cle);
+        const f = finies[couche];
+        recevoirAlerte({ couche, texte: f.texte, bouton: 'Voir', urgent: true, duree: 20, fin: f.id });
+      } else {
         const b = document.getElementById('onglet-' + cle);
         if (b) b.remove();
         // Calque fermé ou jamais ouvert : on l'oublie (il se recréera au besoin).
@@ -914,6 +1058,18 @@
   if (!window.Fete && ICI) {
     const sc = document.createElement('script');
     sc.src = ICI.replace(/soiree\.js(\?.*)?$/, 'fete.js');
+    document.head.appendChild(sc);
+  }
+  // Le bouton « Changer de jeu » (commun/changer.js), dans les pages de jeu seulement.
+  let suitesChanger = null;      // à faire une fois le script chargé
+  function chargerChanger(suite) {
+    if (window.Changer) { Changer.poser(jeuDeLaPage); if (suite) suite(); return; }
+    if (!ICI) return;
+    if (suitesChanger) { if (suite) suitesChanger.push(suite); return; }
+    suitesChanger = suite ? [suite] : [];
+    const sc = document.createElement('script');
+    sc.src = ICI.replace(/soiree\.js(\?.*)?$/, 'changer.js');
+    sc.onload = () => { Changer.poser(jeuDeLaPage); suitesChanger.forEach((f) => f()); };
     document.head.appendChild(sc);
   }
   // Le profil du joueur (commun/profil.js) : son signe de vie, sur toutes les

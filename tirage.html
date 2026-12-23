@@ -220,6 +220,8 @@
         return;
       case 'rcp_etat': etat = msg; dessiner(); return;
       case 'rcp_moi':
+        // Nouveau receveur (désistement) : la carte se recache, à redécouvrir.
+        if (moi && moi.donne_a && msg.donne_a && !egal(moi.donne_a, msg.donne_a)) secretOuvert = false;
         moi = msg;
         if (!moi.inscrit && moi.renomme_en) {
           // Prénom changé entre-temps (par l'organisateur, ou sur un autre téléphone) : on suit.
@@ -341,6 +343,7 @@
     if (!moi.donne_a) {
       s.appendChild(el('div', { className: 'petit' }, 'Le tirage arrive…'));
     } else if (!secretOuvert) {
+      if (moi.receveur_change) s.appendChild(el('div', { className: 'gros' }, '⚠️ Ton receveur a changé'));
       s.append(cadeau(), el('div', { className: 'gros' }, '🤫 Touche pour découvrir'), el('div', { className: 'petit' }, 'Vérifie que personne ne regarde ton écran.'));
       // Première fois : la grande animation ; ensuite, la carte se retourne simplement.
       const ouvrir = () => { if (!infosDe(monNom).vu) decouvrir(); else { secretOuvert = true; dessiner(); } };
@@ -348,6 +351,7 @@
       s.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); ouvrir(); } });
     } else {
       const r = infosDe(moi.donne_a);
+      if (moi.receveur_change) s.appendChild(el('div', { className: 'petit' }, '⚠️ Quelqu’un ne vient plus : ton receveur a changé.'));
       s.append(el('div', { className: 'petit' }, 'Tu offres ton récipient à'), el('div', { className: 'gros' }, moi.donne_a));
       s.appendChild(Metiers.badge(r));
       s.appendChild(el('div', { className: 'petit' }, 'Il ou elle viendra en ' + enMinuscule(Metiers.libelle(r)) + ' : à toi de trouver le récipient qui va avec. Garde le secret jusqu’au soir !'));
@@ -547,9 +551,26 @@
         ligne.appendChild(bouton('✕', () => Soiree.confirmer('Retirer ' + p.nom + ' du tirage ?', 'Retirer', 'Non')
           .then((ok) => { if (ok) envoyer({ type: 'rcp_exclure', nom: p.nom }); }), 'discret'));
       }
+      // Désistement après le tirage : la chaîne se raccorde, un seul receveur change.
+      if (moi && moi.hote && Array.isArray(moi.absents) && etat.phase === 'tire' && !etat.revele && !p.hote && liste.length > etat.min) {
+        ligne.appendChild(bouton('Ne vient plus', () => Soiree.confirmer(p.nom + ' ne vient plus ?\nLe tirage est gardé : seule la personne qui offrait à ' + p.nom +
+          ' reçoit un nouveau receveur, et son téléphone le lui dira. Tu pourras remettre ' + p.nom + '.', p.nom + ' ne vient plus', 'Annuler')
+          .then((ok) => { if (ok) envoyer({ type: 'rcp_desister', nom: p.nom }); }), 'discret'));
+      }
       l.appendChild(ligne);
     });
     c.appendChild(l);
+    const absents = (moi && moi.hote && moi.absents) || [];
+    if (absents.length && etat.phase === 'tire' && !etat.revele) {
+      const l2 = el('div', { className: 'participants' });
+      absents.forEach((nom) => {
+        const ligne = el('span', { className: 'participant' });
+        ligne.append(el('span', {}, nom + ' ne vient plus'), bouton('Remettre', () => Soiree.confirmer('Remettre ' + nom + ' dans le tirage ? Une seule autre personne changera de receveur.', 'Remettre', 'Non')
+          .then((ok) => { if (ok) envoyer({ type: 'rcp_revenir', nom }); }), 'discret'));
+        l2.appendChild(ligne);
+      });
+      c.appendChild(l2);
+    }
     if (etat.phase !== 'revele') c.appendChild(el('p', { className: 'note' }, '🤫 Les métiers restent secrets jusqu’à la révélation : tu ne vois que le tien et celui de ton receveur.'));
     if (etat.phase === 'inscription') {
       c.appendChild(el('p', { className: 'note' }, 'Il faut au moins ' + etat.min + ' participants. ' +

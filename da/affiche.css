@@ -86,7 +86,7 @@ button.sombre:hover, button.clair:hover { background: #4a423e !important; }
 button.petit { font-size: 19px !important; min-height: 38px; }
 button.choisi { outline: 0 !important; background: var(--c) !important; color: var(--noir) !important; }
 :focus-visible { outline: 3px solid var(--papier) !important; outline-offset: 2px; }
-#btn-regles, .btn-haut, #boutons-haut button {
+#btn-regles, #btn-changer, .btn-haut, #boutons-haut button {
   background: var(--noir) !important; color: var(--papier) !important; border: 0 !important; border-radius: 0 !important; box-shadow: none !important;
   font: 400 20px/1 var(--police-titre) !important; min-height: 0;
 }
@@ -136,7 +136,7 @@ button.plateau-choix .pd { font-size: 13px; }
   #message { font-size: 28px !important; }
   #panneau h2 { font-size: 26px !important; margin-bottom: 10px !important; }
   button { font-size: 22px !important; }
-  button.petit, #btn-regles, .btn-haut, #boutons-haut button { font-size: 18px !important; }
+  button.petit, #btn-regles, #btn-changer, .btn-haut, #boutons-haut button { font-size: 18px !important; }
   button.plateau-choix { font-size: 14px !important; }
   .reactions button { font-size: 20px !important; }
 }

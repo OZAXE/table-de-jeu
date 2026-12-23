@@ -63,6 +63,12 @@ demande confirmation (avec depuis quand et avec qui, via `/salon/{code}`) et n'a
 vérification échoue (réseau), il envoie sans ce drapeau et le serveur refuse de remplacer.
 Chaque page doit donc transmettre les options de `Soiree.lancer` à son message de démarrage.
 
+« Changer de jeu » (`commun/changer.js`, posé par `soiree.js` sous ou à côté de « Règles ») : la liste des jeux qui vont au nombre
+de présents (`jeux` de `/soiree/{code}`). Choisir ouvre la salle d'attente du jeu (`&changer=1` : pas de « Ta table joue à… »).
+« Faire voter la table » dans la même feuille : trois jeux tirés par le serveur (`vote.py`), un vote par téléphone, la salle d'attente du gagnant
+s'ouvre chez tous. La page donne son envoi par `Soiree.envoyerTable`.
+`Soiree.suivreAbsents(element)` : dans la salle d'attente, qui est dans la soirée sans être à table.
+
 Serveur endormi (plan gratuit Render, 30 à 60 s de réveil) : `soiree.js` sonne le serveur
 (`GET /`) dès l'ouverture de chaque page, et les appels de l'accueil et de création de salon
 passent par `Soiree.appelReveil(url, surAttente)`, qui réessaie jusqu'à 90 s en affichant
@@ -112,6 +118,8 @@ des jeux de table. Ils parlent au serveur par `/ws-soiree` (le Bingo avec `?page
 la place à une table. Dans chaque jeu, `commun/soiree.js` ajoute leurs onglets 🔍 et 🎯 sur le bord
 gauche, chacun seulement si son jeu est lancé et pas fini (`couches_en_cours` de `/soiree/{code}`,
 revérifié toutes les 30 s) ; ils s'ouvrent dans un calque plein écran.
+Leurs alertes (`soiree_alerte` du serveur) : bandeau par-dessus le jeu et pastille sur l'onglet. Ce qui est urgent (jury, interrogatoire)
+passe devant ; le reste attend la fin d'un mini-jeu de La Tournée. Fini, l'onglet reste 15 min et le résultat s'annonce une fois.
 
 ## Nouvel An (temporaire)
 - `commun/fete.js` : habillage de fêtes (Noël, Nouvel An, hiver), actif tout seul du 20 décembre au 2 janvier (`shield.fete` :
