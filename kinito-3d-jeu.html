@@ -26,7 +26,7 @@
   }
   #vignette {
     position: fixed; inset: 0; pointer-events: none;
-    background: radial-gradient(ellipse at center, rgba(0,0,0,0) 45%, rgba(10,6,3,0.75) 100%);
+    background: radial-gradient(ellipse at center, rgba(0,0,0,0) 62%, rgba(10,14,10,0.5) 100%);
   }
 
   /* --- Liste des joueurs --- */
@@ -334,14 +334,15 @@
 import * as THREE from 'three';
 import {
   preparerAmbiance, lisser, creerDecorBar, dessinerEtiquette as dessinerPastille,
-  quandPoliceChargee, creerSousVerre, creerTableRonde, POLICE,
+  quandPoliceChargee, creerTableRonde, POLICE,
 } from './da/bar-moderne.js';
 import { modeLeger, optionsRendu, reglerRendu, surveillerFluidite } from './da/qualite.js';
+import { eclairer, pinte, sousBock, de as creerDePatte, prenom, ombreContact } from './da/patte.js';
 import { suivreZoneLibre } from './da/cadrage.js';
 import { creerSalon } from './commun/salon.js';
 import {
   FOND as FOND_BISTROT, preparerAmbianceBistrot, creerTableBistrot, creerDecorBistrot,
-  creerChaiseBistrot, dessinerEtiquetteBistrot, quandPolicesBistrot,
+  creerChaiseBistrot, POLICE_TEXTE, quandPolicesBistrot,
 } from './da/themes/bistrot.js';
 
 // Version légère (interrupteur de l'accueil) : même bistrot, moins de détails.
@@ -466,20 +467,8 @@ window.addEventListener('orientationchange', redimensionner);
 
 // Une DirectionalLight (irradiance) évite les surprises d'échelle des lumières
 // ponctuelles en candela des versions récentes de three.js.
-scene.add(new THREE.AmbientLight(0x3a2818, 1.0));
-const keyLight = new THREE.DirectionalLight(0xffd6a8, 3.0);
-keyLight.position.set(0.8, 3.4, 1.2);
-keyLight.target.position.set(0, 0.3, 0);
-keyLight.castShadow = !LEGER;
-keyLight.shadow.mapSize.set(1024, 1024);
-keyLight.shadow.camera.left = -3.4;
-keyLight.shadow.camera.right = 3.4;
-keyLight.shadow.camera.top = 3.4;
-keyLight.shadow.camera.bottom = -3.4;
-keyLight.shadow.camera.near = 0.5;
-keyLight.shadow.camera.far = 9;
-scene.add(keyLight, keyLight.target);
 preparerAmbianceBistrot(renderer, scene, { leger: LEGER });
+eclairer(scene, { echelle: R_TABLE, chaud: 0xffd9a0, ambiance: 0x8fb09a, rebond: 0x6a3a22, fond: 1.3, leger: LEGER });
 
 // =====================================================================
 // TABLE
@@ -547,15 +536,16 @@ function afficherAnnonce3D(gros, petit, couleur, duree) {
 // =====================================================================
 const etiquettes = new Set();   // pour les redessiner quand la police arrive
 
-function creerEtiquette(texte) {
+function creerEtiquette(texte, couleur) {
   const c = document.createElement('canvas');
   c.width = 512; c.height = 128;
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   // Toujours dessinée par-dessus : un prénom ne passe jamais derrière le gobelet.
-  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false }));
+  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false, fog: false, toneMapped: false }));
   sprite.renderOrder = 10;
   sprite.scale.set(1.0, 0.25, 1);
+  sprite.userData.couleur = couleur;
   majEtiquette(sprite, texte, false);
   etiquettes.add(sprite);
   return sprite;
@@ -564,8 +554,8 @@ function creerEtiquette(texte) {
 function majEtiquette(sprite, texte, actif) {
   sprite.userData.texte = texte;
   sprite.userData.actif = actif;
-  dessinerEtiquetteBistrot(sprite.material.map.image.getContext('2d'), texte,
-    { actif, absent: / \(parti\)$/.test(texte) });
+  prenom(sprite.material.map.image.getContext('2d'), texte,
+    { actif, absent: / \(parti\)$/.test(texte), couleur: sprite.userData.couleur, police: POLICE_TEXTE });
   sprite.material.map.needsUpdate = true;
 }
 quandPolicesBistrot(() => etiquettes.forEach(sp => {
@@ -579,40 +569,9 @@ quandPoliceChargee(() => etiquettes.forEach(sp => {
 // SIÈGES : avatar low-poly + chope + emplacement du gobelet
 // =====================================================================
 // Huit couleurs : une par joueur jusqu'à 8.
-const COULEURS = [0x4a7ec2, 0xc25a4a, 0x5aa86a, 0xb58ac2, 0xc2a44a, 0x4ab0b5, 0xd9823a, 0xd46a9e];
+const COULEURS = [0x2f7fe0, 0xe2483a, 0x2fae5c, 0xa45ce0, 0xf0b81e, 0x18b3b8, 0xf47c20, 0xee5fa2];
 const sieges = [];
 
-
-function creerChope() {
-  const g = new THREE.Group();
-  const matVerreChope = new THREE.MeshPhysicalMaterial({
-    color: 0xe6f3f8, roughness: 0.08, metalness: 0, side: THREE.DoubleSide,
-    transparent: true, opacity: 0.32, clearcoat: 1, clearcoatRoughness: 0.05,
-  });
-  const verre = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.1, 0.26, 40, 1, true), matVerreChope);
-  verre.position.y = 0.13;
-  const anse = new THREE.Mesh(new THREE.TorusGeometry(0.065, 0.016, 14, 32, Math.PI), matVerreChope);
-  anse.rotation.z = -Math.PI / 2;
-  anse.position.set(0.112, 0.13, 0);
-  const biere = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.098, 0.09, 0.2, 40),
-    new THREE.MeshPhysicalMaterial({ color: 0xe0961c, roughness: 0.18, emissive: 0x6a3a05, emissiveIntensity: 0.25 })
-  );
-  biere.position.y = 0.11;
-  biere.castShadow = true;
-  const mousse = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.1, 0.1, 0.035, 40),
-    new THREE.MeshStandardMaterial({ color: 0xfaf3e4, roughness: 0.75 })
-  );
-  mousse.position.y = 0.222;
-  const dome = new THREE.Mesh(new THREE.SphereGeometry(0.1, 40, 12, 0, Math.PI * 2, 0, Math.PI / 2),
-    mousse.material);
-  dome.scale.y = 0.25;
-  dome.position.y = 0.239;
-  g.add(verre, anse, biere, mousse, dome);
-  g.userData.biere = biere;
-  return g;
-}
 
 function creerSieges(noms) {
   sieges.forEach(s => scene.remove(s.groupe));
@@ -627,15 +586,17 @@ function creerSieges(noms) {
 
     // Pas de personnage : le joueur, c'est sa chope, posée sur un sous-verre
     // à sa couleur (qui s'allume à son tour), avec son prénom au-dessus.
-    const chope = creerChope();
+    const chope = pinte();
+    chope.scale.setScalar(1.15);
     chope.position.copy(dir).multiplyScalar(R_CHOPE);
     chope.position.x += dir.z * 0.3;
     chope.position.z -= dir.x * 0.3;
-    const avatar = creerSousVerre(COULEURS[i % COULEURS.length]);
+    const avatar = sousBock(COULEURS[i % COULEURS.length]);
     avatar.position.set(chope.position.x, 0, chope.position.z);
-    chope.position.y = 0.014;
-    const etiquette = creerEtiquette(noms[i]);
-    etiquette.position.set(chope.position.x, 0.58, chope.position.z);
+    chope.position.y = 0.02;
+    chope.rotation.y = -0.5;
+    const etiquette = creerEtiquette(noms[i], COULEURS[i % COULEURS.length]);
+    etiquette.position.set(chope.position.x, 0.66, chope.position.z);
 
     // Une chaise bistrot derrière chaque place : c'est elle qui fait lire « table ».
     groupe.add(avatar, etiquette, chope, creerChaiseBistrot(dir, 2.42, SOL_Y));
@@ -660,8 +621,8 @@ scene.add(gobelet);
 // Cornet en cuir, opaque : le contenu doit rester caché aux autres joueurs.
 // Extérieur et intérieur sont deux faces distinctes (intérieur plus sombre),
 // sinon on croit voir à travers la paroi.
-const matCuir = new THREE.MeshStandardMaterial({ color: 0x4a2616, roughness: 0.7, metalness: 0 });
-const matCuirDedans = new THREE.MeshStandardMaterial({ color: 0x24130b, roughness: 0.9, side: THREE.BackSide });
+const matCuir = new THREE.MeshStandardMaterial({ color: 0x7a3b1c, roughness: 0.55, metalness: 0 });
+const matCuirDedans = new THREE.MeshStandardMaterial({ color: 0x3a1c10, roughness: 0.9, side: THREE.BackSide });
 const geoParoi = new THREE.CylinderGeometry(GLASS_OUTER_R, GLASS_OUTER_R * 0.92, GLASS_HEIGHT, 32, 1, true);
 const paroi = new THREE.Mesh(geoParoi, matCuir);
 paroi.position.y = GLASS_BOTTOM_Y + GLASS_HEIGHT / 2;
@@ -673,9 +634,9 @@ paroiDedans.scale.set(0.97, 1, 0.97);
 gobelet.add(paroiDedans);
 
 // Liserés dorés en haut et en bas, comme un vrai cornet à dés.
-const matLisere = new THREE.MeshStandardMaterial({ color: 0xc9a25a, roughness: 0.35, metalness: 0.6 });
+const matLisere = new THREE.MeshStandardMaterial({ color: 0xe0b050, roughness: 0.3, metalness: 0.7 });
 [[GLASS_BOTTOM_Y + GLASS_HEIGHT, GLASS_OUTER_R], [GLASS_BOTTOM_Y + 0.01, GLASS_OUTER_R * 0.92]].forEach(([y, rr]) => {
-  const l = new THREE.Mesh(new THREE.TorusGeometry(rr, 0.012, 10, 40), matLisere);
+  const l = new THREE.Mesh(new THREE.TorusGeometry(rr, 0.017, 12, 48), matLisere);
   l.rotation.x = Math.PI / 2;
   l.position.y = y;
   gobelet.add(l);
@@ -683,7 +644,7 @@ const matLisere = new THREE.MeshStandardMaterial({ color: 0xc9a25a, roughness: 0
 
 const fond = new THREE.Mesh(
   new THREE.CircleGeometry(GLASS_INNER_R, 32),
-  new THREE.MeshStandardMaterial({ color: 0x1f4a32, roughness: 0.95 })   // feutre vert
+  new THREE.MeshStandardMaterial({ color: 0x1f7a52, roughness: 0.95 })   // feutre vert
 );
 fond.rotation.x = -Math.PI / 2;
 fond.position.y = FLOOR_Y - 0.005;
@@ -697,48 +658,7 @@ bouton3d.position.y = 0.025;
 couvercle.add(disque, bouton3d);
 couvercle.position.y = GLASS_BOTTOM_Y + GLASS_HEIGHT + 0.012;
 couvercle.castShadow = true;
-gobelet.add(couvercle);
-
-const PIP_LAYOUTS = {
-  1: [[0.5, 0.5]],
-  2: [[0.28, 0.28], [0.72, 0.72]],
-  3: [[0.28, 0.28], [0.5, 0.5], [0.72, 0.72]],
-  4: [[0.28, 0.28], [0.72, 0.28], [0.28, 0.72], [0.72, 0.72]],
-  5: [[0.28, 0.28], [0.72, 0.28], [0.5, 0.5], [0.28, 0.72], [0.72, 0.72]],
-  6: [[0.28, 0.25], [0.72, 0.25], [0.28, 0.5], [0.72, 0.5], [0.28, 0.75], [0.72, 0.75]],
-};
-
-function roundRect(ctx, x, y, w, h, r) {
-  ctx.beginPath();
-  ctx.moveTo(x + r, y);
-  ctx.arcTo(x + w, y, x + w, y + h, r);
-  ctx.arcTo(x + w, y + h, x, y + h, r);
-  ctx.arcTo(x, y + h, x, y, r);
-  ctx.arcTo(x, y, x + w, y, r);
-  ctx.closePath();
-}
-
-function creerTextureFace(valeur) {
-  const size = 256;
-  const c = document.createElement('canvas');
-  c.width = c.height = size;
-  const ctx = c.getContext('2d');
-  ctx.fillStyle = '#f2e8d5';
-  roundRect(ctx, 4, 4, size - 8, size - 8, size * 0.14);
-  ctx.fill();
-  ctx.strokeStyle = 'rgba(0,0,0,0.12)';
-  ctx.lineWidth = size * 0.025;
-  ctx.stroke();
-  ctx.fillStyle = '#3a2418';
-  PIP_LAYOUTS[valeur].forEach(([px, py]) => {
-    ctx.beginPath();
-    ctx.arc(px * size, py * size, size * 0.085, 0, Math.PI * 2);
-    ctx.fill();
-  });
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  return tex;
-}
+gobelet.add(couvercle, ombreContact(0.36, 0.6));
 
 // Ordre des faces BoxGeometry : +x,-x,+y,-y,+z,-z — faces opposées = 7
 const FACE_ORDER_VALUES = [1, 6, 2, 5, 3, 4];
@@ -753,10 +673,7 @@ const FACE_AXES = [
 const HAUT = new THREE.Vector3(0, 1, 0);
 
 function creerDeObjet(x, z) {
-  const materiaux = FACE_ORDER_VALUES.map(v => new THREE.MeshStandardMaterial({
-    map: creerTextureFace(v), roughness: 0.5, metalness: 0.05,
-  }));
-  const mesh = new THREE.Mesh(new THREE.BoxGeometry(DICE_EDGE, DICE_EDGE, DICE_EDGE), materiaux);
+  const mesh = creerDePatte(FACE_ORDER_VALUES, DICE_EDGE);
   mesh.castShadow = true;
   mesh.position.set(x, FLOOR_Y + DICE_RADIUS, z);
   gobelet.add(mesh);

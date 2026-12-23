@@ -261,13 +261,14 @@
 </script>
 <script type="module">
 import * as THREE from 'three';
-import { lisser as lisserScene, creerSousVerre, POLICE, quandPoliceChargee } from './da/bar-moderne.js';
+import { lisser as lisserScene, POLICE, quandPoliceChargee } from './da/bar-moderne.js';
 import { modeLeger, optionsRendu, reglerRendu, surveillerFluidite } from './da/qualite.js';
+import { boite, eclairer, pinte, remplir, sousBock, prenom as dessinerPrenom } from './da/patte.js';
 import { suivreZoneLibre } from './da/cadrage.js';
 import { creerSalon } from './commun/salon.js';
 import {
   FOND as FOND_SALLE, preparerAmbiancePub, creerTablePub, creerDecorPub, creerChaisePub,
-  dessinerEtiquettePub, quandPolicesPub,
+  POLICE_TEXTE, quandPolicesPub,
 } from './da/themes/pub.js';
 
 // Version légère (interrupteur de l'accueil) : même salle, moins de détails.
@@ -365,15 +366,8 @@ function redimensionner() {
 window.addEventListener('resize', redimensionner);
 window.addEventListener('orientationchange', redimensionner);
 
-scene.add(new THREE.AmbientLight(0x2a2a24, 1.0));
-const keyLight = new THREE.DirectionalLight(0xffd6a8, 3.0);
-keyLight.position.set(0.8, 3.4, 1.2);
-keyLight.target.position.set(0, 0.3, 0);
-keyLight.castShadow = !LEGER;
-keyLight.shadow.mapSize.set(1024, 1024);
-Object.assign(keyLight.shadow.camera, { left: -3.4, right: 3.4, top: 3.4, bottom: -3.4, near: 0.5, far: 9 });
-scene.add(keyLight, keyLight.target);
 preparerAmbiancePub(renderer, scene, { leger: LEGER });
+eclairer(scene, { echelle: R_TABLE, chaud: 0xffd9a0, ambiance: 0xa8b890, rebond: 0x7a4426, force: 0.8, fond: 1.3, leger: LEGER });
 
 const { groupe: table } = creerTablePub(R_TABLE, { rayonFeutre: R_FEUTRE, leger: LEGER });
 scene.add(table);
@@ -393,7 +387,7 @@ regleTex.colorSpace = THREE.SRGBColorSpace;
 function dessinerRegle(gauche, droite) {
   const ctx = regleCanvas.getContext('2d'), L = 1024, H = 96;
   const g = ctx.createLinearGradient(0, 0, 0, H);
-  g.addColorStop(0, '#f2d79a'); g.addColorStop(1, '#d9b46a');
+  g.addColorStop(0, '#fff6df'); g.addColorStop(1, '#f1ddb0');
   ctx.fillStyle = g; ctx.fillRect(0, 0, L, H);
   ctx.strokeStyle = 'rgba(60,35,10,0.85)';
   for (let k = 0; k <= 40; k++) {
@@ -409,12 +403,15 @@ function dessinerRegle(gauche, droite) {
   regleTex.needsUpdate = true;
 }
 dessinerRegle('', '');
-const MAT_REGLE_BORD = new THREE.MeshStandardMaterial({ color: 0xb8913f, roughness: 0.5 });
+const MAT_REGLE_BORD = new THREE.MeshStandardMaterial({ color: 0x5e3016, roughness: 0.35 });
+const socleRegle = new THREE.Mesh(boite(L_REGLE + 0.3, 0.05, 0.3, 0.024), MAT_REGLE_BORD);
+socleRegle.position.y = 0.012;
+socleRegle.castShadow = !LEGER; socleRegle.receiveShadow = true;
 const planche = new THREE.Mesh(new THREE.BoxGeometry(L_REGLE + 0.2, 0.025, 0.2),
   [MAT_REGLE_BORD, MAT_REGLE_BORD, new THREE.MeshStandardMaterial({ map: regleTex, roughness: 0.45 }), MAT_REGLE_BORD, MAT_REGLE_BORD, MAT_REGLE_BORD]);
-planche.position.y = 0.0125;
+planche.position.y = 0.0265;
 planche.receiveShadow = true;
-regle.add(planche);
+regle.add(socleRegle, planche);
 regle.visible = false;
 
 // Le repère de la bonne réponse : une petite pinte dorée sur un mât.
@@ -440,7 +437,7 @@ function creerSpriteValeur() {
   c.width = 512; c.height = 128;
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
-  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false, depthWrite: false }));
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false, depthWrite: false, fog: false, toneMapped: false }));
   sp.renderOrder = 20;
   return sp;
 }
@@ -466,12 +463,13 @@ function viderRegle() {
   repere.visible = false;
   regle.visible = false;
 }
+// Jeton épais aux bords ronds.
+const GEO_JETON = new THREE.LatheGeometry([[0, 0], [0.075, 0], [0.088, 0.008], [0.09, 0.022], [0.082, 0.036], [0.066, 0.04], [0.06, 0.034], [0, 0.034]].map(([x, y]) => new THREE.Vector2(x, y)), 32);
 function creerJeton(i, texte) {
   const g = new THREE.Group();
   const couleur = COULEURS[i % COULEURS.length];
-  const disque = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.075, 0.03, 28),
-    new THREE.MeshStandardMaterial({ color: couleur, roughness: 0.35, metalness: 0.2 }));
-  disque.position.y = 0.015;
+  const disque = new THREE.Mesh(GEO_JETON,
+    new THREE.MeshStandardMaterial({ color: couleur, roughness: 0.35 }));
   disque.castShadow = true;
   const sp = creerSpriteValeur();
   ecrireValeur(sp, texte, '#' + couleur.toString(16).padStart(6, '0'), '#ffffff');
@@ -555,16 +553,17 @@ function animerRevelation(etat, instantane) {
 // =====================================================================
 // ÉTIQUETTES ET ICÔNES (sprites face caméra)
 // =====================================================================
-function dessinerEtiquette(ctx, texte, actif, absent) {
-  dessinerEtiquettePub(ctx, texte, { actif, absent });
+function dessinerEtiquette(ctx, texte, actif, absent, couleur) {
+  dessinerPrenom(ctx, texte, { actif, absent, couleur, police: POLICE_TEXTE });
 }
-function creerEtiquette(texte) {
+function creerEtiquette(texte, couleur) {
   const c = document.createElement('canvas');
   c.width = 512; c.height = 128;
-  dessinerEtiquette(c.getContext('2d'), texte, false, false);
+  dessinerEtiquette(c.getContext('2d'), texte, false, false, couleur);
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
-  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false }));
+  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false, fog: false, toneMapped: false }));
+  sprite.userData.couleur = couleur;
   sprite.renderOrder = 10;
   sprite.scale.set(0.9, 0.225, 1);
   return sprite;
@@ -574,7 +573,7 @@ function majEtiquette(sprite, texte, actif, absent) {
   if (sprite.userData.cle === cle) return;
   sprite.userData.cle = cle;
   sprite.userData.dernier = [texte, actif, absent];
-  dessinerEtiquette(sprite.material.map.image.getContext('2d'), texte, actif, absent);
+  dessinerEtiquette(sprite.material.map.image.getContext('2d'), texte, actif, absent, sprite.userData.couleur);
   sprite.material.map.needsUpdate = true;
 }
 quandPolicesPub(() => sieges.forEach(st => {
@@ -594,7 +593,7 @@ function creerIcone(taille) {
   c.width = c.height = 128;
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
-  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, depthTest: false }));
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, depthTest: false, fog: false, toneMapped: false }));
   sp.scale.set(taille, taille, 1);
   sp.renderOrder = 12;
   sp.userData.symbole = undefined;
@@ -680,33 +679,8 @@ function annoncer(gros, petit, couleur, duree, opts = {}) {
 // SIÈGES : sous-verre, chope, étiquette, icône, chaise
 // Chacun se voit au premier plan : dire les prénoms, jamais « à gauche ».
 // =====================================================================
-const COULEURS = [0x4a7ec2, 0xc25a4a, 0x5aa86a, 0xb58ac2, 0xc2a44a, 0x4ab0b5, 0xd9823a, 0xd46a9e];
+const COULEURS = [0x2f7fe0, 0xe2483a, 0x2fae5c, 0xa45ce0, 0xf0b81e, 0x18b3b8, 0xf47c20, 0xee5fa2];
 const sieges = [];
-
-function creerChope() {
-  const g = new THREE.Group();
-  const verre = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.11, 0.095, 0.27, 40, 1, true),
-    new THREE.MeshPhysicalMaterial({ color: 0xe6f3f8, roughness: 0.08, metalness: 0, side: THREE.DoubleSide, transparent: true, opacity: 0.32, clearcoat: 1, clearcoatRoughness: 0.05 })
-  );
-  verre.position.y = 0.135;
-  const fond = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.095, 0.095, 0.014, 40),
-    new THREE.MeshPhysicalMaterial({ color: 0xdfeef7, roughness: 0.22, transparent: true, opacity: 0.55 })
-  );
-  fond.position.y = 0.007;
-  const biere = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.097, 0.09, 1, 40),
-    new THREE.MeshPhysicalMaterial({ color: 0xe0961c, roughness: 0.18, emissive: 0x6a3a05, emissiveIntensity: 0.25 })
-  );
-  const mousse = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.099, 0.099, 0.026, 40),
-    new THREE.MeshStandardMaterial({ color: 0xfaf3e4, roughness: 0.75 })
-  );
-  g.add(verre, fond, biere, mousse);
-  g.userData = { biere, mousse };
-  return g;
-}
 
 function dirSiege(i, n) {
   // Un spectateur (index hors table) regarde depuis le siège 0.
@@ -724,19 +698,20 @@ function creerSieges(noms) {
     const dir = dirSiege(i, n);
     const groupe = new THREE.Group();
     const base = dir.clone().multiplyScalar(R_SIEGE);
-    const avatar = creerSousVerre(COULEURS[i % COULEURS.length]);
+    const avatar = sousBock(COULEURS[i % COULEURS.length]);
     avatar.position.set(base.x, 0, base.z);
     avatar.scale.setScalar(echelle);
-    const chope = creerChope();
-    chope.position.set(base.x, 0.014, base.z);
-    chope.scale.setScalar(echelle);
+    const chope = pinte();
+    chope.position.set(base.x, 0.02, base.z);
+    chope.scale.setScalar(1.15 * echelle);
+    chope.rotation.y = -0.5;
 
-    const etiquette = creerEtiquette(noms[i]);
-    etiquette.position.set(base.x, 0.6, base.z);
+    const etiquette = creerEtiquette(noms[i], COULEURS[i % COULEURS.length]);
+    etiquette.position.set(base.x, 0.66, base.z);
     etiquette.scale.set(0.9 * echelle, 0.225 * echelle, 1);
 
     const icone = creerIcone(0.24 * echelle);
-    icone.position.set(base.x, 0.86, base.z);
+    icone.position.set(base.x, 0.98, base.z);
     majIcone(icone, null);
 
     const chaise = creerChaisePub(dir, 2.42, -1.2);
@@ -745,20 +720,11 @@ function creerSieges(noms) {
     lisserScene(groupe);
 
     sieges.push({ index: i, nom: noms[i], groupe, avatar, chope, etiquette, icone, dir, base, niveau: 0, objectif: 0 });
-    // La bière est un cylindre d'une unité étiré par le bas : sans ce premier
-    // dessin, les chopes de la salle d'attente montraient une colonne orange.
     dessinerChope(sieges[sieges.length - 1]);
   }
 }
 
-function dessinerChope(s) {
-  const h = Math.max(0.001, s.niveau * 0.24);
-  const { biere, mousse } = s.chope.userData;
-  biere.scale.y = h;
-  biere.position.y = 0.012 + h / 2;
-  mousse.position.y = 0.012 + h + 0.012;
-  mousse.visible = s.niveau > 0.02;
-}
+function dessinerChope(s) { remplir(s.chope, s.niveau); }
 function niveauGorgees(g) { return Math.min(1, g / VERRE_PLEIN); }
 
 function majSurbrillance() {
@@ -1440,7 +1406,7 @@ function boucle() {
   });
 
   const t = clock.elapsedTime;
-  sieges.forEach(s => { if (s.icone.visible) s.icone.position.y = 0.86 + Math.sin(t * 3 + s.index) * 0.03; });
+  sieges.forEach(s => { if (s.icone.visible) s.icone.position.y = 0.98 + Math.sin(t * 3 + s.index) * 0.03; });
   if (repere.visible) pinteOr.rotation.y = t * 1.5;
 
   for (let i = textesFlottants.length - 1; i >= 0; i--) {
