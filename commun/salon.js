@@ -18,6 +18,7 @@
 //       invitation,                       // phrase d'invitation
 //       reglages: (p, n, redessiner) => {}, // facultatif : réglages du créateur
 //       note: (n) => texte,               // facultatif : ligne vue par tous
+//       pourTous: (p) => {},              // facultatif : ce que chacun peut remplir avant la partie
 //       bouton: 'Démarrer la partie',
 //       demarrer: () => ({ type: ... }),  // message de lancement
 //       peutLancer: (n) => bool,          // facultatif, en plus du nombre de joueurs
@@ -263,6 +264,7 @@ export function creerSalon(o) {
       : 'En attente de joueurs...'));
     const note = a.note && a.note(n);
     if (note) p.appendChild(aide(note));
+    if (a.pourTous) a.pourTous(p);
     // Créateur parti : le premier de la liste prend la main, sinon plus personne ne pourrait lancer.
     if (!createur && !(n && o.moi() === 0)) { p.appendChild(aide(a.invite)); return; }
 

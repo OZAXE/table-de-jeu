@@ -110,6 +110,18 @@
   .titre-soiree { font-size: 16px; margin: 6px 0 10px; color: var(--texte); }
   .titre-soiree b { color: #ff8ccc; }
 
+  /* --- « a déjà… » : j'avoue ou jamais --- */
+  .aveu { font-size: 16px; font-weight: 700; margin: 4px 0 8px; color: var(--texte); }
+  .aveu b { color: #ff8ccc; }
+
+  /* --- Cartes écrites par les joueurs --- */
+  #cartes-perso { margin: 4px 0 10px; }
+  #cartes-perso .ligne { display: flex; align-items: center; gap: 6px; margin: 6px 0; }
+  #cartes-perso .ligne span { flex: 0 0 auto; font-size: 14px; font-weight: 700; color: var(--accent-2, #ff3ca8); }
+  #cartes-perso .ligne input { flex: 1 1 auto; min-width: 0; width: auto; margin: 0; font-size: 16px; text-align: left; }
+  #cartes-perso .nb-perso { font-size: 13px; color: var(--texte-doux); margin-top: 6px; }
+  #cartes-perso .nb-perso:empty { display: none; }
+
   /* --- Réglages --- */
   .modes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 6px 0 10px; }
   .mode {
@@ -157,6 +169,12 @@
     #joueurs { top: 88px; left: 8px; right: 8px; flex-direction: row; flex-wrap: wrap; gap: 4px; justify-content: center; }
     .joueur { padding: 3px 9px; font-size: 13px; min-width: 0; gap: 5px; }
     .joueur .info { font-size: 11px; }
+    /* À 9 et plus : trois par ligne, pour laisser voir la table. */
+    #joueurs.nombreux { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 3px; }
+    #joueurs.nombreux .joueur { padding: 2px 5px; font-size: 12px; gap: 4px; }
+    #joueurs.nombreux .pastille { width: 9px; height: 9px; }
+    #joueurs.nombreux .nom { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    #joueurs.nombreux .info { font-size: 10px; letter-spacing: -0.3px; }
     #bandeau { top: 12px; max-width: calc(100vw - 130px); left: 8px; transform: none; text-align: left; }
     #message { font-size: 17px; }
     #rappel { font-size: 12px; }
@@ -236,11 +254,13 @@
       <li>Tu as <span class="accent">25 secondes</span>, et tu peux changer d'avis tant que tout le monde n'a pas voté.</li>
       <li>Votes <span class="accent">anonymes</span> par défaut : on voit combien chacun a reçu de votes, pas qui a voté pour qui. En mode « à découvert », tout se voit.</li>
       <li>Une partie se joue en 5, 10 ou 15 cartes, avec le paquet Gentil, Épicé ou un mélange des deux.</li>
+      <li>Avant la partie, chacun peut écrire <span class="accent">une ou deux cartes</span> en secret. Elles entrent dans le paquet (au hasard s'il y en a trop), et s'effacent à la fin.</li>
     </ul>
 
     <h3>Les gorgées et les points</h3>
     <table>
       <tr><td>👉 Le plus désigné</td><td>Il boit <span class="accent">2 gorgées</span> (tous en cas d'égalité).</td></tr>
+      <tr><td>✋ Carte « a déjà… »</td><td>Le plus désigné répond : <span class="accent">J'avoue</span>, il boit ses 2 gorgées. <span class="accent">Jamais</span>, il ne les boit pas et en distribue 2. Pas de réponse : il boit.</td></tr>
       <tr><td>🔮 Bon pari</td><td><span class="accent">+1 point</span>.</td></tr>
       <tr><td>Mauvais pari</td><td>1 gorgée.</td></tr>
       <tr><td>Pas de vote</td><td>1 gorgée.</td></tr>
@@ -281,6 +301,7 @@ import { eclairer, pinte, remplir, sousBock, prenom as dessinerPrenom } from './
 import { animerFetes, decorerFetes } from './da/fetes3d.js';
 import { suivreZoneLibre } from './da/cadrage.js';
 import { creerSalon } from './commun/salon.js';
+import { blocDistribution, texteDistribution } from './commun/distribuer.js';
 import {
   FOND as FOND_SALLE, preparerAmbiancePlateau, creerTablePlateau, creerDecorPlateau, creerTabouretPlateau,
   POLICE_TEXTE, quandPolicesPlateau,
@@ -585,7 +606,9 @@ function annoncer(gros, petit, couleur, duree, opts = {}) {
 // SIÈGES : sous-verre, chope, étiquette, icône, tabouret, projecteur
 // Chacun se voit au premier plan : dire les prénoms, jamais « à gauche ».
 // =====================================================================
-const COULEURS = [0x2f7fe0, 0xe2483a, 0x2fae5c, 0xa45ce0, 0xf0b81e, 0x18b3b8, 0xf47c20, 0xee5fa2];
+const COULEURS = [0x2f7fe0, 0xe2483a, 0x2fae5c, 0xa45ce0, 0xf0b81e, 0x18b3b8, 0xf47c20, 0xee5fa2, 0x8a9a4a, 0x8f5a34, 0xb0b0b0, 0x6ad4b0];
+// À 9 et plus, tout rapetisse pour que les places ne se touchent pas.
+function echelleSieges(n) { return n > 10 ? 0.68 : n > 7 ? 0.85 : 1; }
 const sieges = [];
 
 function dirSiege(i, n) {
@@ -599,7 +622,7 @@ function creerSieges(noms) {
   sieges.forEach(s => scene.remove(s.groupe));
   sieges.length = 0;
   const n = noms.length;
-  const echelle = n > 7 ? 0.85 : 1;
+  const echelle = echelleSieges(n);
   for (let i = 0; i < n; i++) {
     const dir = dirSiege(i, n);
     const groupe = new THREE.Group();
@@ -734,6 +757,26 @@ function clientRecevoir(msg) {
       MOI = msg.index;
       salon.garderPlace(msg);
       if (!enPartie) salon.panneauAttente();
+      if (!enPartie) salon.envoyer({ type: 'qn_cartes' });   // mes cartes déjà écrites (page rechargée)
+      break;
+    case 'qn_mes_cartes':
+      if (msg.refus) { perso.refus = msg.refus; majCartesPerso(); break; }
+      perso.refus = '';
+      perso.gardees = msg.cartes;
+      perso.nb = msg.nb;
+      perso.brouillon = [msg.cartes[0] || '', msg.cartes[1] || ''];
+      if (perso.envoi) { perso.envoi = false; perso.ouvert = false; }
+      majCartesPerso();
+      break;
+    case 'qn_nb_cartes':
+      perso.nb = msg.nb;
+      document.querySelectorAll('#cartes-perso .nb-perso').forEach(e => { e.textContent = texteNbPerso(); });
+      break;
+    case 'qn_aveu':
+      quandLibre(() => {
+        if (msg.avoue) annoncer('🙋 J’avoue !', msg.joueur === MOI ? 'Tu bois tes gorgées' : prenom(msg.joueur) + ' boit ses gorgées', '#ff3ca8', 2.0);
+        else annoncerDon(msg.joueur, msg.pour, '🙅 Jamais !');
+      });
       break;
     case 'joueur_rejoint':
       salon.joueurs = msg.joueurs;
@@ -746,6 +789,7 @@ function clientRecevoir(msg) {
       else salon.panneauAttente();
       break;
     case 'qn_demarree':
+      Object.assign(perso, { gardees: [], brouillon: ['', ''], nb: 0, ouvert: false, refus: '' });   // jouées, puis effacées
       quandLibre(() => demarrerScene(msg.joueurs));
       break;
     case 'qn_etat':
@@ -791,9 +835,10 @@ function appliquerEtat(etat) {
   }
   const nouvellePhase = !avant || avant.phase !== etat.phase || avant.manche !== etat.manche;
 
+  if (nouvellePhase) { donsEnCours = []; jeJure = false; }
   if (etat.phase === 'vote' && nouvellePhase) {
     viderJetons();
-    annoncer('Carte ' + etat.manche + ' / ' + etat.nb_manches, etat.carte && etat.carte.paquet === 'epice' ? '🌶️ Épicée' : 'Qui de nous…', '#3ce8ff', 1.6);
+    annoncer('Carte ' + etat.manche + ' / ' + etat.nb_manches, etat.carte && etat.carte.paquet === 'epice' ? '🌶️ Épicée' : etat.carte && etat.carte.paquet === 'perso' ? '✍️ Écrite par l’un de vous' : 'Qui de nous…', '#3ce8ff', 1.6);
   }
   if (etat.phase === 'revelation' && nouvellePhase) {
     // Une page qui arrive en pleine révélation pose tout sans animation.
@@ -820,7 +865,9 @@ function annoncerManche(etat) {
   if (!res) return;
   const designes = res.designes;
   const pari = res.paris.find(p => p.joueur === MOI);
-  if (designes.includes(MOI)) {
+  if (designes.includes(MOI) && aveuDe(res, MOI)) {
+    annoncer('👉 C’EST TOI !', 'Alors, vrai ou pas ?', '#ff3ca8', 2.0, { flash: true, vibrer: [80, 50, 160] });
+  } else if (designes.includes(MOI)) {
     annoncer('👉 C’EST TOI !', 'La table t’a désigné : ' + res.boit[MOI] + ' gorgée' + (res.boit[MOI] > 1 ? 's' : ''), '#ff3ca8', 2.6, { flash: true, vibrer: [80, 50, 160] });
     encaisser(MOI);
   } else if (designes.length) {
@@ -841,7 +888,7 @@ function majEcran(etat) {
   }
   if (etat.phase === 'vote' && etat.carte) {
     decor.ecrireEcran({ titre: 'Qui de nous…', lignes: [etat.carte.texte + ' ?'],
-      bas: 'Carte ' + etat.manche + ' / ' + etat.nb_manches + (etat.carte.paquet === 'epice' ? ' · épicée' : '') });
+      bas: 'Carte ' + etat.manche + ' / ' + etat.nb_manches + (etat.carte.paquet === 'epice' ? ' · épicée' : etat.carte.paquet === 'perso' ? ' · écrite par l’un de vous' : '') });
   } else if (etat.phase === 'revelation' && etat.carte && etat.resultat) {
     const d = etat.resultat.designes;
     decor.ecrireEcran({ titre: d.length ? d.map(j => etat.joueurs[j]).join(' & ') : 'Personne !',
@@ -902,6 +949,8 @@ setInterval(majCompteur, 1000);
 
 function majListeJoueurs(etat) {
   elJoueurs.innerHTML = '';
+  const serre = etat.joueurs.length > 8;
+  elJoueurs.classList.toggle('nombreux', serre);
   etat.joueurs.forEach((nom, i) => {
     const d = document.createElement('div');
     d.className = 'joueur' + (etat.partis[i] ? ' absent' : '');
@@ -910,10 +959,10 @@ function majListeJoueurs(etat) {
     p.style.background = couleurCss(i);
     const nm = document.createElement('span');
     nm.className = 'nom';
-    nm.textContent = (etat.phase === 'vote' && etat.a_vote[i] ? '✔️ ' : '') + nom + (i === MOI ? ' (toi)' : '');
+    nm.textContent = (etat.phase === 'vote' && etat.a_vote[i] ? '✔️ ' : '') + (serre && i === MOI ? 'Toi' : nom + (i === MOI ? ' (toi)' : ''));
     const inf = document.createElement('span');
     inf.className = 'info';
-    inf.textContent = '🔮 ' + etat.points[i] + ' · 🍺 ' + etat.gorgees[i];
+    inf.textContent = serre ? '🔮' + etat.points[i] + ' 🍺' + etat.gorgees[i] : '🔮 ' + etat.points[i] + ' · 🍺 ' + etat.gorgees[i];
     inf.title = 'bons paris · gorgées bues';
     d.append(p, nm, inf);
     elJoueurs.appendChild(d);
@@ -957,6 +1006,20 @@ function rangee() {
   r.className = 'rangee';
   return r;
 }
+// Les gorgées que je donne : à tous les présents sauf moi.
+let donsEnCours = [];
+function blocDon(etat, nb, donner) {
+  const joueurs = presents(etat).filter(i => i !== MOI).map(i => ({ index: i, nom: etat.joueurs[i], couleur: '#' + COULEURS[i % COULEURS.length].toString(16).padStart(6, '0') }));
+  return blocDistribution({ nb, joueurs, choix: donsEnCours, bouton, rangee, donner });
+}
+// Quelqu'un donne ses gorgées : ceux qui boivent le savent tout de suite.
+function annoncerDon(donneur, pour, titre) {
+  const pourMoi = pour.filter(i => i === MOI).length;
+  const detail = texteDistribution(pour, i => (i === MOI ? 'toi' : prenom(i)));
+  if (pourMoi) annoncer('🍺 Tu bois ' + pourMoi, 'Merci ' + prenom(donneur) + ' !', '#ff8a6a', 2.4, { flash: true, vibrer: 200 });
+  else annoncer(titre, detail, '#f5c04a', 2.4);
+  [...new Set(pour)].forEach(encaisser);
+}
 // Envoie une intention et gèle le panneau : l'état suivant le reconstruira.
 function agir(msg) {
   elPanneau.querySelectorAll('button').forEach(b => { b.disabled = true; });
@@ -970,7 +1033,7 @@ function rafraichirPanneau(forcer) {
   const etat = etatCourant;
   const cle = [etat.phase, etat.manche, MOI >= etat.joueurs.length, JSON.stringify(monVote), enEdition,
     etat.phase === 'vote' ? etat.partis.join() : '',
-    etat.phase === 'revelation' ? etat.suivants[MOI] : '', etat.phase === 'fin' ? joueursProchainePartie(etat) : ''].join('|');
+    etat.phase === 'revelation' ? etat.suivants[MOI] + JSON.stringify(etat.resultat.aveux) + (attendMonAveu(etat) ? etat.partis.join() : '') : '', etat.phase === 'fin' ? joueursProchainePartie(etat) : ''].join('|');
   if (!forcer && cle === clePanneau) { majPanneauLeger(etat); return; }
   const memePhase = clePanneau.split('|').slice(0, 2).join('|') === cle.split('|').slice(0, 2).join('|');
   const defile = elPanneau.scrollTop;
@@ -1000,6 +1063,11 @@ function blocCarte(carte) {
     const e = document.createElement('span');
     e.className = 'epice';
     e.textContent = '🌶️ épicée';
+    t.appendChild(e);
+  } else if (carte.paquet === 'perso') {
+    const e = document.createElement('span');
+    e.className = 'epice';
+    e.textContent = '✍️ de la table';
     t.appendChild(e);
   }
   const x = document.createElement('div');
@@ -1134,6 +1202,37 @@ function tableauManche(etat) {
   return t;
 }
 
+// --- Cartes « a déjà… » : le plus désigné avoue (il boit) ou jure que jamais (il distribue) ---
+function aveuDe(res, i) { return res && res.aveux ? res.aveux.find(a => a.joueur === i) : null; }
+function attendMonAveu(etat) { const a = aveuDe(etat.resultat, MOI); return !!a && a.avoue === null; }
+let jeJure = false;   // j'ai touché « Jamais » : il reste à choisir qui boit
+
+function blocsAveux(etat, p) {
+  (etat.resultat.aveux || []).forEach(a => {
+    if (a.joueur === MOI && a.avoue === null) {
+      if (jeJure) {
+        p.appendChild(blocDon(etat, a.distribue, pour => agir({ type: 'qn_avouer', avoue: false, pour })));
+        return;
+      }
+      const d = document.createElement('div');
+      d.className = 'aveu';
+      d.textContent = 'Alors, c’est vrai ?';
+      const r = rangee();
+      r.appendChild(bouton('🙋 J’avoue (je bois)', '', () => agir({ type: 'qn_avouer', avoue: true })));
+      r.appendChild(bouton('🙅 Jamais (je distribue)', 'sombre', () => { jeJure = true; rafraichirPanneau(true); }));
+      p.append(d, r);
+      return;
+    }
+    const d = document.createElement('div');
+    d.className = 'aveu';
+    const b = document.createElement('b');
+    b.textContent = a.joueur === MOI ? 'Toi' : prenom(a.joueur);
+    d.append(b, a.avoue === null ? (etat.partis[a.joueur] ? ' : parti sans répondre' : ' : j’avoue, ou jamais ?')
+      : a.avoue ? ' : 🙋 j’avoue !' : ' : 🙅 jamais ! 🍺 ' + texteDistribution(a.pour, i => (i === MOI ? 'toi' : prenom(i))));
+    p.appendChild(d);
+  });
+}
+
 function panneauRevelation(etat) {
   const reste = finAnimation - Date.now();
   if (reste > 0) {
@@ -1150,6 +1249,7 @@ function panneauRevelation(etat) {
   d.className = 'designe';
   d.textContent = res.designes.length ? '👉 ' + res.designes.map(j => j === MOI ? 'Toi' : etat.joueurs[j]).join(' & ') : 'Personne !';
   p.appendChild(d);
+  blocsAveux(etat, p);
   p.appendChild(barresVotes(etat));
   p.appendChild(tableauManche(etat));
   if (!res.votes) p.appendChild(aide('Votes anonymes : on ne saura pas qui a voté pour qui.'));
@@ -1158,7 +1258,7 @@ function panneauRevelation(etat) {
   const bt = bouton(etat.suivants[MOI] ? 'En attente des autres…' : derniere ? 'Voir le classement ▶' : 'Carte suivante ▶', '',
     () => agir({ type: 'qn_suivant' }));
   bt.disabled = !!etat.suivants[MOI];
-  r.appendChild(bt);
+  if (!attendMonAveu(etat)) r.appendChild(bt);   // d'abord répondre
   p.appendChild(r);
   const c = document.createElement('div');
   c.className = 'compte';
@@ -1201,6 +1301,7 @@ function panneauFin(etat) {
   }
   p.appendChild(aide('Une autre ? Ceux qui sont arrivés en cours de partie s’assoient.'));
   const n = joueursProchainePartie(etat);
+  p.appendChild(blocCartesPerso());
   p.appendChild(blocReglage(() => rafraichirPanneau(true)));
   if (n < JOUEURS_MIN) p.appendChild(aide('Il faut au moins ' + JOUEURS_MIN + ' joueurs présents pour rejouer.'));
   else if (n > JOUEURS_MAX) {
@@ -1233,6 +1334,66 @@ function joueursProchainePartie(etat) {
 }
 function messageDemarrer() {
   return { type: 'qn_demarrer', manches: manchesChoisies, paquet: paquetChoisi, anonyme: anonymeChoisi };
+}
+
+// --- Cartes écrites par les joueurs : facultatif, secret, effacé après la partie ---
+const perso = { ouvert: false, brouillon: ['', ''], gardees: [], nb: 0, refus: '', envoi: false, frappe: 0, champ: 0 };
+function texteNbPerso() {
+  return perso.nb ? perso.nb + (perso.nb > 1 ? ' cartes écrites' : ' carte écrite') + ' par la table' : '';
+}
+function blocCartesPerso() {
+  const d = document.createElement('div');
+  d.id = 'cartes-perso';
+  if (!perso.ouvert) {
+    const r = rangee();
+    r.appendChild(bouton(perso.gardees.length ? '✍️ Mes cartes (' + perso.gardees.length + ')' : '✍️ Écrire mes cartes', 'sombre petit', () => { perso.ouvert = true; majCartesPerso(); }));
+    d.appendChild(r);
+  } else {
+    const t = document.createElement('div');
+    t.className = 'reglage-titre';
+    t.textContent = 'Une ou deux cartes, en secret. Elles s’effacent après la partie.';
+    d.appendChild(t);
+    [0, 1].forEach(k => {
+      const l = document.createElement('label');
+      l.className = 'ligne';
+      const s = document.createElement('span');
+      s.textContent = 'Qui de nous…';
+      const i = document.createElement('input');
+      i.type = 'text';
+      i.maxLength = 90;
+      i.autocomplete = 'off';
+      i.setAttribute('autocapitalize', 'none');
+      i.placeholder = k ? 'a déjà raté un train' : 'ronfle le plus fort';
+      i.value = perso.brouillon[k];
+      i.addEventListener('input', () => { perso.brouillon[k] = i.value; perso.frappe = Date.now(); perso.champ = k; });
+      l.append(s, i);
+      d.appendChild(l);
+      // Un joueur arrive pendant que j'écris : le panneau est refait, je garde la main.
+      if (perso.champ === k && Date.now() - perso.frappe < 4000) requestAnimationFrame(() => i.focus());
+    });
+    if (perso.refus) {
+      const a = document.createElement('div');
+      a.className = 'alerte';
+      a.textContent = perso.refus;
+      d.appendChild(a);
+    }
+    const r = rangee();
+    r.appendChild(bouton('Garder mes cartes', 'petit', () => {
+      perso.envoi = true;
+      perso.frappe = 0;
+      salon.envoyer({ type: 'qn_cartes', cartes: perso.brouillon });
+    }));
+    d.appendChild(r);
+  }
+  const n = document.createElement('div');
+  n.className = 'nb-perso';
+  n.textContent = texteNbPerso();
+  d.appendChild(n);
+  return d;
+}
+function majCartesPerso() {
+  const d = document.getElementById('cartes-perso');
+  if (d) d.replaceWith(blocCartesPerso());
 }
 
 function blocReglage(redessiner) {
@@ -1271,7 +1432,7 @@ function blocReglage(redessiner) {
 let enPartie = false;
 
 const JOUEURS_MIN = 3;
-const JOUEURS_MAX = 8;
+const JOUEURS_MAX = 12;
 
 // Écran d'accueil, connexion, salle d'attente et QR : communs à tous les jeux.
 const salon = creerSalon({
@@ -1285,7 +1446,8 @@ const salon = creerSalon({
   moi: () => MOI,
   recevoir: clientRecevoir,
   attente: {
-    invitation: 'De 3 à 8 joueurs : une carte « Qui de nous… » par manche, chacun désigne un joueur en secret sur son téléphone. Le QR de la soirée est sur l’accueil.',
+    invitation: 'De 3 à 12 joueurs : une carte « Qui de nous… » par manche, chacun désigne un joueur en secret sur son téléphone. Le QR de la soirée est sur l’accueil.',
+    pourTous: (p) => p.appendChild(blocCartesPerso()),
     reglages: (p, n, redessiner) => p.appendChild(blocReglage(redessiner)),
     bouton: 'Démarrer la partie',
     demarrer: messageDemarrer,
@@ -1370,7 +1532,7 @@ function boucle() {
   // Plus la caméra recule, plus les prénoms grossissent (lisibles sans se toucher).
   const recul = THREE.MathUtils.clamp(camera.position.distanceTo(camCibleActuelle) / 6.2, 1, 1.4);
   sieges.forEach(st => {
-    const e = sieges.length > 7 ? 0.85 : 1;
+    const e = echelleSieges(sieges.length);
     st.etiquette.scale.set(0.9 * e * recul, 0.225 * e * recul, 1);
   });
   camera.lookAt(camCibleActuelle);
