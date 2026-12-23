@@ -15,11 +15,14 @@ Test : `node tests/mode_test_navigateur.js` (dépôt serveur).
 Site des jeux de soirée (application installable « SHIELD »), publié depuis `main`.
 Chaque jeu en ligne est une page `*-3d-jeu.html` (Three.js) : kinito, beerbattle, buckshot,
 picolopoly, menteur (affiché « Cal 12 »), casino, undercover, conquete (affiché « Royaumes »), justepinte (affiché « Le Juste Pinte », thème `pub`), quidenous (affiché « Qui de nous ? », thème `plateau`), tournee (affiché « La Tournée », thème `tournee`, party game : ses mini-jeux sont des modules 2D `commun/minijeux/<id>.js`, un par entrée de `tournee_minijeux.json` côté serveur), loupgarou (affiché « Loup-Garou », thème `veillee`, 4 à 20 joueurs, rôles officiels cachés sans meneur), pichenette (affiché « Pichenette FC », thème `pub`, foot de comptoir à pichenettes : chacun voit le terrain depuis son but, tirs simultanés, trajectoire calculée par le serveur et rejouée). Exception : le Gribouillophone
-(jeu de dessin, identifiant `telephone`) est une page 2D, `telephone-jeu.html`, sans Three.js ni `da/`.
+(jeu de dessin, identifiant `telephone`) est une page 2D, `telephone-jeu.html`, sans Three.js ni `da/` (mêmes polices et couleurs, dans la page).
 Le serveur multijoueur est le dépôt `kinito-serveur` (son README décrit tous les messages).
 
 ## Direction artistique (`da/`)
-- `da/themes/<thème>.css|.js` : l'identité de chaque jeu (bistrot, brasserie, casino60...).
+- `da/themes/<thème>.css|.js` : le décor et l'ambiance de chaque jeu (bistrot, brasserie, casino60...).
+- `da/affiche.css` : l'identité du site dans les jeux 3D (panneaux déchirés, boutons, joueurs, règles, annonces), chargée après
+  le thème. La couleur vient de `<html data-famille="bluff|duels|plateau|potes">`, la famille du jeu sur l'accueil.
+  Un nouveau jeu 3D la charge et donne sa famille. Les écrans de résultat (`commun/soiree.js`) ont le même style.
 - `da/mise-en-page.css` est chargé en DERNIER, après le style du jeu et son thème : il garantit
   que rien ne se superpose (téléphone, paysage). `da/cadrage.js` cadre la caméra sur la table
   dans la place qui reste.
@@ -67,7 +70,8 @@ passent par `Soiree.appelReveil(url, surAttente)`, qui réessaie jusqu'à 90 s e
 
 ## L'accueil (`index.html`, style `da/mur.css`)
 Un mur d'affiches de concert : fond noir, papier déchiré, titres en League Gothic, une couleur par famille de jeux
-(Bluff rouge, Duels jaune, Plateau bleu, Entre potes rose). Le titre déchiré est `icons/titre.svg`.
+(Bluff rouge, Duels jaune, Plateau bleu, Entre potes rose). Le titre déchiré est `icons/titre.svg`,
+l'icône de l'appli `icons/icone.svg` (les `icon-*.png` en sont des captures ; en changer = augmenter leur `?v=`).
 Une affiche par jeu : photo en gros points, nom, ce qu'on y fait, nombre de joueurs. Un nouveau jeu = une carte
 `<a class="jeu ..." data-min data-max>` dans sa famille de `#liste-jeux` (mêmes bornes que le serveur) : le compteur,
 le filtre « Vous êtes combien ? » et le nombre de places par table s'en servent. `--l` sur le nom est sa largeur en
@@ -93,7 +97,7 @@ revérifié toutes les 30 s) ; ils s'ouvrent dans un calque plein écran.
 ## Nouvel An (temporaire)
 - `commun/fete.js` : habillage de fêtes (Noël, Nouvel An, hiver), actif tout seul du 20 décembre au 2 janvier (`shield.fete` :
   `auto|oui|non`, interrupteur dans l'onglet Jeux). Classe `fete-nouvelan` sur `<html>` (seul l'accueil, avec `da/hiver.css`, et
-  `tirage.html` s'en habillent, les jeux 3D gardent leur décor), décompte des 10 dernières secondes et
+  `tirage.html` avec `da/tirage.css`, en hiver toute l'année, s'en habillent ; les jeux 3D gardent leur style), décompte des 10 dernières secondes et
   « Bonne année » partout, sous-titres « soirée de boîte » des jeux (`Fete.RENOMMAGES`). Chargé par
   `soiree.js` s'il ne l'est pas déjà.
 - `commun/metiers.js` : catalogue des métiers et badge d'employé (`shield.badge`, photo facultative),

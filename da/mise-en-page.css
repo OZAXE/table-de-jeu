@@ -32,7 +32,7 @@
   #panneau {
     top: 52px !important; bottom: 0 !important; right: 0 !important; left: auto !important; transform: none !important;
     width: min(44vw, 400px) !important; max-width: none !important; min-width: 0 !important; max-height: none !important;
-    overflow-y: auto; padding: 8px 10px !important;
+    overflow-y: auto; padding: 26px 10px 8px !important;   /* 26px : sous la bande déchirée de da/affiche.css */
     border-radius: 14px 0 0 0 !important; border-width: 1px 0 0 1px !important;
   }
   #bandeau, #joueurs { max-width: calc(56vw - 24px) !important; }

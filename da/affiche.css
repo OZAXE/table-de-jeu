@@ -1,0 +1,149 @@
+/* =====================================================================
+   Le mur d'affiches dans les jeux 3D : panneaux, boutons, joueurs, règles
+   et annonces reprennent l'identité de l'accueil (da/mur.css). Le décor 3D
+   garde l'ambiance propre au jeu.
+   Chargée APRÈS le thème du jeu et AVANT da/mise-en-page.css. La page donne
+   sa famille : <html data-famille="bluff|duels|plateau|potes">, la même
+   couleur que son affiche sur l'accueil.
+   Pas de majuscules forcées : les tests navigateur lisent les textes tels
+   qu'ils s'affichent.
+   ===================================================================== */
+:root[data-famille] {
+  --noir: #161413;
+  --papier: #fffaf0;
+  --rouge: #ff5232;
+  --jaune: #ffcf24;
+  --c: var(--rouge);
+  --danger: var(--rouge);
+  --plat: #38322f;               /* boutons secondaires, tuiles : gris encre */
+  --accent: var(--c);
+  --accent-2: var(--c);
+  --texte: var(--papier);
+  --texte-doux: #d8cfc4;
+  --texte-pale: #a89e93;
+  --bord: #4a4340;
+  --verre: var(--noir);
+  --verre-fort: var(--noir);
+  --bas-panneau: var(--noir);
+  --police: 'Archivo Narrow', 'Arial Narrow', Arial, sans-serif;
+  --police-titre: 'League Gothic', 'Arial Narrow', Impact, sans-serif;
+  /* Bord déchiré d'encre, posé sur la bande de couleur en haut du panneau */
+  --dechirure: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 260 12' preserveAspectRatio='none'%3E%3Cpath fill='%23161413' d='M0 12V5l9 3 11-5 13 4 8-6 14 5 12-2 10 5 15-6 9 3 12-4 11 6 14-3 8-4 13 6 10-2 14-4 9 5 12 1 11-6 13 5 10-3 12 4 10-4V12z'/%3E%3C/svg%3E");
+}
+:root[data-famille="bluff"] { --danger: var(--papier); }   /* le rouge y est déjà la couleur principale */
+:root[data-famille="duels"] { --c: var(--jaune); }
+:root[data-famille="plateau"] { --c: #7db7f5; }
+:root[data-famille="potes"] { --c: #ff9fc6; --accent-2: var(--jaune); }
+
+/* L'assombrissement des bords reste sur la 3D : il salissait les couleurs du panneau. */
+#overlay:has(~ #vignette) { z-index: 1; }
+
+#overlay, input, .modale, #panneau, #compteur, #calque-minijeu { font-family: var(--police) !important; }
+
+/* --- Haut de l'écran --- */
+#message {
+  text-transform: none !important; font: 400 32px/1 var(--police-titre) !important; letter-spacing: 0.01em !important;
+  color: var(--papier) !important; text-shadow: 0 2px 8px rgba(0, 0, 0, 0.8) !important;
+}
+#rappel { font-weight: 700; color: var(--papier) !important; text-shadow: 0 1px 6px rgba(0, 0, 0, 0.9); }
+#compteur { background: var(--noir) !important; color: var(--papier) !important; border: 0 !important; border-radius: 0 !important; }
+.joueur {
+  background: var(--noir) !important; color: var(--papier) !important; border: 0 !important; border-radius: 0 !important;
+  font-weight: 700; box-shadow: none !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important;
+}
+.joueur :is(.info, .gorgees, .ligne2, .biere, .argent, .val) { color: var(--texte-doux) !important; opacity: 1 !important; }
+.joueur.actif, .joueur.actif :is(.info, .gorgees, .ligne2, .biere, .argent, .val) { color: var(--noir) !important; }
+.joueur.actif { background: var(--c) !important; }
+
+/* --- Panneau : feuille d'encre, bande de couleur déchirée en haut --- */
+#panneau {
+  background: var(--dechirure) 0 8px / 260px 12px repeat-x, linear-gradient(var(--c) 19px, var(--noir) 19px) !important;
+  --bas-panneau: var(--noir);
+  color: var(--papier); border: 0 !important; border-radius: 0 !important; padding-top: 32px !important; box-shadow: none !important;
+  backdrop-filter: none !important; -webkit-backdrop-filter: none !important;
+  clip-path: polygon(0 4px, 5% 1px, 11% 5px, 18% 2px, 24% 6px, 31% 1px, 38% 4px, 46% 0, 53% 5px, 60% 2px, 67% 6px, 74% 1px, 81% 4px, 88% 0, 94% 5px, 100% 2px, 100% 100%, 0 100%);
+}
+/* Le titre est une étiquette de papier déchirée, comme les familles de l'accueil. */
+#panneau h2, .modale h2 {
+  width: fit-content; max-width: 100%; box-sizing: border-box; margin: 0 auto 12px !important; padding: 9px 20px 6px 16px !important;
+  background: var(--papier) !important; color: var(--noir) !important; transform: rotate(-1.2deg);
+  text-transform: none !important; font: 400 28px/1 var(--police-titre) !important; letter-spacing: 0.01em !important; text-shadow: none !important;
+  clip-path: polygon(0 4%, 100% 0, 98% 14%, 100% 27%, 97.5% 42%, 99.5% 58%, 97% 73%, 99.7% 88%, 98% 100%, 0 96%);
+}
+#panneau p, .aide { color: var(--texte-doux) !important; }
+
+/* --- Boutons : aplats de couleur, texte à l'encre --- */
+button {
+  font: 400 23px/1 var(--police-titre) !important; letter-spacing: 0.01em !important; text-shadow: none !important;
+  text-transform: none !important; color: var(--noir) !important; background: var(--c) !important; border: 0 !important; border-radius: 0 !important;
+  box-shadow: none !important; padding-top: 13px; padding-bottom: 10px; min-height: 46px;
+}
+button:active { transform: translateY(2px) !important; box-shadow: none !important; }
+button:disabled { filter: none !important; opacity: 0.45; }
+button.danger { background: var(--danger) !important; color: var(--noir) !important; }
+button.sombre, button.clair { color: var(--papier) !important; background: var(--plat) !important; border: 0 !important; }
+button.sombre:hover, button.clair:hover { background: #4a423e !important; }
+button.petit { font-size: 19px !important; min-height: 38px; }
+button.choisi { outline: 0 !important; background: var(--c) !important; color: var(--noir) !important; }
+:focus-visible { outline: 3px solid var(--papier) !important; outline-offset: 2px; }
+#btn-regles, .btn-haut, #boutons-haut button {
+  background: var(--noir) !important; color: var(--papier) !important; border: 0 !important; border-radius: 0 !important; box-shadow: none !important;
+  font: 400 20px/1 var(--police-titre) !important; min-height: 0;
+}
+input[type="text"] {
+  background: var(--papier) !important; color: var(--noir) !important; border: 0 !important; border-radius: 0 !important; font-weight: 700;
+}
+input[type="text"]:focus { box-shadow: 0 0 0 3px var(--c) !important; }
+input[type="text"]::placeholder { color: #6b635c !important; }
+
+/* --- Tuiles à choisir, étiquettes, encadrés --- */
+#panneau :is(.mode, .tuile, .table-jeu, .combi, .badge, .formation, .equipe, .role-compte, .objet-bloc, .vision, .categorie, .epice, .mots-reveles div, .liste-roles span, .ordre span, .chiffres span, .des-table span) { border-radius: 0 !important; }
+#panneau :is(.mode, .tuile, .table-jeu, .combi, .plateau-choix, .formation, .role-compte) { background: var(--plat) !important; border-color: transparent !important; color: var(--papier) !important; box-shadow: none !important; }
+#panneau :is(.mode, .tuile, .plateau-choix, .formation).choisi, #panneau :is(.mode, .tuile, .plateau-choix, .formation).choisi :is(b, span, small, .pn, .marques) { background: var(--c) !important; color: var(--noir) !important; }
+#panneau .tuile.pari.choisi { background: var(--accent-2) !important; }
+#panneau .tuile .pastille { outline: 2px solid var(--noir); }
+
+.ordre span, .mot-secret :is(.lib, .touche) { font-family: var(--police) !important; font-weight: 700; }
+.savoir, .carte-role, .mini-role, .mot-secret { border-radius: 0 !important; }
+.role-compte button { background: var(--noir) !important; }
+button.plateau-choix { font: 700 14px/1.2 var(--police) !important; }
+button.plateau-choix .pn { font: 400 23px/1 var(--police-titre); }
+button.plateau-choix .pd { font-size: 13px; }
+.reactions button { padding: 8px 7px !important; font-size: 20px !important; min-height: 0; background: var(--plat) !important; }
+#calque-minijeu { background: var(--noir) !important; }
+
+.code-salon {
+  font: 400 56px/1 var(--police-titre) !important; letter-spacing: 0.08em !important; color: var(--c) !important;
+  background: none !important; -webkit-background-clip: initial !important; background-clip: initial !important; text-shadow: none !important;
+}
+.liste-attente { color: var(--papier) !important; font-weight: 700; }
+.qr { border-radius: 0 !important; box-shadow: none !important; }
+
+/* --- Règles : la même feuille d'encre --- */
+#modale-regles { background: rgba(10, 9, 9, 0.88) !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
+.modale {
+  background: var(--dechirure) 0 8px / 260px 12px repeat-x, linear-gradient(var(--c) 19px, var(--noir) 19px) !important;
+  color: var(--texte-doux) !important; border: 0 !important; border-radius: 0 !important; padding-top: 38px !important; box-shadow: none !important;
+}
+.modale h3 { color: var(--c) !important; font: 400 24px/1.05 var(--police-titre) !important; letter-spacing: 0.01em !important; text-transform: none !important; }
+.modale .accent, .modale th, .modale td:first-child { color: var(--papier) !important; }
+
+/* --- Annonces d'un coup, propres à chaque jeu --- */
+[class^="annonce-"] .gros { font-family: var(--police-titre) !important; font-weight: 400 !important; letter-spacing: 0.01em !important; text-transform: none; text-shadow: 0 3px 0 var(--noir), 0 0 14px rgba(0, 0, 0, 0.75) !important; }
+[class^="annonce-"] .petit { font-family: var(--police) !important; background: var(--noir) !important; color: var(--papier) !important; border: 0 !important; border-radius: 0 !important; }
+
+@media (max-width: 760px), (pointer: coarse) {
+  #message { font-size: 28px !important; }
+  #panneau h2 { font-size: 26px !important; margin-bottom: 10px !important; }
+  button { font-size: 22px !important; }
+  button.petit, #btn-regles, .btn-haut, #boutons-haut button { font-size: 18px !important; }
+  button.plateau-choix { font-size: 14px !important; }
+  .reactions button { font-size: 20px !important; }
+}
+
+/* --- Picopoly : son panneau était un carnet clair, ses textes passent au clair --- */
+:root[data-famille] #panneau { --encre: var(--papier); --doux: var(--texte-doux); --accent-fonce: var(--c); --trait: var(--bord); }
+#panneau .reduire { top: 28px; padding: 7px 9px 5px; min-height: 0; }
+#panneau.a-reduire h2 { max-width: calc(100% - 184px); padding: 9px 20px 6px 16px !important; }
+#panneau.reduit h2 { margin: 0 auto !important; }
+#panneau.reduit h2::after { color: var(--noir) !important; font: 700 15px/1 var(--police) !important; }
