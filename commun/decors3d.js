@@ -13,15 +13,15 @@ export function decors(h) {
   // ------------------------------------------------------------------
   // Matériaux et textures
   // ------------------------------------------------------------------
-  const ACIER = () => mat(0x8a96a6, { metalness: 0.65, roughness: 0.35 });
-  const ACIER_SOMBRE = () => mat(0x3a4250, { metalness: 0.6, roughness: 0.4 });
+  const ACIER = () => mat(0xaab6c8, { metalness: 0.25, roughness: 0.35 });
+  const ACIER_SOMBRE = () => mat(0x4d5c78, { metalness: 0.25, roughness: 0.4 });
   const BLANC = () => mat(0xe8eef2, { roughness: 0.4 });
   const VERRE = () => new THREE.MeshPhysicalMaterial({ color: 0xbfe8ff, transparent: true, opacity: 0.22, roughness: 0.05 });
   const CYAN = (i = 2) => lueur(0x4fd6ff, i);
   const FEUTRE = () => mat(0x1f6a3a, { roughness: 0.95 });
 
-  const brique = (base = '#6a2e22') => texture((ctx, T) => {
-    ctx.fillStyle = '#2a1a16'; ctx.fillRect(0, 0, T, T);
+  const brique = (base = '#a8503a') => texture((ctx, T) => {
+    ctx.fillStyle = '#6a3226'; ctx.fillRect(0, 0, T, T);
     const r = aleatoire(7);
     const hb = T / 8, lb = T / 4;
     for (let y = 0; y < 8; y++) {
@@ -46,9 +46,9 @@ export function decors(h) {
     for (let i = 0; i <= T; i += T / 8) { ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i, T); ctx.stroke(); ctx.beginPath(); ctx.moveTo(0, i); ctx.lineTo(T, i); ctx.stroke(); }
   });
   const asphalte = () => texture((ctx, T) => {
-    ctx.fillStyle = '#17181c'; ctx.fillRect(0, 0, T, T);
+    ctx.fillStyle = '#4a4468'; ctx.fillRect(0, 0, T, T);
     const r = aleatoire(3);
-    for (let i = 0; i < 900; i++) { const g = 20 + r() * 30; ctx.fillStyle = `rgb(${g},${g},${g + 4})`; ctx.fillRect(r() * T, r() * T, 2, 2); }
+    for (let i = 0; i < 260; i++) { const g = 66 + r() * 22; ctx.fillStyle = `rgb(${g},${g - 4},${g + 30})`; ctx.fillRect(r() * T, r() * T, 2, 2); }
   }, 256, [6, 6]);
 
   // ------------------------------------------------------------------
@@ -361,20 +361,20 @@ export function decors(h) {
     const rep = (t, n) => { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(Math.max(1, l * n), Math.max(1, p * n)); return t; };
     const m = (t, opts = {}) => new THREE.MeshStandardMaterial(Object.assign({ map: t, roughness: 0.5 }, opts));
     switch (id) {
-      case 'coursive': return m(rep(grille('#5a6472', '#3a4250'), 1.2), { metalness: 0.5, roughness: 0.4 });
-      case 'sas': return m(rep(carreaux('#4a525e', '#3e4652', 4), 1), { metalness: 0.5 });
-      case 'hydroponie': return m(rep(grille('#2e3a34', '#1e2a24'), 1), { metalness: 0.3 });
-      case 'passerelle': return m(rep(carreaux('#1a2438', '#141c2c', 4), 1), { metalness: 0.3, roughness: 0.3 });
+      case 'coursive': return m(rep(grille('#8b9ab6', '#74839e'), 1.2), { metalness: 0.15, roughness: 0.4 });
+      case 'sas': return m(rep(carreaux('#66728e', '#5a657e', 4), 1), { metalness: 0.15 });
+      case 'hydroponie': return m(rep(grille('#4a7460', '#3a5e4c'), 1), { metalness: 0.1 });
+      case 'passerelle': return m(rep(carreaux('#2f4678', '#283c68', 4), 1), { metalness: 0.1, roughness: 0.3 });
       case 'laboratoire': case 'infirmerie': return m(rep(carreaux('#e8eef2', '#d0d8e0', 6), 0.6), { roughness: 0.3 });
       case 'cantine': return m(rep(carreaux('#b8c0c8', '#a0a8b2', 6), 0.6), { roughness: 0.4 });
-      case 'reacteur': return m(rep(grille('#2a2f38', '#14181e'), 1.5), { metalness: 0.6, roughness: 0.4 });
-      case 'soute': return m(rep(carreaux('#5a5e62', '#4a4e52', 3), 1), { metalness: 0.5 });
-      case 'comptoir': return m(rep(carreaux('#1a1210', '#3a2418', 8), 0.5), { roughness: 0.3 });
-      case 'salle_de_jeu': return m(rep(carreaux('#3a0a10', '#2a060a', 6), 0.6), { roughness: 0.9 });
-      case 'arriere_salle': return m(rep(carreaux('#1a2a1e', '#142018', 6), 0.6), { roughness: 0.9 });
+      case 'reacteur': return m(rep(grille('#4a5674', '#343e58'), 1.5), { metalness: 0.2, roughness: 0.4 });
+      case 'soute': return m(rep(carreaux('#7d8aa4', '#6d7992', 3), 1), { metalness: 0.15 });
+      case 'comptoir': return m(rep(carreaux('#5a2a1e', '#8a4a2c', 8), 0.5), { roughness: 0.3 });
+      case 'salle_de_jeu': return m(rep(carreaux('#7a1a28', '#641420', 6), 0.6), { roughness: 0.9 });
+      case 'arriere_salle': return m(rep(carreaux('#2f5a3c', '#274c32', 6), 0.6), { roughness: 0.9 });
       case 'vestiaire': return m(rep(carreaux('#e8e2d4', '#1a1414', 10), 0.4), { roughness: 0.3 });
-      case 'cave_alcool': return m(rep(pierre('#4a4038'), 0.7), { roughness: 1 });
-      case 'ruelle': return m(rep(pierre('#3a3a40'), 1.1), { roughness: 0.6, metalness: 0.2 });
+      case 'cave_alcool': return m(rep(pierre('#54463c'), 0.7), { roughness: 1 });
+      case 'ruelle': return m(rep(pierre('#6a6880'), 1.1), { roughness: 0.6 });
       default: return null;
     }
   }
@@ -397,12 +397,13 @@ export function decors(h) {
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     scene.add(new THREE.Points(geo, new THREE.PointsMaterial({ color: 0xdfe8ff, size: 0.09, sizeAttenuation: true, fog: false })));
     // Planète et son atmosphère
-    const planete = new THREE.Mesh(new THREE.SphereGeometry(7, 40, 28), new THREE.MeshStandardMaterial({ color: 0x24507a, emissive: 0x0a2240, emissiveIntensity: 0.6, roughness: 0.9, fog: false }));
+    const planete = new THREE.Mesh(new THREE.SphereGeometry(7, 40, 28), new THREE.MeshStandardMaterial({ color: 0x3a86b8, emissive: 0x12406a, emissiveIntensity: 0.6, roughness: 0.9, fog: false }));
     planete.position.set(-24, -12, 6); scene.add(planete);
     const atmo = new THREE.Mesh(new THREE.SphereGeometry(7.4, 40, 28), new THREE.MeshBasicMaterial({ color: 0x4fd6ff, transparent: true, opacity: 0.12, side: THREE.BackSide, fog: false }));
     atmo.position.copy(planete.position); scene.add(atmo);
     // Coque sous la station, feux de position
-    scene.add(place(boite(largeur + 0.3, 0.1, profondeur + 0.3, ACIER_SOMBRE()), 0, -0.05, 0));
+    scene.add(place(new THREE.Mesh(h.boiteRonde(largeur + 0.7, 0.5, profondeur + 0.7, 0.24, 4), mat(0xdfe6f0, { roughness: 0.35 })), 0, -0.27, 0));
+    scene.add(place(new THREE.Mesh(h.boiteRonde(largeur + 0.76, 0.09, profondeur + 0.76, 0.045, 3), mat(0xf07c2e, { roughness: 0.4 })), 0, -0.27, 0));
     [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(([a, b]) => scene.add(place(sphere(0.03, lueur(a > 0 ? 0x3aff6a : 0xff3a3a, 2.4), 8), a * (largeur / 2 + 0.12), 0.02, b * (profondeur / 2 + 0.12))));
     // Panneaux solaires de part et d'autre
     [-1, 1].forEach((s) => {
@@ -422,15 +423,15 @@ export function decors(h) {
     const lx = largeur + 5, lz = profondeur + 5;
     scene.add(place(boite(lx + 4, 0.04, lz + 4, new THREE.MeshStandardMaterial({ map: asphalte(), roughness: 0.55, metalness: 0.25 })), 0, -0.02, 0));
     // Trottoir autour du bâtiment
-    scene.add(place(boite(largeur + 1.0, 0.03, profondeur + 1.0, mat(0x4a4a4e, { roughness: 0.9 })), 0, 0.015, 0));
+    scene.add(place(boite(largeur + 1.0, 0.03, profondeur + 1.0, mat(0x756b8c, { roughness: 0.85 })), 0, 0.015, 0));
     // Rue devant l'entrée, lignes jaunes
     const dz = entree && entree.sens === 'h' ? entree.dehors : 1;
     const zr = dz * (profondeur / 2 + 1.2);
     for (let k = -6; k <= 6; k++) scene.add(place(boite(0.3, 0.004, 0.04, mat(0xd8b030)), k * 0.6, 0.002, zr));
     // Immeubles voisins, fenêtres allumées au hasard
     const r = aleatoire(5);
-    const briques = [brique('#5a2a20'), brique('#4a3a30'), brique('#3a2a2a')];
-    const fen = lueur(0xffc46b, 1.4), fenEteinte = mat(0x101418, { roughness: 0.2 });
+    const briques = [brique('#a04a3c'), brique('#8a5a78'), brique('#5a5a94')];
+    const fen = lueur(0xffc46b, 1.4), fenEteinte = mat(0x3a3458, { roughness: 0.2 });
     const immeuble = (x, z, w, d, hh) => {
       const m = new THREE.MeshStandardMaterial({ map: briques[Math.floor(r() * 3)], roughness: 0.9 });
       scene.add(place(boite(w, hh, d, m), x, hh / 2, z));
@@ -453,7 +454,7 @@ export function decors(h) {
     lampe.position.set(0, 0.6, dz * (profondeur / 2 + 0.5)); scene.add(lampe);
     // Voiture d'époque garée devant
     const voiture = new THREE.Group();
-    const laque = mat(0x0a0a0c, { roughness: 0.2, metalness: 0.5 });
+    const laque = mat(0xb3262e, { roughness: 0.2, metalness: 0.1 });
     voiture.add(place(boite(0.5, 0.1, 0.2, laque), 0, 0.09, 0));
     voiture.add(place(boite(0.24, 0.09, 0.18, laque), -0.04, 0.18, 0));
     voiture.add(place(boite(0.2, 0.06, 0.182, new THREE.MeshStandardMaterial({ color: 0x1a2a3a, roughness: 0.1 })), -0.04, 0.19, 0));

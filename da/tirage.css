@@ -78,19 +78,21 @@ body .editeur-badge .eb-metiers button { min-height: 0; border: 0; border-radius
 body .editeur-badge .eb-metiers button[aria-pressed="true"] { background: var(--or); }
 body .editeur-badge .eb-note { font-size: 0.95rem; opacity: 1; }
 
-/* --- Le paquet cadeau : on le touche pour voir son tirage --- */
+/* --- Le paquet cadeau, au pied du sapin (icons/salon-noel.svg) : on le touche pour voir son tirage --- */
+.cadeau { width: 190px; max-width: 60vw; }
+.cadeau svg { display: block; width: 100%; overflow: visible; }
 .secret {
-  position: relative; display: grid; place-items: center; align-content: center; text-align: center; gap: 10px; min-height: 230px; padding: 24px 16px;
-  cursor: pointer; user-select: none; -webkit-user-select: none; color: var(--nuit);
-  background:
-    linear-gradient(90deg, transparent calc(50% - 17px), var(--or) calc(50% - 17px) calc(50% + 17px), transparent calc(50% + 17px)),
-    linear-gradient(transparent calc(50% - 17px), var(--or) calc(50% - 17px) calc(50% + 17px), transparent calc(50% + 17px)),
-    radial-gradient(circle, var(--neige) 0 3px, transparent 3.6px) 0 0 / 26px 26px, var(--rouge);
+  position: relative; display: grid; justify-items: center; align-content: end; text-align: center; gap: 9px; min-height: 380px; padding: 18px 12px 16px;
+  cursor: pointer; user-select: none; -webkit-user-select: none; color: var(--encre-jeu); border-radius: 22px;
+  background: #97333a url('../icons/salon-noel.svg') 50% 100% / auto 560px;
+  box-shadow: 0 0 0 5px var(--ivoire), 0 8px 0 5px #cdbb99, 0 22px 24px 0 rgba(15, 34, 56, 0.35); margin: 8px 5px 14px;
 }
 .secret .gros { font: 400 2.1rem/1 var(--titre); }
-.secret:not(.ouvert) > div { background: var(--neige); padding: 9px 14px 7px; }
-.secret:not(.ouvert) .gros { transform: rotate(-2deg); padding: 13px 18px 9px; }
-.secret.ouvert { cursor: default; background: var(--or); }
+.secret .cadeau { margin-bottom: 2px; }
+.secret:not(.ouvert) .cadeau { animation: respire 3.2s ease-in-out infinite; transform-origin: 50% 94%; }
+.secret:not(.ouvert) .gros { padding: 14px 20px 10px; border-radius: 16px; background: var(--ivoire); box-shadow: 0 5px 0 #cdbb99, var(--ombre-objet); }
+.secret:not(.ouvert) .petit { margin-top: 5px; padding: 5px 13px; border-radius: 99px; background: rgba(30, 22, 18, 0.9); color: var(--ivoire); font-size: 0.95rem; }
+.secret.ouvert { cursor: default; min-height: 0; padding: 20px 14px; background: var(--ivoire); box-shadow: 0 0 0 5px var(--or), 0 8px 0 5px #b97f16, 0 22px 24px 0 rgba(15, 34, 56, 0.35); }
 .secret.ouvert .gros { font-size: 3.4rem; }
 
 /* --- Révélation du soir --- */
@@ -98,27 +100,40 @@ body .editeur-badge .eb-note { font-size: 0.95rem; opacity: 1; }
 .paire { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 9px 0; border-top: 3px solid var(--nuit); }
 .paire .fleche { color: var(--alerte); }
 .scene, .decouverte {
-  position: fixed; inset: 0; display: grid; place-items: center; text-align: center; padding: 24px; color: var(--nuit);
-  background: radial-gradient(circle, rgba(15, 34, 56, 0.16) 0 2.6px, transparent 3px) 0 0 / 14px 14px, var(--rouge);
+  position: fixed; inset: 0; display: grid; justify-items: center; align-content: center; text-align: center; padding: 24px; color: var(--encre-jeu);
+  background: #97333a url('../icons/salon-noel.svg') 50% 100% / cover; overflow: hidden auto;
+}
+/* L'étiquette : un carton ivoire épais, comme une étiquette de cadeau */
+.scene .badges, .decouverte .etiquette {
+  padding: 20px 18px 18px; border-radius: 26px; background: var(--ivoire); box-shadow: 0 0 0 6px var(--or), 0 10px 0 6px #b97f16, 0 34px 34px 0 rgba(24, 6, 2, 0.6);
 }
 .scene { z-index: 99990; animation: entree 0.5s ease both; cursor: pointer; }
+.scene .cadeau { width: min(220px, 26vh); margin-bottom: -9px; z-index: 1; }
 .scene .qui { font-size: clamp(1.2rem, 5.5vw, 1.8rem); }
-.scene .nom { font: 400 clamp(4.4rem, 24vw, 9rem)/0.9 var(--titre); margin: 6px 0 16px; overflow-wrap: anywhere; }
-.scene .badges { display: grid; justify-items: center; gap: 14px; }
+.scene .nom { font: 400 clamp(4.4rem, 24vw, 9rem)/0.9 var(--titre); margin: 6px 0 12px; overflow-wrap: anywhere; color: #c92f2c; }
+.scene .badges { display: grid; justify-items: center; gap: 10px; max-width: 100%; }
 
 /* Découverte de son tirage : cadeau qui tremble, roulette des prénoms, puis le badge du receveur. */
 .decouverte { z-index: 99991; animation: entree 0.4s ease both; }
-.decouverte .etape { display: grid; justify-items: center; gap: 14px; width: min(360px, 100%); }
-.decouverte .cadeau { font-size: clamp(6rem, 34vw, 10rem); line-height: 1; animation: secoue 0.5s ease-in-out infinite; }
-.decouverte .cadeau.ouvre { animation: ouvre 0.55s ease-in forwards; }
+.decouverte .etape { display: grid; justify-items: center; gap: 14px; width: min(372px, 100%); }
+/* Le paquet attend sur le tapis */
+.decouverte:has(.cadeau) { align-content: end; padding-bottom: 8vh; }
+.decouverte .cadeau { position: relative; width: min(270px, 34vh); animation: secoue 0.5s ease-in-out infinite; transform-origin: 50% 94%; }
+.decouverte .cadeau.ouvre { animation: tasse 0.55s ease-out; }
+.decouverte .cadeau.ouvre .couvercle { animation: envol 0.55s cubic-bezier(.2, .7, .5, 1) forwards; transform-box: fill-box; transform-origin: 50% 100%; }
+.decouverte .cadeau.ouvre::after { content: ''; position: absolute; inset: -40% -40% 40%; background: radial-gradient(closest-side, #fff6d0, rgba(255, 214, 94, 0.75) 40%, transparent); animation: lueur 0.55s ease-out both; }
 .decouverte .legende { font-size: 1.25rem; }
-.decouverte .roulette { font: 400 clamp(3.6rem, 19vw, 5.6rem)/1 var(--titre); max-width: 100%; overflow-wrap: anywhere; padding: 16px 24px 10px; background: var(--neige); }
-.decouverte .roulette.trouve { background: var(--or); transform: rotate(-2deg); animation: pop 0.5s cubic-bezier(.2, 1.6, .4, 1); }
+.decouverte .etape:not(.etiquette) .legende { padding: 7px 17px; border-radius: 99px; background: rgba(30, 22, 18, 0.92); color: var(--ivoire); }
+.decouverte .roulette { font: 400 clamp(3.6rem, 19vw, 5.6rem)/1 var(--titre); max-width: 100%; overflow-wrap: anywhere; padding: 16px 24px 10px; border-radius: 22px; background: var(--ivoire); box-shadow: 0 0 0 5px var(--or), 0 9px 0 5px #b97f16, var(--ombre-objet); }
+.decouverte .roulette.trouve { padding: 4px 10px 0; background: none; box-shadow: none; color: #c92f2c; animation: pop 0.5s cubic-bezier(.2, 1.6, .4, 1); }
 .decouverte .badge-metier { animation: retourne 0.8s cubic-bezier(.2, .8, .2, 1) both; }
 .decouverte button { background: var(--nuit); color: var(--neige); }
+@keyframes respire { 0%, 86%, 100% { transform: none; } 89% { transform: rotate(-4deg); } 92% { transform: rotate(4deg); } 95% { transform: rotate(-2deg); } }
+@keyframes tasse { 30% { transform: scale(1.08, 0.88); } 60% { transform: scale(0.95, 1.07); } }
+@keyframes envol { to { transform: translate(60px, -190px) rotate(48deg); opacity: 0; } }
+@keyframes lueur { from { opacity: 0; transform: scale(0.3); } 50% { opacity: 1; } to { opacity: 0; transform: scale(1.5); } }
 @keyframes secoue { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(-9deg) scale(1.04); } 75% { transform: rotate(9deg) scale(1.04); } }
-@keyframes ouvre { to { transform: scale(2.4); opacity: 0; } }
-@keyframes pop { from { transform: rotate(-2deg) scale(0.6); } to { transform: rotate(-2deg) scale(1); } }
+@keyframes pop { from { transform: scale(0.6); } }
 @keyframes retourne { from { transform: perspective(700px) rotateY(90deg); opacity: 0; } to { transform: none; opacity: 1; } }
 @keyframes entree { from { opacity: 0; transform: scale(1.06); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }

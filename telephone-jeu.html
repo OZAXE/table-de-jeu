@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="icons/icon-180.png?v=3">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Archivo+Narrow:wght@700&family=League+Gothic&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Archivo+Narrow:wght@700&family=League+Gothic&family=Patrick+Hand&display=swap" rel="stylesheet">
 <style>
   /* L'identité de l'accueil (da/mur.css) : fond d'encre, papier, rose de la famille « Entre potes ». */
   :root {
@@ -146,9 +146,89 @@
   @keyframes monte { 0% { opacity: 0; transform: translateY(0) scale(0.6); } 15% { opacity: 1; transform: translateY(-30px) scale(1.1); }
     100% { opacity: 0; transform: translateY(-340px) scale(1); } }
   @media (prefers-reduced-motion: reduce) { * { animation-duration: 0.01ms !important; animation-delay: 0s !important; } }
+
+  /* --- L'univers : un carnet à spirale posé sur un bureau en bois, des feutres devant (patte commune : da/patte.css) --- */
+  :root {
+    --table: #8c5129; --table-sombre: #3c1d0d; --main: 'Patrick Hand', 'Comic Sans MS', cursive; --encre-douce: #6a5746;
+    --motif-table: repeating-linear-gradient(91deg, transparent 0 118px, rgba(45, 18, 4, 0.5) 118px 120px), repeating-linear-gradient(89.4deg, rgba(60, 25, 6, 0.14) 0 3px, transparent 3px 11px, rgba(255, 196, 130, 0.07) 11px 13px, transparent 13px 23px);
+  }
+  body.table-jeu { background: none; }
+  #rappel, main > #vue > .pale, .album-titre .pale { color: #f6dfc4; }
+  header a.retour { color: var(--ivoire); }
+  .carnet, .album {
+    position: relative; margin: 16px -4px 30px; padding: 0 7px 8px; border-radius: 16px; background: linear-gradient(#ff9fc6, #f27fb0);
+    box-shadow: 0 9px 0 #a83c70, 0 26px 26px -6px rgba(24, 8, 0, 0.75); clip-path: none;
+  }
+  .carnet > .page, .album > .contribution:first-child { padding-top: 30px; }
+  .carnet > .page, .contribution {
+    background: var(--papier); color: var(--encre-jeu); border: 0; border-radius: 11px; box-shadow: 0 3px 0 #d8c8ab, 0 5px 0 #f3ead8, 0 7px 0 #c9b795;
+  }
+  .carnet > .page { padding: 30px 13px 15px; margin-bottom: 7px; }
+  /* La spirale : des anneaux de métal à cheval sur la couverture et la page. */
+  .carnet::before, .album::before {
+    content: ''; position: absolute; z-index: 1; top: -11px; left: 20px; right: 20px; height: 34px; pointer-events: none;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='34'%3E%3Cdefs%3E%3ClinearGradient id='m' x2='1'%3E%3Cstop stop-color='%238d8a88'/%3E%3Cstop offset='.4' stop-color='%23fff'/%3E%3Cstop offset='1' stop-color='%23777370'/%3E%3C/linearGradient%3E%3C/defs%3E%3Ccircle cx='14' cy='28' r='4.6' fill='%233a2a22'/%3E%3Crect x='10.5' y='2' width='7' height='27' rx='3.5' fill='url(%23m)' stroke='%23504a46' stroke-width='.8'/%3E%3C/svg%3E") 50% 0 / 28px 34px space no-repeat;
+    background-repeat: space no-repeat;
+  }
+  .carnet .petit-titre, .carnet .pale { color: var(--encre-douce); }
+  .carnet .consigne .phrase { font: 400 1.75rem/1.08 var(--main); }
+  .carnet .minuteur { background: var(--encre-jeu); color: var(--ivoire); border: 0; border-radius: 99px; padding: 5px 12px; }
+  .carnet .minuteur.urgent { background: #d8321c; color: #fff; }
+  .carnet .toile { border-radius: 9px; box-shadow: 0 0 0 2px #e4d8c0; }
+  .carnet .encre { background: #e9dec8; border-radius: 3px; }
+  .carnet .encre span { background: #e2559a; }
+  .carnet input[type=text] { font: 400 1.5rem/1.2 var(--main); padding: 9px 4px 5px; background: transparent; border-bottom: 3px solid #b9d3ee; color: var(--encre-jeu); }
+  .carnet input[type=text]:focus { outline: 0; border-bottom-color: #e2559a; }
+  .carnet input::placeholder { color: #857260; opacity: 1; }
+  .carnet button.principal { border-radius: 13px; background: linear-gradient(#ffa9cc, #ff8fbd); color: var(--encre-jeu); box-shadow: 0 2px 0 rgba(255, 255, 255, 0.55) inset, 0 5px 0 #b8487d; margin-bottom: 5px; }
+  .carnet button.principal:active { transform: translateY(4px); box-shadow: 0 2px 0 rgba(255, 255, 255, 0.55) inset, 0 1px 0 #b8487d; }
+  .carnet button.petit { border-radius: 11px; background: #eaddc4; color: var(--encre-jeu); box-shadow: 0 4px 0 #bfae8d; }
+  /* Les feutres : capuchon à la couleur, corps ivoire ; celui qu'on tient remonte. */
+  .couleurs { gap: 4px; margin: 14px -4px 0; padding: 12px 4px 0; height: 76px; overflow: hidden; align-items: start; }
+  .pastille {
+    --c: #1d1d1f; aspect-ratio: auto; height: 86px; border: 0; border-radius: 13px 13px 0 0; transform: translateY(12px); transition: transform 0.15s ease;
+    background:
+      linear-gradient(90deg, rgba(0, 0, 0, 0.22), rgba(255, 255, 255, 0.5) 30%, transparent 52%, rgba(0, 0, 0, 0.26)),
+      linear-gradient(var(--c) 0 46px, #46382e 46px 48px, var(--ivoire) 48px 56px, var(--c) 56px 60px, var(--ivoire) 60px);
+  }
+  .pastille.actif { transform: translateY(-9px); box-shadow: 0 0 0 3px var(--encre-jeu); }
+  .carnet .outils { margin-top: 0; padding: 9px 8px 10px; position: relative; border-radius: 13px; background: #6d3d20; box-shadow: 0 2px 0 rgba(255, 220, 180, 0.35) inset, 0 5px 0 #40200e; }
+  .outil { height: 42px; padding: 0; border: 0; border-radius: 11px; background: var(--ivoire); color: var(--encre-jeu); box-shadow: 0 3px 0 #bfae8d; }
+  .outil .point { background: var(--encre-jeu); }
+  .outil.actif { background: #ffcf3a; box-shadow: 0 3px 0 #b97f00; }
+  /* Petit téléphone : le dessin et son bouton tiennent sans défiler */
+  @media (max-height: 760px) {
+    #rappel:empty { display: none; }
+    .carnet { margin-top: 12px; margin-bottom: 20px; }
+    .carnet > .page { padding: 26px 11px 9px; }
+    .carnet .consigne { margin-bottom: 6px; }
+    .carnet .consigne .phrase { font-size: 1.45rem; }
+    .couleurs { height: 50px; margin-top: 6px; padding-top: 10px; }
+    .carnet .outils { padding: 6px 8px 8px; }
+    .outil { height: 38px; }
+    .carnet button.large { padding: 12px 15px 9px; }
+  }
+  /* L'album : les pages dans leur couverture */
+  .album { display: grid; gap: 14px; padding-bottom: 14px; }
+  .contribution { margin: 0 0 14px; }
+  .album .contribution { margin: 0; }
+  .contribution .texte { font: 400 1.75rem/1.12 var(--main); }
+  .contribution .auteur { display: inline-flex; color: var(--ivoire); font-size: 0.92rem; }
+  .contribution .auteur.sans::before { display: none; }
+  .contribution .auteur.sans { padding-left: 13px; }
+  .contribution canvas { border-radius: 8px; box-shadow: 0 0 0 2px #e9dec8; }
+  .contribution.mon-vote { box-shadow: 0 0 0 5px #ffcf3a, 0 8px 0 4px #b97f00; }
+  .contribution.gagnant { box-shadow: 0 0 0 5px #3fbf77, 0 8px 0 4px #1d7a47; }
+  .contribution .voix { background: var(--encre-jeu); color: var(--ivoire); border-radius: 99px; }
+  .galerie { gap: 16px 12px; }
+  .galerie .contribution .auteur { max-width: 100%; font-size: 0.8rem; }
+  .album-titre h2 { color: var(--ivoire); }
+  .joueur { border-radius: 99px; background: rgba(30, 22, 18, 0.94); padding: 5px 13px 5px 6px; }
+  .joueur.pret { background: #1f6b41; color: #eafff2; }
 </style>
+<link rel="stylesheet" href="da/patte.css">
 </head>
-<body>
+<body class="table-jeu">
 <main>
   <header>
     <span class="logo" aria-hidden="true">🖍️</span>
@@ -393,7 +473,7 @@ function zoneDessin() {
     gomme.classList.toggle('actif', travail.gomme);
   };
   PALETTE.forEach((c, i) => couleurs.append(el('button', {
-    class: 'pastille', style: 'background:' + c, 'aria-label': 'Couleur ' + (i + 1),
+    class: 'pastille', style: '--c:' + c, 'aria-label': 'Couleur ' + (i + 1),
     onclick: () => { travail.couleur = i; travail.gomme = false; redessinerOutils(); },
   })));
   r.epaisseurs.forEach((ep, i) => {
@@ -605,7 +685,7 @@ function ecranSalle() {
   const carteJ = el('div', { class: 'carte' },
     el('h2', { text: 'Salle d’attente' }),
     el('div', { class: 'joueurs' }, n ? joueursSalon.map((nom, i) =>
-      el('span', { class: 'joueur' + (i === MOI ? ' moi' : ''), text: nom })) : el('span', { class: 'pale', text: 'En attente de joueurs…' })),
+      el('span', { class: 'joueur prenom j' + (i % 8 + 1) + (i === MOI ? ' moi' : ''), text: nom })) : el('span', { class: 'pale', text: 'En attente de joueurs…' })),
     el('p', { class: 'doux', text: 'Chacun écrit une phrase, puis les phrases circulent : on dessine ce qu’on lit, on décrit ce qu’on voit, sans jamais voir la phrase d’origine. À la fin, on découvre la dérive. De 3 à 8 joueurs.' }));
   vue.append(carteJ);
   if (MOI === null) return;
@@ -655,6 +735,8 @@ function majMinuteur() {
   m.classList.toggle('urgent', s <= 5);
 }
 
+// Une page du carnet à spirale.
+function carnet(...contenu) { return el('div', { class: 'carnet' }, el('div', { class: 'page' }, ...contenu)); }
 function ecranEtape() {
   if (!joue()) return ecranSpectateur();
   const envoye = (travail && travail.etape === etat.etape && travail.envoye) || etat.prets[MOI];
@@ -667,7 +749,7 @@ function ecranEtape() {
     champ.value = travail.texte;
     champ.addEventListener('input', () => { travail.texte = champ.value; travail.modifie = true; });
     champ.addEventListener('keydown', e => { if (e.key === 'Enter') valider(false); });
-    vue.append(el('div', { class: 'carte' },
+    vue.append(carnet(
       el('div', { class: 'consigne' }, el('div', { class: 'quoi' },
         el('div', { class: 'petit-titre', text: titre }),
         el('div', { class: 'phrase', text: 'Écris une phrase de départ' })), minuteurEl()),
@@ -682,7 +764,7 @@ function ecranEtape() {
     const modele = canevasLecture(traits);
     modele.className = 'toile lecture';
     modele.dataset.traits = JSON.stringify(traits);
-    vue.append(el('div', { class: 'carte' },
+    vue.append(carnet(
       el('div', { class: 'consigne' }, el('div', { class: 'quoi' },
         el('div', { class: 'petit-titre', text: titre + ' · mémorise' }),
         el('div', { class: 'phrase', text: 'Mémorise ce dessin !' })),
@@ -691,14 +773,14 @@ function ecranEtape() {
       el('p', { class: 'pale', text: 'Il va disparaître : tu devras le redessiner de mémoire.' })));
     majVision();
   } else if (travail.nature === 'dessin' && tache.copie) {
-    vue.append(el('div', { class: 'carte' },
+    vue.append(carnet(
       el('div', { class: 'consigne' }, el('div', { class: 'quoi' },
         el('div', { class: 'petit-titre', text: titre + ' · copie' }),
         el('div', { class: 'phrase', text: 'Redessine-le de mémoire' })), minuteurEl()),
       zoneDessin(),
       el('div', { style: 'margin-top:12px' }, el('button', { class: 'principal large', text: 'Valider ma copie', onclick: () => valider(false) }))));
   } else if (travail.nature === 'dessin') {
-    vue.append(el('div', { class: 'carte' },
+    vue.append(carnet(
       el('div', { class: 'consigne' }, el('div', { class: 'quoi' },
         el('div', { class: 'petit-titre', text: titre + ' · dessine' }),
         el('div', { class: 'phrase', text: tache.modele || '…' })), minuteurEl()),
@@ -713,7 +795,7 @@ function ecranEtape() {
     champ.value = travail.texte;
     champ.addEventListener('input', () => { travail.texte = champ.value; travail.modifie = true; });
     champ.addEventListener('keydown', e => { if (e.key === 'Enter') valider(false); });
-    vue.append(el('div', { class: 'carte' },
+    vue.append(carnet(
       el('div', { class: 'consigne' }, el('div', { class: 'quoi' },
         el('div', { class: 'petit-titre', text: titre }),
         el('div', { class: 'phrase', text: 'Décris ce dessin' })), minuteurEl()),
@@ -769,7 +851,7 @@ function ecranAttente() {
     el('p', { class: 'doux', text: `${prets} / ${etat.joueurs.length} prêts` }),
     minuteurEl()),
   el('div', { class: 'carte' }, el('div', { class: 'joueurs' }, etat.joueurs.map((n, i) =>
-    el('span', { class: 'joueur' + (etat.prets[i] ? ' pret' : '') + (etat.partis[i] ? ' parti' : '') + (i === MOI ? ' moi' : ''),
+    el('span', { class: 'joueur prenom j' + (i % 8 + 1) + (etat.prets[i] ? ' pret' : '') + (etat.partis[i] ? ' parti' : '') + (i === MOI ? ' moi' : ''),
       text: (etat.prets[i] ? '✓ ' : '') + n })))));
   majMinuteur();
 }
@@ -809,7 +891,7 @@ function carteContribution(c, opts = {}) {
   if (opts.monVote) classes.push('mon-vote');
   if (opts.gagnant) classes.push('gagnant');
   const carte = el('div', { class: classes.join(' ') }, corps,
-    el('div', { class: 'auteur', text: (c.type === 'dessin' ? '✏️ ' : '💬 ') + nomJ(c.auteur) }));
+    el('div', { class: 'auteur prenom ' + (c.auteur === null ? 'sans' : 'j' + (c.auteur % 8 + 1)), text: (c.type === 'dessin' ? '✏️ ' : '💬 ') + nomJ(c.auteur) }));
   if (opts.voix !== undefined) carte.append(el('span', { class: 'voix', text: opts.voix + ' voix' }));
   if (opts.onclick) carte.addEventListener('click', opts.onclick);
   return carte;
@@ -832,7 +914,7 @@ function ecranRevelation() {
     el('span', { class: 'pale', text: `${r.album + 1} / ${r.nb_albums}` })));
 
   const resultat = phase === 'resultat_album' ? etat.resultat : null;
-  const liste = el('div');
+  const liste = el('div', { class: 'album' });
   contribs.forEach((c, k) => {
     const opts = { nouvelle: phase === 'revelation' && k === contribs.length - 1 };
     if (phase === 'vote_album' && joue()) {
