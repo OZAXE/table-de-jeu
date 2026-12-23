@@ -1,103 +1,94 @@
 // =====================================================================
-// Thème « Pub » (Le Juste Pinte) : un soir de quiz dans un pub à
-// l'anglaise. Murs vert bouteille au-dessus d'une boiserie, parquet sombre,
-// grand tableau noir où la question s'écrit à la craie, comptoir et
-// étagère de bouteilles, cible de fléchettes, guirlande d'ampoules, lampe
-// en laiton au-dessus d'une table ronde en chêne. Le centre de la table
-// reste libre : la réglette des réponses s'y pose.
+// Thème « Pub » (Le Juste Pinte, Pichenette FC) : un soir de quiz dans un
+// vieux pub anglais. Murs vert bouteille et boiserie, cheminée en brique où
+// brûle un feu, banquettes en cuir capitonné, grand tableau noir où la
+// question s'écrit à la craie, tapis rouge, comptoir, cible de fléchettes,
+// table ronde en chêne au bord épais. Le centre de la table reste libre : la
+// réglette des réponses s'y pose. Les lumières viennent de da/patte.js.
 //
 // Version légère : pas de reflets calculés, moins de bouteilles et
 // d'ampoules, pas de scintillement.
 // =====================================================================
 import * as THREE from 'three';
+import { boite } from '../patte.js';
 import {
-  aleatoire, texture, mat, lueur, grain, planches, veinage, ambiance, ombreAuSol, dessinerEtiquetteTheme, quandPolices,
+  aleatoire, texture, mat, lueur, grain, ambiance, ombreAuSol, quandPolices, mate, coudre,
 } from './outils.js';
 
-export const FOND = 0x0d1410;
+export const FOND = 0x16241c;
 export const POLICE_TITRE = "'Bree Serif', Georgia, serif";
 export const POLICE_TEXTE = "Outfit, 'Segoe UI', system-ui, sans-serif";
 export const POLICE_CRAIE = "'Caveat Brush', 'Comic Sans MS', cursive";
 export const quandPolicesPub = (fn) => quandPolices(['48px "Bree Serif"', '48px "Caveat Brush"', '700 48px Outfit'], fn);
 
 export function preparerAmbiancePub(renderer, scene, { leger = false } = {}) {
-  ambiance(renderer, scene, { fond: FOND, ciel: 0x3a4a3a, sol: 0x140c06, intensite: 0.5, leger });
+  ambiance(renderer, scene, { fond: FOND, ciel: 0x3a4a3a, sol: 0x140c06, intensite: 0, leger });
 }
 
-// --- Table ronde de pub : chêne verni, cerclage laiton, pied en fonte ---
+// Bois clair en lames droites, avec quelques veines : lisible sans être chargé.
+const lames = (base, nb, graine) => (ctx, L, H) => {
+  const r = aleatoire(graine), pas = H / nb;
+  for (let k = 0; k < nb; k++) {
+    ctx.fillStyle = '#' + new THREE.Color(base).multiplyScalar(0.88 + r() * 0.2).getHexString();
+    ctx.fillRect(0, k * pas, L, pas + 1);
+    ctx.strokeStyle = 'rgba(70,30,8,0.13)'; ctx.lineWidth = 2;
+    for (let v = 0; v < 4; v++) {
+      const y = (k + 0.15 + r() * 0.7) * pas, a = 1 + r() * 4, o = r() * 6;
+      ctx.beginPath(); for (let x = 0; x <= L; x += 16) ctx.lineTo(x, y + Math.sin(x / L * 5 + o) * a); ctx.stroke();
+    }
+    ctx.fillStyle = 'rgba(60,24,6,0.42)'; ctx.fillRect(0, k * pas - 1.5, L, 3);
+  }
+};
+
+// --- Table ronde de pub : lames de chêne miel, bord épais arrondi, jonc de laiton ---
 export function creerTablePub(rayon, { rayonFeutre = rayon - 0.22, leger = false } = {}) {
   const groupe = new THREE.Group();
-  const chene = texture(veinage('#5a3a1e', 12), 512);
-  const plateau = new THREE.Mesh(new THREE.CylinderGeometry(rayon, rayon * 0.98, 0.08, 96),
-    mat(0xffffff, { map: chene, roughness: 0.32, metalness: 0.05 }));
+  const V = (x, y) => new THREE.Vector2(x, y);
+  const plateau = new THREE.Mesh(new THREE.CylinderGeometry(rayon - 0.04, rayon - 0.04, 0.08, 96),
+    mat(0x8a4a22, { roughness: 0.35 }));
   plateau.position.y = -0.04;
   plateau.receiveShadow = true;
-  // Plateau intérieur un peu plus clair et usé (des années de pintes posées).
-  const interieur = new THREE.Mesh(new THREE.CylinderGeometry(rayonFeutre, rayonFeutre, 0.01, 96), mat(0xffffff, {
-    roughness: 0.4,
-    map: texture((ctx, L) => {
-      veinage('#6b4626', 13)(ctx, L, L);
-      const r = aleatoire(21);
-      for (let k = 0; k < 14; k++) {
-        ctx.strokeStyle = `rgba(40,22,10,${0.08 + r() * 0.1})`; ctx.lineWidth = 3 + r() * 3;
-        ctx.beginPath(); ctx.arc(r() * L, r() * L, 16 + r() * 10, 0, Math.PI * (1.2 + r() * 0.8)); ctx.stroke();
-      }
-    }, 512),
+  const chant = new THREE.Mesh(new THREE.LatheGeometry([V(rayon - 0.3, -0.16), V(rayon, -0.16), V(rayon + 0.08, -0.12), V(rayon + 0.11, -0.04), V(rayon + 0.08, 0.03), V(rayon, 0.05), V(rayon - 0.06, 0.035), V(rayon - 0.07, 0)], 96),
+    mat(0x7a3d1a, { roughness: 0.3 }));
+  chant.receiveShadow = true; chant.castShadow = !leger;
+  const interieur = new THREE.Mesh(new THREE.CylinderGeometry(rayonFeutre, rayonFeutre, 0.01, 96), mate(0xffffff, {
+    map: texture(lames('#a9652f', 9, 13), 1024),
   }));
   interieur.position.y = 0.005;
+  interieur.rotation.y = Math.PI / 2;
   interieur.receiveShadow = true;
-  const cerclage = new THREE.Mesh(new THREE.TorusGeometry(rayon - 0.01, 0.035, 10, 128),
-    mat(0xc9a25a, { metalness: 0.9, roughness: 0.28 }));
-  cerclage.rotation.x = Math.PI / 2;
-  const fonte = mat(0x1b1a18, { metalness: 0.6, roughness: 0.5 });
-  const pied = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.12, 1.12, 16), fonte);
-  pied.position.y = -0.6;
-  groupe.add(plateau, interieur, cerclage, pied, ombreAuSol(rayon * 1.35, -1.2));
-  for (let k = 0; k < (leger ? 3 : 4); k++) {
-    const a = k / 4 * Math.PI * 2 + Math.PI / 4;
-    const patte = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.05, 0.1), fonte);
-    patte.position.set(Math.cos(a) * 0.32, -1.17, Math.sin(a) * 0.32);
-    patte.rotation.y = -a;
-    groupe.add(patte);
-  }
+  const laiton = mat(0xe0b050, { metalness: 0.7, roughness: 0.3 });
+  const jonc = new THREE.Mesh(new THREE.TorusGeometry(rayonFeutre, 0.016, 8, 128), laiton);
+  jonc.rotation.x = Math.PI / 2; jonc.position.y = 0.008;
+  const fonte = mat(0x2a2622, { metalness: 0.5, roughness: 0.5 });
+  const pied = new THREE.Mesh(new THREE.LatheGeometry([V(0, 0), V(0.75, 0), V(0.7, 0.07), V(0.2, 0.18), V(0.11, 0.45), V(0.15, 0.58), V(0.1, 0.9), V(0.34, 1.08), V(0, 1.08)], 28), fonte);
+  pied.position.y = -1.2;
+  groupe.add(plateau, chant, interieur, jonc, pied, ombreAuSol(rayon * 1.35, -1.185));
   return { groupe, feutre: interieur };
 }
 
-// --- Chaise de pub : bois tourné, assise en cuir vert capitonné ---
-let MAT_BOIS = null, MAT_CUIR = null;
-export function creerChaisePub(dir, rayon = 2.42, solY = -1.2) {
-  if (!MAT_BOIS) { MAT_BOIS = mat(0x3e2614, { roughness: 0.55 }); MAT_CUIR = mat(0x1f4a32, { roughness: 0.45 }); }
+// --- Chaise de pub : assise ronde rembourrée en cuir vert, dossier en arceau ---
+let CHAISE = null;
+function modeleChaise() {
+  const h = 0.72, bois = mat(0x7a3d1a, { roughness: 0.35 }), cuir = mat(0x23704a, { roughness: 0.42 });
   const c = new THREE.Group();
-  const h = 0.72;
-  const assise = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.24, 0.07, 24), MAT_CUIR);
-  assise.position.y = h;
-  c.add(assise);
-  for (const [x, z] of [[-0.17, -0.17], [0.17, -0.17], [-0.17, 0.17], [0.17, 0.17]]) {
-    const p = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.016, h, 8), MAT_BOIS);
-    p.position.set(x, h / 2, z);
-    c.add(p);
-  }
-  // Dossier en arceau
-  const arceau = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.022, 8, 24, Math.PI), MAT_BOIS);
-  arceau.position.set(0, h + 0.18, 0.2);
-  c.add(arceau);
-  for (const x of [-0.08, 0, 0.08]) {
-    const b = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.36, 6), MAT_BOIS);
-    b.position.set(x, h + 0.2, 0.2);
-    c.add(b);
-  }
+  const piece = (geo, m, x, y, z) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); c.add(o); return o; };
+  piece(new THREE.SphereGeometry(0.3, 28, 14), cuir, 0, h + 0.03, 0).scale.y = 0.26;
+  piece(new THREE.TorusGeometry(0.29, 0.034, 10, 32), bois, 0, h, 0).rotation.x = Math.PI / 2;
+  const pied = new THREE.CylinderGeometry(0.034, 0.024, h, 12);
+  for (const x of [-0.19, 0.19]) for (const z of [-0.19, 0.19]) piece(pied, bois, x, h / 2, z);
+  piece(new THREE.TorusGeometry(0.26, 0.034, 10, 28, Math.PI), bois, 0, h + 0.28, 0.22);
+  for (const x of [-0.26, 0.26]) piece(new THREE.CylinderGeometry(0.032, 0.032, 0.26, 12), bois, x, h + 0.15, 0.22);
+  for (const x of [-0.12, 0, 0.12]) piece(new THREE.CylinderGeometry(0.018, 0.018, 0.46, 8), bois, x, h + 0.27, 0.22);
+  return coudre(c);
+}
+export function creerChaisePub(dir, rayon = 2.42, solY = -1.2) {
+  if (!CHAISE) CHAISE = modeleChaise();
+  const c = new THREE.Group();
+  CHAISE.forEach(({ geometrie, materiau }) => c.add(new THREE.Mesh(geometrie, materiau)));
   c.position.set(dir.x * rayon, solY, dir.z * rayon);
   c.rotation.y = Math.atan2(dir.x, dir.z);
   return c;
-}
-
-// --- Étiquettes : plaque de laiton, lettres gravées vert bouteille ---
-export function dessinerEtiquettePub(ctx, texte, etat) {
-  dessinerEtiquetteTheme(ctx, texte, etat, {
-    police: POLICE_TEXTE, graisse: 700, rayon: 0.18,
-    fond: ['#f1d58c', '#c9a25a'], fondActif: ['#3fae6a', '#1f6b3e'],
-    bord: 'rgba(80,55,20,0.8)', bordActif: '#e8ffe8', texte: '#1b2a1e', texteActif: '#ffffff',
-  });
 }
 
 // Coupe une phrase en lignes qui tiennent dans une largeur.
@@ -119,29 +110,48 @@ export function creerDecorPub(scene, { nom = '', solY = -1.2, leger = false } = 
   const r = aleatoire(57);
   const Z_MUR = -6.2;
 
-  // Parquet sombre.
-  const sol = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), mat(0xffffff, {
-    roughness: 0.55, map: texture(planches('#3a2414', { nb: 8, graine: 4, usure: 0.3 }), 512, 512, [8, 8]),
+  // Parquet de noyer, et un grand tapis rouge sous la table.
+  const sol = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), mate(0xffffff, {
+    map: texture(lames('#8f5630', 8, 4), 1024, 1024, [9, 9]),
   }));
   sol.rotation.x = -Math.PI / 2;
   sol.position.y = solY;
-  decor.add(sol);
+  sol.receiveShadow = true;
+  const tapis = new THREE.Mesh(new THREE.CircleGeometry(3.5, 80), mate(0xffffff, {
+    map: texture((ctx, L) => {
+      const c = L / 2, anneau = (rayonA, l, coul) => { ctx.strokeStyle = coul; ctx.lineWidth = l; ctx.beginPath(); ctx.arc(c, c, rayonA * c, 0, Math.PI * 2); ctx.stroke(); };
+      grain('#9c2a2a', { intensite: 0.05, graine: 8, nb: 5000 })(ctx, L, L);
+      anneau(0.95, L * 0.05, '#1f4d38'); anneau(0.905, L * 0.008, '#e0b050'); anneau(0.985, L * 0.012, '#e0b050');
+      // Une couronne de losanges dorés, seul motif du tapis.
+      ctx.fillStyle = '#e0b050';
+      for (let k = 0; k < 28; k++) {
+        ctx.save(); ctx.translate(c, c); ctx.rotate(k / 28 * Math.PI * 2); ctx.translate(0, -0.83 * c); ctx.rotate(Math.PI / 4);
+        ctx.fillRect(-L * 0.009, -L * 0.009, L * 0.018, L * 0.018); ctx.restore();
+      }
+    }, 1024),
+  }));
+  tapis.rotation.x = -Math.PI / 2;
+  tapis.position.y = solY + 0.008;
+  tapis.receiveShadow = true;
+  // Dessinés en dernier : ce que la table cache n'est pas calculé pour rien.
+  tapis.renderOrder = 1; sol.renderOrder = 2;
+  decor.add(sol, tapis);
 
-  // Murs vert bouteille, boiserie en bas, frise laiton.
+  // Murs vert bouteille, boiserie en panneaux, frise laiton.
   const murTex = texture((ctx, L, H) => {
-    grain('#1d3a2a', { intensite: 0.05, graine: 7, nb: 4000 })(ctx, L, H);
-    // Papier peint à rayures discrètes
-    for (let x = 0; x < L; x += 32) { ctx.fillStyle = 'rgba(255,255,255,0.025)'; ctx.fillRect(x, 0, 12, H * 0.62); }
-    ctx.save(); ctx.translate(0, H * 0.62);
-    planches('#4a2c16', { nb: 10, vertical: true, graine: 9, usure: 0.2 })(ctx, L, H * 0.38);
-    ctx.restore();
-    ctx.fillStyle = '#c9a25a'; ctx.fillRect(0, H * 0.615, L, 6);
-  }, 512, 512, [4, 1]);
-  const mur = new THREE.Mesh(new THREE.PlaneGeometry(26, 7.5), mat(0xffffff, { map: murTex, roughness: 0.85 }));
+    grain('#2f6a4c', { intensite: 0.04, graine: 7, nb: 3000 })(ctx, L, H);
+    ctx.fillStyle = '#7d4422'; ctx.fillRect(0, H * 0.62, L, H * 0.38);
+    for (let x = 0; x < L; x += 128) {
+      ctx.fillStyle = '#5e3016'; ctx.fillRect(x + 14, H * 0.67, 100, H * 0.27);
+      ctx.fillStyle = '#8f5129'; ctx.fillRect(x + 20, H * 0.682, 88, H * 0.246);
+    }
+    ctx.fillStyle = '#e0b050'; ctx.fillRect(0, H * 0.612, L, 7);
+  }, 512, 512, [5, 1]);
+  const mur = new THREE.Mesh(new THREE.PlaneGeometry(26, 7.5), mate(0xffffff, { map: murTex }));
   mur.position.set(0, solY + 3.75, Z_MUR);
   decor.add(mur);
   for (const cote of [-1, 1]) {
-    const lat = new THREE.Mesh(new THREE.PlaneGeometry(16, 7.5), mat(0xffffff, { map: murTex, roughness: 0.85 }));
+    const lat = new THREE.Mesh(new THREE.PlaneGeometry(16, 7.5), mate(0xffffff, { map: murTex }));
     lat.rotation.y = -cote * Math.PI / 2;
     lat.position.set(cote * 9, solY + 3.75, -1);
     decor.add(lat);
@@ -186,22 +196,84 @@ export function creerDecorPub(scene, { nom = '', solY = -1.2, leger = false } = 
   };
   dessinerArdoise();
   quandPolicesPub(dessinerArdoise);
-  const cadreBois = mat(0x4a2c16, { roughness: 0.6 });
+  const cadreBois = mat(0x8a4a22, { roughness: 0.4 });
   const ardoise = new THREE.Mesh(new THREE.BoxGeometry(5.6, 3.15, 0.08),
     [cadreBois, cadreBois, cadreBois, cadreBois, mat(0xffffff, { map: ardTex, roughness: 0.95 }), cadreBois]);
   ardoise.position.set(0, solY + 3.35, Z_MUR + 0.06);
-  const rebord = new THREE.Mesh(new THREE.BoxGeometry(5.8, 0.08, 0.2), cadreBois);
+  const rebord = new THREE.Mesh(boite(5.9, 0.12, 0.24, 0.05), cadreBois);
   rebord.position.set(0, solY + 1.74, Z_MUR + 0.14);
   decor.add(ardoise, rebord);
 
+  // Moulure du tableau.
+  for (const [l, h, x, y] of [[5.9, 0.16, 0, 1.6], [0.16, 3.3, -2.84, 0], [0.16, 3.3, 2.84, 0]]) {
+    const m = new THREE.Mesh(boite(l, h, 0.18, 0.06), cadreBois);
+    m.position.set(x, solY + 3.35 + y, Z_MUR + 0.12);
+    decor.add(m);
+  }
+
+  // La cheminée, sous le tableau : brique, manteau de chêne, feu de bûches.
+  const foyer = new THREE.Group();
+  const brique = mate(0xffffff, { map: texture((ctx, L, H) => {
+    const rr = aleatoire(17);
+    ctx.fillStyle = '#c9a184'; ctx.fillRect(0, 0, L, H);
+    for (let j = 0; j < 8; j++) for (let i = -1; i < 4; i++) {
+      ctx.fillStyle = '#' + new THREE.Color('#a8492c').multiplyScalar(0.85 + rr() * 0.3).getHexString();
+      ctx.beginPath(); ctx.roundRect((i + (j % 2) / 2) * L / 4 + 3, j * H / 8 + 3, L / 4 - 6, H / 8 - 6, 5); ctx.fill();
+    }
+  }, 256) });
+  for (const x of [-0.95, 0.95]) { const j = new THREE.Mesh(new THREE.BoxGeometry(0.6, 1.45, 0.8), brique); j.position.set(x, 0.725, 0); foyer.add(j); }
+  const linteau = new THREE.Mesh(boite(1.5, 0.4, 0.78, 0.04), mat(0x9c4429, { roughness: 0.8 })); linteau.position.set(0, 1.25, 0);
+  const manteau = new THREE.Mesh(boite(2.9, 0.17, 1.0, 0.07), cadreBois); manteau.position.set(0, 1.52, 0.04);
+  const atre = new THREE.Mesh(boite(2.9, 0.1, 1.5, 0.05), mat(0x6d6a64, { roughness: 0.7 })); atre.position.set(0, 0.05, 0.35);
+  const flammes = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 1.05), new THREE.MeshBasicMaterial({ map: texture((ctx, L, H) => {
+    const g = ctx.createRadialGradient(L / 2, H, 10, L / 2, H, H);
+    g.addColorStop(0, '#ff9a2a'); g.addColorStop(0.5, '#a8340c'); g.addColorStop(1, '#3a120a');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, L, H);
+    const flamme = (x, l, h, coul) => { ctx.fillStyle = coul; ctx.beginPath(); ctx.moveTo(x - l, H); ctx.quadraticCurveTo(x - l * 1.1, H - h * 0.5, x, H - h); ctx.quadraticCurveTo(x + l * 1.1, H - h * 0.5, x + l, H); ctx.fill(); };
+    for (const [x, l, h] of [[0.25, 0.13, 0.5], [0.42, 0.16, 0.78], [0.62, 0.16, 0.66], [0.78, 0.12, 0.44]]) { flamme(x * L, l * L, h * H, '#ff7a1a'); flamme(x * L, l * L * 0.68, h * H * 0.72, '#ffb52e'); flamme(x * L, l * L * 0.36, h * H * 0.45, '#fff0a8'); }
+  }, 256) }));
+  flammes.position.set(0, 0.6, 0.12);
+  foyer.add(linteau, manteau, atre, flammes);
+  const buche = new THREE.CylinderGeometry(0.09, 0.09, 1.0, 12), ecorce = mat(0x5a2f16, { roughness: 0.9 });
+  for (const [y, z, a] of [[0.19, 0.3, 0.12], [0.19, 0.48, -0.1], [0.33, 0.38, 0.05]]) { const b = new THREE.Mesh(buche, ecorce); b.rotation.set(0, a, Math.PI / 2); b.position.set(0, y, z); foyer.add(b); }
+  foyer.position.set(0, solY, Z_MUR + 0.45);
+  decor.add(foyer);
+  // Lueur du feu sur le parquet : une image, pas une lumière de plus.
+  const reflet = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 2.4), new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, map: texture((ctx, L) => {
+    const g = ctx.createRadialGradient(L / 2, 0, 4, L / 2, 0, L * 0.9);
+    g.addColorStop(0, 'rgba(255,140,40,0.55)'); g.addColorStop(0.5, 'rgba(255,110,30,0.16)'); g.addColorStop(1, 'rgba(255,90,20,0)');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, L, L);
+  }, 128) }));
+  reflet.rotation.x = -Math.PI / 2; reflet.position.set(0, solY + 0.012, Z_MUR + 2.6);
+  decor.add(reflet);
+
+  // Banquettes en cuir capitonné, de chaque côté du feu.
+  const cuir = mat(0x23704a, { roughness: 0.4 }), clou = mat(0xe0b050, { metalness: 0.7, roughness: 0.3 });
+  const boutons = [], banquettes = new THREE.Group();
+  for (const cote of [-1, 1]) {
+    const banc = new THREE.Group();
+    const dossier = new THREE.Mesh(boite(2.5, 1.05, 0.34, 0.16, 5), cuir); dossier.position.set(0, 0.72, -0.24);
+    const base = new THREE.Mesh(boite(2.5, 0.34, 0.95, 0.1, 4), cuir); base.position.set(0, 0.26, 0.1);
+    banc.add(dossier, base);
+    for (const x of [-0.6, 0.6]) { const coussin = new THREE.Mesh(boite(1.16, 0.22, 0.85, 0.1, 4), cuir); coussin.position.set(x, 0.5, 0.16); banc.add(coussin); }
+    for (const x of [-1.28, 1.28]) { const bras = new THREE.Mesh(boite(0.3, 0.72, 1.05, 0.14, 5), cuir); bras.position.set(x, 0.42, 0.1); banc.add(bras); }
+    banc.position.set(cote * 3.05, solY, Z_MUR + 0.6);
+    banquettes.add(banc);
+    for (let k = 0; k < 7; k++) for (let j = 0; j < 2; j++) boutons.push([cote * 3.05 - 1.02 + k * 0.34, solY + 0.82 + j * 0.24, Z_MUR + 0.54]);
+  }
+  coudre(banquettes).forEach(({ geometrie, materiau }) => decor.add(new THREE.Mesh(geometrie, materiau)));
+  const capiton = new THREE.InstancedMesh(new THREE.SphereGeometry(0.026, 8, 6), clou, boutons.length);
+  boutons.forEach((b, k) => capiton.setMatrixAt(k, new THREE.Matrix4().makeTranslation(...b)));
+  decor.add(capiton);
+
   // Comptoir à gauche, étagère de bouteilles au-dessus.
   const comptoir = new THREE.Group();
-  const bois = mat(0xffffff, { map: texture(planches('#5a341a', { nb: 6, vertical: true, graine: 5 }), 256), roughness: 0.5 });
-  const caisse = new THREE.Mesh(new THREE.BoxGeometry(3.6, 1.15, 0.8), bois);
+  const bois = mat(0x7d4422, { roughness: 0.4 });
+  const caisse = new THREE.Mesh(boite(3.6, 1.15, 0.8, 0.06), bois);
   caisse.position.y = 0.575;
-  const dessus = new THREE.Mesh(new THREE.BoxGeometry(3.8, 0.08, 0.95), mat(0x2a170a, { roughness: 0.25, metalness: 0.1 }));
+  const dessus = new THREE.Mesh(boite(3.8, 0.12, 0.95, 0.05), mat(0x5e3016, { roughness: 0.25 }));
   dessus.position.y = 1.19;
-  const barre = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 3.6, 8), mat(0xc9a25a, { metalness: 0.9, roughness: 0.25 }));
+  const barre = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 3.6, 8), mat(0xe0b050, { metalness: 0.9, roughness: 0.25 }));
   barre.rotation.z = Math.PI / 2; barre.position.set(0, 0.2, 0.48);
   comptoir.add(caisse, dessus, barre);
   // Tireuses
@@ -212,10 +284,10 @@ export function creerDecorPub(scene, { nom = '', solY = -1.2, leger = false } = 
     pommeau.position.set(-0.6 + k * 0.4, 1.7, 0.1);
     comptoir.add(t, pommeau);
   }
-  comptoir.position.set(-5.4, solY, Z_MUR + 1.6);
+  comptoir.position.set(-6.7, solY, Z_MUR + 1.6);
   decor.add(comptoir);
   const etagere = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.06, 0.3), cadreBois);
-  etagere.position.set(-5.4, solY + 2.6, Z_MUR + 0.18);
+  etagere.position.set(-6.7, solY + 2.6, Z_MUR + 0.18);
   const etagere2 = etagere.clone(); etagere2.position.y = solY + 3.3;
   decor.add(etagere, etagere2);
   const couleursBouteilles = [0x1f5a2a, 0x6b3a12, 0x8a6a1a, 0x2a3a5a, 0x5a1a1a, 0xc9c3a8];
@@ -226,7 +298,7 @@ export function creerDecorPub(scene, { nom = '', solY = -1.2, leger = false } = 
       const coul = couleursBouteilles[Math.floor(r() * couleursBouteilles.length)];
       const verre = new THREE.MeshStandardMaterial({ color: coul, roughness: 0.15, metalness: 0.1, transparent: true, opacity: 0.85 });
       const b = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.055, h, 12), verre);
-      b.position.set(-6.9 + k * (3.0 / nb) + 0.1, y + h / 2, Z_MUR + 0.2);
+      b.position.set(-8.2 + k * (3.0 / nb) + 0.1, y + h / 2, Z_MUR + 0.2);
       const col = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.03, 0.12, 8), verre);
       col.position.set(b.position.x, y + h + 0.06, Z_MUR + 0.2);
       decor.add(b, col);
@@ -254,7 +326,7 @@ export function creerDecorPub(scene, { nom = '', solY = -1.2, leger = false } = 
   cible.position.set(5.2, solY + 2.9, Z_MUR + 0.08);
   decor.add(cible);
   for (const [dx, dy] of [[0.08, 0.1], [-0.15, -0.05], [0.02, -0.22]]) {
-    const f = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.012, 0.22, 6), mat(0xc9a25a, { metalness: 0.8, roughness: 0.3 }));
+    const f = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.012, 0.22, 6), mat(0xe0b050, { metalness: 0.8, roughness: 0.3 }));
     f.rotation.x = Math.PI / 2;
     f.position.set(5.2 + dx, solY + 2.9 + dy, Z_MUR + 0.2);
     decor.add(f);
@@ -290,19 +362,16 @@ export function creerDecorPub(scene, { nom = '', solY = -1.2, leger = false } = 
   // Lampe de pub en laiton au-dessus de la table.
   const lampe = new THREE.Group();
   const abat = new THREE.Mesh(new THREE.ConeGeometry(0.42, 0.3, 32, 1, true),
-    new THREE.MeshStandardMaterial({ color: 0x1f4a32, metalness: 0.4, roughness: 0.45, side: THREE.DoubleSide }));
-  const anneau = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.02, 8, 32), mat(0xc9a25a, { metalness: 0.9, roughness: 0.25 }));
+    new THREE.MeshStandardMaterial({ color: 0x23704a, roughness: 0.4, side: THREE.DoubleSide }));
+  const anneau = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.02, 8, 32), mat(0xe0b050, { metalness: 0.9, roughness: 0.25 }));
   anneau.rotation.x = Math.PI / 2; anneau.position.y = -0.15;
   const ampoule = new THREE.Mesh(new THREE.SphereGeometry(0.08, 12, 10), lueur(0xfff0cc, 2.4));
   ampoule.position.y = -0.1;
-  const chaine = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 2, 6), mat(0xc9a25a, { metalness: 0.9, roughness: 0.3 }));
+  const chaine = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 2, 6), mat(0xe0b050, { metalness: 0.9, roughness: 0.3 }));
   chaine.position.y = 1.15;
   lampe.add(abat, anneau, ampoule, chaine);
   lampe.position.set(0, 3.0, -0.3);
   decor.add(lampe);
-  const lumiere = new THREE.PointLight(0xffe2b0, 2.2, 8, 1.6);
-  lumiere.position.set(0, 2.75, -0.3);
-  decor.add(lumiere);
 
   scene.add(decor);
 
@@ -314,7 +383,9 @@ export function creerDecorPub(scene, { nom = '', solY = -1.2, leger = false } = 
   function animer(t) {
     if (leger) return;
     ampoules.forEach((a, k) => { a.material.color.setScalar(1.8 + Math.sin(t * 1.3 + k * 1.7) * 0.25); a.material.color.multiply(new THREE.Color(0xffc870)); });
-    lumiere.intensity = 2.2 * (1 + Math.sin(t * 23) * 0.008);
+    const feu = 1 + Math.sin(t * 9) * 0.05 + Math.sin(t * 23) * 0.04;
+    flammes.material.color.setScalar(feu); flammes.scale.y = 0.97 + feu * 0.03;
+    reflet.material.opacity = 0.85 * feu;
   }
-  return { decor, animer, lumiere, ecrireArdoise };
+  return { decor, animer, ecrireArdoise };
 }
