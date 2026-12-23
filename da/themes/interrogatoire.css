@@ -83,3 +83,6 @@ input[type="text"] { background: rgba(10, 8, 5, 0.6) !important; border: 1px sol
 @media (max-width: 760px), (pointer: coarse) {
   #panneau { border-radius: 6px 6px 0 0 !important; border-width: 1px 0 0 0 !important; }
 }
+
+/* La pièce est éclairée jusqu'aux bords : voile de contour plus léger. */
+#vignette { background: radial-gradient(ellipse at 50% 45%, rgba(0,0,0,0) 62%, rgba(8,10,14,0.45) 100%) !important; }

@@ -356,14 +356,15 @@
 import * as THREE from 'three';
 import {
   preparerAmbiance, lisser as lisserScene, creerDecorBar, dessinerEtiquette as dessinerPastille,
-  quandPoliceChargee, creerSousVerre, creerTableRonde, POLICE,
+  quandPoliceChargee, creerTableRonde, POLICE,
 } from './da/bar-moderne.js';
 import { modeLeger, optionsRendu, reglerRendu, surveillerFluidite } from './da/qualite.js';
+import { eclairer, pinte, sousBock, remplir, prenom } from './da/patte.js';
 import { suivreZoneLibre } from './da/cadrage.js';
 import { creerSalon } from './commun/salon.js';
 import {
   FOND as FOND_SALOON, POLICE_TEXTE, POLICE_TITRE, preparerAmbianceSaloon, creerTableSaloon,
-  creerDecorSaloon, dessinerEtiquetteSaloon, quandPolicesSaloon, creerChaiseSaloon,
+  creerDecorSaloon, quandPolicesSaloon, creerChaiseSaloon, LUMIERE,
 } from './da/themes/saloon.js';
 
 // Version légère (interrupteur de l'accueil) : même saloon, moins de détails.
@@ -475,20 +476,8 @@ function redimensionner() {
 window.addEventListener('resize', redimensionner);
 window.addEventListener('orientationchange', redimensionner);
 
-scene.add(new THREE.AmbientLight(0x3a2018, 1.0));
-const keyLight = new THREE.DirectionalLight(0xffd6a8, 3.0);
-keyLight.position.set(0.8, 3.4, 1.2);
-keyLight.target.position.set(0, 0.3, 0);
-keyLight.castShadow = !LEGER;
-keyLight.shadow.mapSize.set(1024, 1024);
-keyLight.shadow.camera.left = -3.4;
-keyLight.shadow.camera.right = 3.4;
-keyLight.shadow.camera.top = 3.4;
-keyLight.shadow.camera.bottom = -3.4;
-keyLight.shadow.camera.near = 0.5;
-keyLight.shadow.camera.far = 9;
-scene.add(keyLight, keyLight.target);
 preparerAmbianceSaloon(renderer, scene, { leger: LEGER });
+eclairer(scene, { echelle: R_TABLE, leger: LEGER, ...LUMIERE });
 
 // =====================================================================
 // TABLE ET TAPIS
@@ -680,17 +669,15 @@ function viderDefausse() {
 // =====================================================================
 // ÉTIQUETTES (sprites) — toujours face caméra
 // =====================================================================
-function dessinerEtiquette(ctx, texte, actif, absent) {
-  dessinerEtiquetteSaloon(ctx, texte, { actif, absent });
-}
 
-function creerEtiquette(texte) {
+function creerEtiquette(texte, couleur) {
   const c = document.createElement('canvas');
   c.width = 512; c.height = 128;
-  dessinerEtiquette(c.getContext('2d'), texte, false, false);
+  prenom(c.getContext('2d'), texte, { couleur, police: POLICE_TEXTE });
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
-  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false }));
+  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false, fog: false, toneMapped: false }));
+  sprite.userData.couleur = couleur;
   sprite.renderOrder = 10;
   sprite.scale.set(0.9, 0.225, 1);
   return sprite;
@@ -698,8 +685,7 @@ function creerEtiquette(texte) {
 
 function majEtiquette(sprite, texte, actif, absent) {
   sprite.userData.dernier = [texte, actif, absent];
-  const c = sprite.material.map.image;
-  dessinerEtiquette(c.getContext('2d'), texte, actif, absent);
+  prenom(sprite.material.map.image.getContext('2d'), texte, { actif, absent, couleur: sprite.userData.couleur, police: POLICE_TEXTE });
   sprite.material.map.needsUpdate = true;
 }
 // Redessine les étiquettes une fois la police de l'accueil chargée.
@@ -718,7 +704,7 @@ function creerIcone(dessiner, taille) {
   dessiner(c.getContext('2d'));
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
-  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false }));
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, fog: false, toneMapped: false }));
   sp.scale.set(taille, taille, 1);
   sp.renderOrder = 8;
   return sp;
@@ -818,41 +804,8 @@ scene.add(spriteScie);
 // prénoms, jamais « celui de gauche ».
 // =====================================================================
 // Huit couleurs : une par joueur jusqu'à 8.
-const COULEURS = [0x4a7ec2, 0xc25a4a, 0x5aa86a, 0xb58ac2, 0xc2a44a, 0x4ab0b5, 0xd9823a, 0xd46a9e];
+const COULEURS = [0x2f7fe0, 0xe2483a, 0x2fae5c, 0xa45ce0, 0xf0b81e, 0x18b3b8, 0xf47c20, 0xee5fa2];
 const sieges = [];
-
-function creerChope() {
-  const g = new THREE.Group();
-  const verre = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.12, 0.105, 0.3, 40, 1, true),
-    new THREE.MeshPhysicalMaterial({ color: 0xe6f3f8, roughness: 0.08, metalness: 0, side: THREE.DoubleSide, transparent: true, opacity: 0.32, clearcoat: 1, clearcoatRoughness: 0.05 })
-  );
-  verre.position.y = 0.15;
-  const fond = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.105, 0.105, 0.014, 40),
-    new THREE.MeshPhysicalMaterial({ color: 0xdfeef7, roughness: 0.22, transparent: true, opacity: 0.55 })
-  );
-  fond.position.y = 0.007;
-  // La bière : on ne la déplace pas, on l'étire par le bas (scale.y).
-  const biere = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.107, 0.099, 1, 40),
-    new THREE.MeshPhysicalMaterial({ color: 0xe0961c, roughness: 0.18, emissive: 0x6a3a05, emissiveIntensity: 0.25 })
-  );
-  biere.castShadow = true;
-  const mousse = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.109, 0.109, 0.028, 40),
-    new THREE.MeshStandardMaterial({ color: 0xfaf3e4, roughness: 0.75 })
-  );
-  const anse = new THREE.Mesh(
-    new THREE.TorusGeometry(0.06, 0.014, 14, 32, Math.PI),
-    new THREE.MeshPhysicalMaterial({ color: 0xdfeef7, roughness: 0.25, transparent: true, opacity: 0.5 })
-  );
-  anse.rotation.z = -Math.PI / 2;
-  anse.position.set(0.12, 0.15, 0);
-  g.add(fond, verre, biere, mousse, anse);
-  g.userData = { biere, mousse };
-  return g;
-}
 
 function dirSiege(i, n) {
   // Un spectateur (index hors table) regarde depuis le siège 0.
@@ -873,13 +826,15 @@ function creerSieges(noms) {
     // Pas de personnage : le joueur, c'est sa chope, posée sur un sous-verre
     // à sa couleur (allumé à son tour, rouge quand on peut le viser), avec
     // son prénom au-dessus. Le sous-verre porte la zone de clic pour viser.
-    const chope = creerChope();
+    const chope = pinte();
+    chope.scale.setScalar(1.15);
+    chope.rotation.y = -0.5;
     chope.position.copy(dir).multiplyScalar(R_CHOPE).addScaledVector(cote, -0.34);
-    const avatar = creerSousVerre(COULEURS[i % COULEURS.length]);
+    const avatar = sousBock(COULEURS[i % COULEURS.length]);
     avatar.position.set(chope.position.x, 0, chope.position.z);
-    chope.position.y = 0.014;
+    chope.position.y = 0.021;
 
-    const etiquette = creerEtiquette(noms[i]);
+    const etiquette = creerEtiquette(noms[i], COULEURS[i % COULEURS.length]);
     etiquette.position.set(chope.position.x, 0.62, chope.position.z);
 
     const objet = creerIcone(() => {}, 0.34);
@@ -908,21 +863,11 @@ function creerSieges(noms) {
       niveau: 0, objectif: 0,
       cleObjet: '',
     });
+    dessinerChope(sieges[sieges.length - 1]);
   }
 }
 
-function dessinerChope(s) {
-  const h = Math.max(0.001, s.niveau * 0.27);
-  const biere = s.chope.userData.biere;
-  const mousse = s.chope.userData.mousse;
-  biere.scale.y = h;
-  biere.position.y = 0.012 + h / 2;
-  mousse.position.y = 0.012 + h + 0.012;
-  mousse.visible = s.niveau > 0.02;
-  // Plus la chope se remplit, plus elle vire au rouge.
-  const t = Math.min(1, s.niveau);
-  biere.material.color.setRGB(0.82 + t * 0.18, 0.55 - t * 0.35, 0.12 - t * 0.1);
-}
+function dessinerChope(s) { remplir(s.chope, s.niveau, { fond: 0.55, rouge: true }); }
 
 function niveauGorgees(g) { return Math.min(1, g / VERRE_PLEIN); }
 
