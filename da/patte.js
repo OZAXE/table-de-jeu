@@ -11,6 +11,7 @@
 // =====================================================================
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { coiffer } from './fetes3d.js';
 
 export const IVOIRE = '#fbf3e2', ENCRE = '#241c18';
 const hex = (c) => '#' + new THREE.Color(c).getHexString();
@@ -90,6 +91,7 @@ export function pinte() {
   [[0.06, 0.275, 0.04, 0.045], [-0.045, 0.278, 0.05, 0.05], [-0.01, 0.28, -0.055, 0.05]].forEach(([a, b, c, r]) => {
     const bulle = new THREE.Mesh(G.bulle, G.mMousse); bulle.position.set(a, b, c); bulle.scale.set(r, r * 0.8, r); mousse.add(bulle);
   });
+  coiffer(mousse, { y: 0.262, rayon: 0.078, x: -0.02 });   // pendant les fêtes seulement
   Object.assign(g.userData, { biere, mousse });
   return g;
 }
@@ -136,6 +138,7 @@ export function pion(couleur) {
   const corps = new THREE.Mesh(P.corps, m), col = new THREE.Mesh(P.col, matiere(IVOIRE, { roughness: 0.4 })), tete = new THREE.Mesh(P.tete, m);
   tete.position.y = 0.385;
   g.add(corps, col, tete);
+  coiffer(g, { y: 0.425, rayon: 0.108, couleur });   // pendant les fêtes seulement
   g.traverse(o => { if (o.isMesh) o.castShadow = true; });
   g.add(ombreContact(0.24, 0.5));
   return g;

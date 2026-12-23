@@ -10,6 +10,7 @@
 // =====================================================================
 import * as THREE from 'three';
 import { boite, eclairer, pinte, sousBock } from '../patte.js';
+import { EN_FETE, contour, guirlande } from '../fetes3d.js';
 import { fusionner, mobile } from '../../commun/fusion3d.js';
 import { metal, surface } from '../metal.js';
 import { aleatoire, texture, mat, lueur, veinage, planches, ambiance } from './outils.js';
@@ -43,6 +44,8 @@ export function creerTableRoyaumes(bornes, { leger = false } = {}) {
     poser(boite(0.05, 0.05, H + 0.24, 0.02), M.or, s * (L / 2 + 0.1), 0.0, 0);
     for (const t of [-1, 1]) poser(boite(0.36, 0.2, 0.36, 0.06), M.or, s * (L / 2 + 0.13), -0.07, t * (H / 2 + 0.13));
   }
+  // Pendant les fêtes : une guirlande autour du plateau.
+  if (EN_FETE) g.add(guirlande(contour(bornes.l + 0.42, bornes.h + 0.42, -0.06), { epaisseur: 0.07, ecart: 0.5, ferme: true, leger }));
   for (const s of [-1, 1]) for (const t of [-1, 1]) poser(new THREE.CylinderGeometry(0.2, 0.15, 0.95, 20), M.pied, s * (L / 2 + 0.7), -0.8, t * (H / 2 + 0.7));
   return g;
 }

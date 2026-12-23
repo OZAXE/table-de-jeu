@@ -17,6 +17,7 @@ import * as THREE from 'three';
 import { aleatoire, texture, mat, lueur, veinage, grain, planches, ambiance, ombreAuSol, quandPolices } from './outils.js';
 import { boite as boiteRonde, eclairer, ombreContact, pinte, sousBock } from '../patte.js';
 import { fusionner, mobile } from '../../commun/fusion3d.js';
+import { EN_FETE } from '../fetes3d.js';
 
 export const FOND_NUIT = 0x14214a;
 export const FOND_JOUR = 0x9cc4dc;
@@ -233,7 +234,7 @@ export function creerDecorVeillee(scene, { nom = '', solY = -1.2, leger = false 
 
   // Sol : une pelouse au clair de lune et la place pavée du hameau.
   const sol = new THREE.Mesh(new THREE.CircleGeometry(30, 64), new THREE.MeshLambertMaterial({
-    map: texture(grain('#4f8f58', { intensite: 0.05, graine: 9, nb: 5000 }), 512, 512, [12, 12]),
+    map: texture(grain(EN_FETE ? '#dbe7f6' : '#4f8f58', { intensite: EN_FETE ? 0.03 : 0.05, graine: 9, nb: 5000 }), 512, 512, [12, 12]),
   }));
   sol.rotation.x = -Math.PI / 2;
   sol.position.y = solY;
@@ -264,6 +265,7 @@ export function creerDecorVeillee(scene, { nom = '', solY = -1.2, leger = false 
 
   // Forêt de sapins tout ronds, en trois étages (géométries partagées).
   const matsSapin = [mat(0x1f6a56, { roughness: 0.9 }), mat(0x2a7d5c, { roughness: 0.9 }), mat(0x1b5a5c, { roughness: 0.9 })];
+  const matNeige = mat(0xeaf2fc, { roughness: 0.9 });   // le hameau est sous la neige pendant les fêtes
   const matTronc = mat(0x6a3f26, { roughness: 1 });
   const geoEtage = tour([[0, 0], [0.8, 0], [0.92, 0.07], [0.88, 0.2], [0.5, 0.78], [0.16, 1.2], [0, 1.28]], leger ? 8 : 11);
   const geoTronc = new THREE.CylinderGeometry(0.14, 0.18, 0.7, 8);
@@ -279,7 +281,7 @@ export function creerDecorVeillee(scene, { nom = '', solY = -1.2, leger = false 
     tronc.position.y = 0.35;
     arbre.add(tronc);
     [[1, 0.5], [0.76, 1.25], [0.52, 1.95]].forEach(([e, y]) => {
-      const c = new THREE.Mesh(geoEtage, matsSapin[k % 3]);
+      const c = new THREE.Mesh(geoEtage, EN_FETE && e !== 0.76 ? matNeige : matsSapin[k % 3]);
       c.scale.set(e, e * 0.95, e);
       c.position.y = y;
       arbre.add(c);
@@ -302,7 +304,7 @@ export function creerDecorVeillee(scene, { nom = '', solY = -1.2, leger = false 
     murs.position.y = H / 2;
     const profil = new THREE.Shape();
     profil.moveTo(-P / 2 - 0.12, 0); profil.lineTo(0, 1.15); profil.lineTo(P / 2 + 0.12, 0); profil.lineTo(-P / 2 - 0.12, 0);
-    const toit = new THREE.Mesh(new THREE.ExtrudeGeometry(profil, { depth: L + 0.1, bevelEnabled: true, bevelSize: 0.13, bevelThickness: 0.13, bevelSegments: 4 }), matsToit[teinte]);
+    const toit = new THREE.Mesh(new THREE.ExtrudeGeometry(profil, { depth: L + 0.1, bevelEnabled: true, bevelSize: 0.13, bevelThickness: 0.13, bevelSegments: 4 }), EN_FETE ? [matsToit[teinte], matNeige] : matsToit[teinte]);
     toit.rotation.y = Math.PI / 2;
     toit.position.set(-(L + 0.1) / 2, H + 0.08, 0);
     const cheminee = new THREE.Mesh(boite(0.34, 0.9, 0.34, 0.08), mat(0x9a8f9c));
@@ -341,7 +343,7 @@ export function creerDecorVeillee(scene, { nom = '', solY = -1.2, leger = false 
   for (let k = 0; k < (leger ? 9 : 18); k++) {
     const a = k / 18 * Math.PI * 2 + 0.17, d = 4.75 + r() * 0.5, x = Math.sin(a) * d, z = Math.cos(a) * d;
     if (Math.abs(x) < 2.4 && z < 0 || z > 3.4) continue;
-    const b = new THREE.Mesh(geoBuisson, matsSapin[1 + k % 2]);
+    const b = new THREE.Mesh(geoBuisson, EN_FETE && k % 3 ? matNeige : matsSapin[1 + k % 2]);
     b.scale.set(1 + r() * 0.5, 0.75 + r() * 0.35, 1);
     pose(b, x, solY + 0.18, z);
   }

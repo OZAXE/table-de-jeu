@@ -141,6 +141,12 @@ button.plateau-choix .pd { font-size: 13px; }
   .reactions button { font-size: 20px !important; }
 }
 
+/* --- Pendant les fêtes (commun/fete.js) : la neige de l'accueil tient sur le bord des panneaux --- */
+.fete-nouvelan { --neige: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 16' preserveAspectRatio='none'%3E%3Cpath fill='%23f7fbff' d='M0 0V8q8 7 18 4t17 0q10 7 22 2t20-2q9 5 18 2t25-6V0z'/%3E%3C/svg%3E"); }
+.fete-nouvelan :is(#panneau, .modale) {
+  background: var(--neige) 0 0 / 120px 15px repeat-x, var(--dechirure) 0 12px / 260px 12px repeat-x, linear-gradient(var(--c) 23px, var(--noir) 23px) !important;
+}
+
 /* --- Picopoly : son panneau était un carnet clair, ses textes passent au clair --- */
 :root[data-famille] #panneau { --encre: var(--papier); --doux: var(--texte-doux); --accent-fonce: var(--c); --trait: var(--bord); }
 #panneau .reduire { top: 28px; padding: 7px 9px 5px; min-height: 0; }

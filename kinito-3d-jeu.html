@@ -338,6 +338,7 @@ import {
 } from './da/bar-moderne.js';
 import { modeLeger, optionsRendu, reglerRendu, surveillerFluidite } from './da/qualite.js';
 import { eclairer, pinte, sousBock, de as creerDePatte, prenom, ombreContact } from './da/patte.js';
+import { animerFetes, decorerFetes } from './da/fetes3d.js';
 import { suivreZoneLibre } from './da/cadrage.js';
 import { creerSalon } from './commun/salon.js';
 import {
@@ -485,6 +486,8 @@ scene.add(table);
 const SOL_Y = -1.2;
 
 const decor = creerDecorBistrot(scene, { nom: 'Kinito', solY: SOL_Y, leger: LEGER });
+// Pendant les fêtes : guirlande autour de la table, sapin et cadeaux dans la salle.
+decorerFetes(scene, { table: R_TABLE, solY: SOL_Y, leger: LEGER });
 
 // =====================================================================
 // ANNONCE FLOTTANTE — au-dessus du centre de la table, vue par tous.
@@ -1835,6 +1838,7 @@ function animer() {
   camera.position.lerp(camObjectifPos, CAM_VITESSE);
   camCibleActuelle.lerp(camObjectifCible, CAM_VITESSE);
   decor.animer(clock.elapsedTime);
+  animerFetes(clock.elapsedTime);
   // Plus la caméra recule, plus les prénoms grossissent (lisibles sans se toucher).
   const recul = THREE.MathUtils.clamp(camera.position.distanceTo(camCibleActuelle) / 6.2, 1, 1.4);
   sieges.forEach(st => { if (st.etiquette) st.etiquette.scale.set(1.0 * recul, 0.25 * recul, 1); });

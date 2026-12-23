@@ -337,6 +337,7 @@ import {
 import { modeLeger, optionsRendu, reglerRendu, surveillerFluidite } from './da/qualite.js';
 import { eclairer, pinte, remplir, sousBock, pion as pionPatte, prenom, ombreContact, boite } from './da/patte.js';
 import { metal } from './da/metal.js';
+import { animerFetes, decorerFetes } from './da/fetes3d.js';
 import { suivreZoneLibre } from './da/cadrage.js';
 import { creerSalon } from './commun/salon.js';
 import {
@@ -473,6 +474,8 @@ scene.add(lisere);
 const SOL_Y = -1.2;
 
 const decor = creerDecorBrasserie(scene, { nom: 'BeerBattle', solY: SOL_Y, leger: LEGER });
+// Pendant les fêtes : guirlande autour de la table, sapin et cadeaux dans la salle.
+decorerFetes(scene, { table: R_TABLE, leger: LEGER });
 
 // =====================================================================
 // REPÈRE DU PLATEAU
@@ -2664,6 +2667,7 @@ function animer() {
   camera.position.lerp(camObjectifPos, CAM_VITESSE);
   camCibleActuelle.lerp(camObjectifCible, CAM_VITESSE);
   decor.animer(clock.elapsedTime);
+  animerFetes(clock.elapsedTime);
   // Plus la caméra recule, plus les prénoms grossissent (lisibles sans se toucher).
   const recul = THREE.MathUtils.clamp(camera.position.distanceTo(camCibleActuelle) / 6.2, 1, 1.4);
   verres.forEach(v => { if (v.etiquette && v.etiquette.userData.echelle0) v.etiquette.scale.copy(v.etiquette.userData.echelle0).multiplyScalar(recul); else if (v.etiquette) v.etiquette.userData.echelle0 = v.etiquette.scale.clone(); });
