@@ -83,9 +83,9 @@ export function creerMonde(THREE, idPlateau, cases, { leger = false } = {}) {
   const nb = (n) => Math.round(n * (leger ? 0.5 : 1));
 
   const P = {
-    port: { herbe: [0x74c43e, 0x5cb246], sable: 0xf9dc94, roche: [0xe09a5c, 0xc67a44], fond: 0x7fe0dc, ecume: 0xffffff, chemin: 0xf6e2b4, eau: 0x22b4d8, ciel: 0x7fd4ee, brume: 0xa8e4f2, lumiere: 0xfff0d0, force: 0.42, hemi: [0xd6f0ff, 0xe0c890, 0.95], collines: 0.8, cote: 0.62 },
-    ville: { herbe: [0x5a5aa8, 0x6a5cae], sable: 0x5a5aa8, roche: [0x7a4a86, 0x5f3c78], fond: 0x2a3a80, ecume: 0x8fb4ff, chemin: 0xf0cf96, eau: 0x3a62b8, ciel: 0x1c2460, brume: 0x26307a, lumiere: 0xffdcb0, force: 0.4, hemi: [0x9aa4e8, 0x5a3a7a, 1.15], collines: 0.16, cote: 0.7 },
-    volcan: { herbe: [0x8a5272, 0x9c5c68], sable: 0xc4584a, roche: [0x6e3a5e, 0x54294c], fond: 0x7a2418, ecume: 0xffc84a, chemin: 0xf0c890, eau: 0xffffff, ciel: 0x4a1c3a, brume: 0x7a2c38, lumiere: 0xffd0a0, force: 0.45, hemi: [0xb890c0, 0xff7a3a, 0.82], collines: 0.95, cote: 0.6 },
+    port: { herbe: [0x74c43e, 0x5cb246], sable: 0xf9dc94, roche: [0xe09a5c, 0xc67a44], fond: 0x7fe0dc, ecume: 0xffffff, chemin: 0xf6e2b4, eau: 0x22b4d8, ciel: 0x7fd4ee, brume: 0xa8e4f2, lumiere: 0xfff0d0, force: 0.42, hemi: [0xd6f0ff, 0xe0c890, 0.66], collines: 0.8, cote: 0.62 },
+    ville: { herbe: [0x5a5aa8, 0x6a5cae], sable: 0x5a5aa8, roche: [0x7a4a86, 0x5f3c78], fond: 0x2a3a80, ecume: 0x8fb4ff, chemin: 0xf0cf96, eau: 0x3a62b8, ciel: 0x1c2460, brume: 0x26307a, lumiere: 0xffdcb0, force: 0.4, hemi: [0x9aa4e8, 0x5a3a7a, 0.9], collines: 0.16, cote: 0.7 },
+    volcan: { herbe: [0x7e4a6c, 0x8c5264], sable: 0xc4584a, roche: [0x6e3a5e, 0x54294c], fond: 0x7a2418, ecume: 0xffc84a, chemin: 0xf0c890, eau: 0xffffff, ciel: 0x4a1c3a, brume: 0x7a2c38, lumiere: 0xffd0a0, force: 0.45, hemi: [0xb890c0, 0xff7a3a, 0.62], collines: 0.95, cote: 0.6 },
   }[theme];
   const NIVEAU = theme === 'volcan' ? -0.05 : -0.06;   // la mer, l'eau du port de nuit, la lave
 
