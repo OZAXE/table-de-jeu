@@ -350,6 +350,42 @@
     return true;
   }
 
+  // Le signal « à toi » : deux notes fabriquées par le navigateur (aucun fichier
+  // à charger). Un téléphone n'accepte le son qu'après un toucher : on prépare
+  // donc la sortie audio au premier, et on la rouvre aux suivants (un iPhone la
+  // coupe quand l'écran s'éteint).
+  let audio = null;
+  function preparerSon() {
+    const Audio = window.AudioContext || window.webkitAudioContext;
+    if (!Audio) return;
+    try {
+      if (!audio) audio = new Audio();
+      if (audio.state !== 'running') { const p = audio.resume(); if (p) p.catch(() => { /* refusé : au prochain toucher */ }); }
+    } catch (e) { audio = null; /* pas de son : l'annonce reste */ }
+  }
+  ['touchend', 'click', 'keydown'].forEach((t) => document.addEventListener(t, preparerSon, { capture: true, passive: true }));
+
+  function sonnerTour() {
+    try { if (navigator.vibrate) navigator.vibrate([140, 70, 140]); } catch (e) { /* pas de vibreur */ }
+    if (!audio || audio.state !== 'running') return false;
+    try {
+      [[659.3, 0], [987.8, 0.16]].forEach(([frequence, debut]) => {
+        const t = audio.currentTime + debut;
+        const note = audio.createOscillator(), volume = audio.createGain();
+        note.type = 'triangle';
+        note.frequency.value = frequence;
+        volume.gain.setValueAtTime(0.0001, t);
+        volume.gain.exponentialRampToValueAtTime(0.5, t + 0.02);
+        volume.gain.exponentialRampToValueAtTime(0.0001, t + 0.45);
+        note.connect(volume);
+        volume.connect(audio.destination);
+        note.start(t);
+        note.stop(t + 0.5);
+      });
+      return true;
+    } catch (e) { return false; }
+  }
+
   let annonceCourante = null, minuteurAnnonce = null;
   function annonce(gros, petit, { couleur = '#f4f1ea', duree = 1.8, flash = false, vibrer = null } = {}) {
     stylesResultat();
@@ -423,6 +459,7 @@
     // --- Écrans communs : résultat de manche / partie, annonce d'un coup ---
     ecranResultat,
     annonce,
+    sonnerTour,
 
     // --- Prénom ---
     propre,
