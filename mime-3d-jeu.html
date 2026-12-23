@@ -173,12 +173,12 @@
     .modale h2 { font-size: 19px; }
     .modale p, .modale ul { font-size: 14px; }
   }
-  /* Téléphone couché : le panneau prend la droite, le bandeau se centre dans la place qui reste. */
-  @media (max-height: 460px) and (orientation: landscape) { #bandeau { left: 28vw; } }
   @media (max-height: 460px) {
     #joueurs { top: 80px; }
     #panneau { max-height: 78vh; padding: 8px 10px; }
   }
+  /* Téléphone couché : le panneau prend la droite, le bandeau se centre dans la place qui reste, les équipes dessous. */
+  @media (max-height: 460px) and (orientation: landscape) { #bandeau { left: 28vw; } #joueurs { top: 112px; } }
 
   /* Grande annonce pour toute la table (manche, fin du tour) */
   .annonce-mm { position: fixed; left: calc(var(--zone-gauche, 0px) + 8px); right: calc(var(--zone-droite, 0px) + 8px); top: calc(var(--haut-libre, 14vh) + 6px); z-index: 60; text-align: center; pointer-events: none; }
@@ -566,6 +566,8 @@ function appliquerEtat(etat) {
   const avant = etatCourant;
   enPartie = true;
   etatCourant = etat;
+  // Rejouer reprend le réglage de la partie finie, même sur une page rechargée.
+  if (!motsChoisis && etat.phase === 'fin' && MOTS.includes(etat.nb_mots)) motsChoisis = etat.nb_mots;
   echeanceLocale = etat.delai === null || etat.delai === undefined ? null : Date.now() + etat.delai * 1000;
   if (etat.phase !== 'tour' || etat.joueur !== MOI) monMot = null;
 
