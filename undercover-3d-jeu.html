@@ -238,6 +238,7 @@
       <li><span class="accent">Indices</span> : chacun son tour, donne un indice sur ton mot (un mot ou une courte phrase), puis touche « J'ai donné mon indice ». Assez clair pour tes alliés, assez flou pour Mr White.</li>
       <li><span class="accent">Débat et vote</span> : discutez à voix haute, et chacun vote pour éliminer quelqu'un. Ton vote reste secret jusqu'au dépouillement, et tu peux le changer. Quand tout le monde a voté, il reste 5 secondes pour changer d'avis ; « +1 min » rallonge le débat, deux fois au plus.</li>
       <li>Le plus désigné est éliminé et <span class="accent">son rôle est révélé</span>. Un éliminé peut encore débattre, mais ne vote plus.</li>
+      <li>Chaque éliminé <span class="accent">parie en secret sur le prochain à sortir</span>. Bon : il donne 1 gorgée à qui il veut. Faux : il la boit.</li>
       <li><span class="accent">Égalité</span> : les ex aequo redonnent un indice, puis on revote entre eux. Nouvelle égalité : le sort tranche.</li>
       <li>Mr White ne commence jamais un tour.</li>
     </ul>
@@ -826,6 +827,7 @@ let etatCourant = null;
 let monMot = undefined;      // undefined : pas encore reçu ; null : Mr White
 let suisWhite = false;
 let motVisible = false;
+let monPari = null;          // mon pari d'éliminé, en attente de la prochaine sortie
 let monVote = null;          // mon vote du scrutin en cours (le serveur le garde secret)
 let cleScrutin = '';
 let dernierEvenement = '';
@@ -870,8 +872,10 @@ function clientRecevoir(msg) {
     case 'uc_mot':
       quandLibre(() => {
         MOI = msg.index;
-        const nouveau = msg.mot !== monMot || msg.white !== suisWhite;
+        const pari = msg.pari === undefined ? null : msg.pari;
+        const nouveau = msg.mot !== monMot || msg.white !== suisWhite || pari !== monPari;
         monMot = msg.mot;
+        monPari = pari;
         suisWhite = !!msg.white;
         if (nouveau) rafraichirPanneau();
       });
@@ -1303,9 +1307,38 @@ function panneauRevelation(etat) {
     const info = ROLES[el.role];
     v.textContent = (el.joueur === MOI ? 'Tu étais ' : prenom(el.joueur) + ' était ') + info.sym + ' ' + info.nom + '.';
     p.appendChild(v);
+    if (lignePari(el.paris)) p.appendChild(aide(lignePari(el.paris)));
   }
   if (etat.devinette && !etat.devinette.correct) p.appendChild(aide('Mr White s’est trompé' + (etat.devinette.mot ? ' : « ' + etat.devinette.mot + ' »' : '') + '.'));
   p.appendChild(aide('Infiltrés restants : ' + infiltresRestants(etat) + '. Tour suivant dans quelques secondes…'));
+}
+
+// L'éliminé parie sur le prochain à sortir (secret jusqu'à l'élimination).
+function blocPari(etat) {
+  const d = document.createElement('div');
+  if (monPari !== null) {
+    d.appendChild(aide('🎲 Ton pari : ' + etat.joueurs[monPari] + ' est le prochain à sortir. Garde-le pour toi !'));
+    return d;
+  }
+  d.appendChild(aide('🎲 Parie en secret sur le prochain à sortir. Bon : tu donnes 1 gorgée à qui tu veux. Faux : tu la bois.'));
+  const r = rangee();
+  etat.joueurs.forEach((nom, i) => {
+    if (etat.vivants[i]) r.appendChild(bouton(nom, 'danger', () => agir({ type: 'uc_parier', cible: i })));
+  });
+  d.appendChild(r);
+  return d;
+}
+
+// À l'élimination : qui a gagné son pari, qui boit.
+function lignePari(paris) {
+  if (!paris) return '';
+  const l = [];
+  if (paris.gagnants.includes(MOI)) l.push('🎲 Pari gagné : donne 1 gorgée à qui tu veux !');
+  if (paris.perdants.includes(MOI)) l.push('🎲 Pari perdu : tu bois 1.');
+  const noms = t => t.filter(i => i !== MOI).map(i => prenom(i)).join(', ');
+  if (noms(paris.gagnants)) l.push('🎲 Pari gagné, 1 gorgée à donner : ' + noms(paris.gagnants) + '.');
+  if (noms(paris.perdants)) l.push('🎲 Pari perdu, 1 gorgée à boire : ' + noms(paris.perdants) + '.');
+  return l.join(' ');
 }
 
 function panneauElimine(etat) {
@@ -1313,6 +1346,7 @@ function panneauElimine(etat) {
   const p = ouvrirPanneau('💀 Tu es éliminé' + (r0 ? ' (' + ROLES[r0].nom + ')' : ''));
   p.appendChild(aide('Tu peux encore débattre et semer le doute, mais tu ne votes plus. '
     + (etat.phase === 'indices' ? '🎤 ' + prenom(etat.orateur) + ' parle.' : etat.phase === 'vote' ? 'Le vote est en cours.' : '')));
+  if (etat.a_parie) p.appendChild(blocPari(etat));   // absent : serveur pas encore à jour
   const r = rangee();
   r.appendChild(boutonMenuJeux());
   p.appendChild(r);
@@ -1364,6 +1398,8 @@ function panneauFin(etat) {
   const p = ouvrirPanneau(titres[r.vainqueur] || 'Partie terminée');
   p.appendChild(blocMotsReveles(etat));
   p.appendChild(bilan(etat));
+  const pari = lignePari((etat.elimination || {}).paris);   // la dernière élimination a fini la partie
+  if (pari) p.appendChild(aide(pari));
   p.appendChild(aide('Une autre ? Ceux qui sont arrivés en cours de partie s’assoient.'));
   const n = joueursProchainePartie(etat);
   p.appendChild(blocReglage(Math.max(n, JOUEURS_MIN), () => panneauFin(etat)));
@@ -1544,6 +1580,7 @@ function demarrerScene(noms) {
   suisWhite = false;
   motVisible = false;
   monVote = null;
+  monPari = null;
   cleScrutin = '';
   dernierEvenement = '';
   cacherPanneau();
