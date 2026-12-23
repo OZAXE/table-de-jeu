@@ -300,7 +300,7 @@
     <p>Deux paquets. Les <span class="accent">cartouches</span> : ♠ = réelle (la cible boit une gorgée), ♥ = à blanc (rien). Les <span class="accent">objets</span> : un par joueur et par manche, posé face visible devant lui.</p>
 
     <h3>Mise en place</h3>
-    <p>Le joueur au verre le plus vide charge le paquet : 4 à 8 cartouches, réparties librement entre réelles et blanches. La composition est annoncée à tous, l'ordre reste secret. Chacun reçoit un objet.</p>
+    <p>Le joueur au verre le plus vide charge le paquet : une à deux cartouches par joueur (4 au moins), dont au moins une réelle sur trois. La composition est annoncée à tous, l'ordre reste secret. Chacun reçoit un objet.</p>
 
     <h3>Un tour</h3>
     <p>Le joueur actif se sert lui-même ou sert quelqu'un, puis la carte du dessus est retournée.</p>
@@ -321,7 +321,10 @@
       <tr><td>🔒 Menottes</td><td>La cible saute son prochain tour.</td></tr>
       <tr><td>🪚 Scie</td><td>Double la gorgée de la prochaine réelle.</td></tr>
     </table>
-    <p>Chacun peut jouer son objet pendant la fenêtre, <span class="accent">même quand ce n'est pas son tour</span>. Pas de gagnant : on compte les gorgées.</p>
+    <p>Chacun peut jouer son objet pendant la fenêtre, <span class="accent">même quand ce n'est pas son tour</span>.</p>
+
+    <h3>La partie</h3>
+    <p>Elle se joue en <span class="accent">5 manches</span>. À la dernière, toutes les gorgées comptent double. Celui qui a le plus bu à la fin perd la partie.</p>
 
     <h3>Autour de la table</h3>
     <p>Tu es toujours au premier plan, les autres tournent autour : dis les <span class="accent">prénoms</span>, jamais « celui de gauche ». Le compteur en haut ne tient que de ce que tout le monde a vu : après une Bière ou un Inverseur, il devient une fourchette. Ce que ta Loupe t'a montré n'apparaît que chez toi.</p>
@@ -1125,8 +1128,12 @@ function entier(v) {
   return Number.isFinite(n) ? Math.trunc(n) : null;
 }
 
+const BT_MANCHES = 5, BT_PART_REELLES = 3;
+
 function btInitialiser(nb) {
   return {
+    manche: 1,
+    perdants: [],
     nb_joueurs: nb,
     phase: 'composition',
     gorgees: new Array(nb).fill(0),
@@ -1215,6 +1222,11 @@ const serveur = {
       annonce_total: e.annonce_total,
       cartouches_min: btBornes(e)[0],
       cartouches_max: btBornes(e)[1],
+      part_reelles: BT_PART_REELLES,
+      manche: e.manche,
+      manches: BT_MANCHES,
+      double: e.manche >= BT_MANCHES,
+      perdants: e.perdants.slice(),
       partis: e.gorgees.map((_, i) => this.absents.has(i)),
       message: e.message || '',
     };
@@ -1241,7 +1253,7 @@ const serveur = {
     if (total === null || reel === null) return;
     const [mini, maxi] = btBornes(e);
     total = Math.max(mini, Math.min(maxi, total));
-    reel = Math.max(0, Math.min(total, reel));
+    reel = Math.max(Math.ceil(total / BT_PART_REELLES), Math.min(total, reel));
 
     const pile = [];
     for (let i = 0; i < reel; i++) pile.push('reel');
@@ -1333,6 +1345,7 @@ const serveur = {
     if (nature === 'reel') {
       gorgees = 1;
       if (e.scie_active) { gorgees = 2; e.scie_active = false; }
+      if (e.manche >= BT_MANCHES) gorgees *= 2;
       e.gorgees[cible] += gorgees;
       e.compteur_reel += 1;
       e.dernier_reel[cible] = e.compteur_reel;
@@ -1349,9 +1362,17 @@ const serveur = {
   mancheFin() {
     const e = this.etat;
     e.chargeur = btLePlusVide(e, this.absents);
-    e.phase = 'composition';
-    e.message = 'Manche terminée.';
-    this.diffuser({ type: 'bt_manche_fin', joueurs: this.noms.slice(), gorgees: e.gorgees.slice(), chargeur: e.chargeur });
+    const fini = e.manche >= BT_MANCHES;
+    if (fini) {
+      const pire = Math.max(...e.gorgees);
+      e.phase = 'fin';
+      e.perdants = e.gorgees.map((g, i) => i).filter(i => pire && e.gorgees[i] === pire);
+    } else {
+      e.phase = 'composition';
+      e.manche += 1;
+    }
+    e.message = fini ? 'Partie terminée.' : 'Manche terminée.';
+    this.diffuser({ type: 'bt_manche_fin', joueurs: this.noms.slice(), gorgees: e.gorgees.slice(), chargeur: e.chargeur, fini });
     this.diffuser(this.etatPublic());
   },
 };
@@ -1509,7 +1530,14 @@ function appliquerEtat(etat) {
     monRegard = null;
     const ch = etat.joueurs[etat.chargeur];
     dernierEvenement = 'Manche terminée. ' + (etat.chargeur === MOI ? 'Tu recharges.' : ch + ' recharge.');
-    quandLibre(() => messageCentral('Fin de manche', etat.chargeur === MOI ? 'à toi de recharger' : ch + ' recharge', '#f0d59a', 2.2));
+    quandLibre(() => (etat.double
+      ? messageCentral('DERNIÈRE MANCHE', 'les gorgées comptent double', '#ff6a4c', 2.6)
+      : messageCentral('Fin de manche', etat.chargeur === MOI ? 'à toi de recharger' : ch + ' recharge', '#f0d59a', 2.2)));
+  }
+
+  if (etat.phase === 'fin') {
+    monRegard = null;
+    dernierEvenement = '';
   }
 
   majSurbrillance();
@@ -1661,7 +1689,7 @@ function animerTir(msg) {
       encaisser(msg.cible);
       texteFlottant(pos, '+' + msg.gorgees, msg.gorgees > 1 ? 'gorgées' : 'gorgée', '#ff8a5c', 0.42);
       Soiree.annonce('💥 RÉELLE !', (msg.cible === MOI ? 'Tu bois ' : nomCible + ' boit ') + msg.gorgees
-        + (msg.gorgees > 1 ? ' gorgées' : ' gorgée') + (msg.gorgees > 1 ? ' (scie)' : ''), {
+        + (msg.gorgees > 1 ? ' gorgées' : ' gorgée') + (etatCourant && etatCourant.double ? ' (dernière manche : double)' : msg.gorgees > 1 ? ' (scie)' : ''), {
         couleur: '#ff6a4c', duree: 2.2, flash: true,
         // Avant tout toucher de l'écran, le navigateur refuse la vibration
         // (et l'inscrit en erreur dans la console) : on ne la demande pas.
@@ -1751,6 +1779,8 @@ function majBandeau(etat) {
     elMessage.textContent = 'Tu regardes la partie';
   } else if (etat.phase === 'composition') {
     elMessage.textContent = etat.chargeur === MOI ? 'Tu charges le paquet' : etat.joueurs[etat.chargeur] + ' charge le paquet';
+  } else if (etat.phase === 'fin') {
+    elMessage.textContent = 'Partie terminée';
   } else if (etat.phase === 'objets') {
     elMessage.textContent = etat.courant === MOI ? 'À toi de jouer' : 'Au tour de ' + etat.joueurs[etat.courant];
   }
@@ -1761,7 +1791,9 @@ function majBandeau(etat) {
 }
 
 function majCompteur(etat) {
-  if (etat.phase !== 'objets') { elCompteur.innerHTML = ''; return; }
+  const manche = etat.manche && etat.phase !== 'fin'
+    ? 'Manche ' + etat.manche + '/' + etat.manches + (etat.double ? ' · <span class="scie">gorgées ×2</span>' : '') : '';
+  if (etat.phase !== 'objets') { elCompteur.innerHTML = manche; return; }
   const cartes = etat.pile_reste + ' carte' + (etat.pile_reste > 1 ? 's' : '');
   let reelles;
   if (suivi) {
@@ -1771,7 +1803,7 @@ function majCompteur(etat) {
     reelles = '<span class="reel">♠ ' + etat.annonce_reel + '</span> sur ' + etat.annonce_total + ' au départ';
   }
   const scie = etat.scie_active ? ' · <span class="scie">🪚 ×2</span>' : '';
-  elCompteur.innerHTML = cartes + ' · ' + reelles + scie;
+  elCompteur.innerHTML = (manche ? manche + ' · ' : '') + cartes + ' · ' + reelles + scie;
 }
 
 function majListeJoueurs(etat) {
@@ -1886,6 +1918,7 @@ function rafraichirPanneau() {
     return;
   }
   if (etat.phase === 'objets') { panneauTour(etat); return; }
+  if (etat.phase === 'fin') { panneauFin(etat); return; }
   cacherPanneau();
 }
 
@@ -1923,6 +1956,19 @@ function panneauAttenteChargeur(etat) {
   }
 }
 
+function panneauFin(etat) {
+  const perdants = etat.perdants || [];
+  const noms = perdants.map(i => etat.joueurs[i]);
+  const p = ouvrirPanneau(perdants.length === 1 && perdants[0] === MOI ? '💀 Tu perds la partie'
+    : noms.length ? '💀 ' + noms.join(' et ') + (noms.length > 1 ? ' perdent' : ' perd') + ' la partie' : 'Personne n’a bu !');
+  if (noms.length) p.appendChild(aide('Le plus de gorgées au bout de ' + etat.manches + ' manches.'));
+  p.appendChild(bilanManche(etat));
+  const r = rangee();
+  r.appendChild(bouton('Rejouer', '', () => Soiree.lancer('buckshot', o => envoyerIntention(MOI, { type: 'bt_demarrer', ...o }))));
+  r.appendChild(boutonMenuJeux());
+  p.appendChild(r);
+}
+
 function panneauComposition(etat) {
   const p = ouvrirPanneau('Tu charges le paquet');
   if (etat.gorgees.some(g => g > 0)) p.appendChild(bilanManche(etat));
@@ -1933,7 +1979,10 @@ function panneauComposition(etat) {
   const mini = etat.cartouches_min || 4;
   const maxi = etat.cartouches_max || 8;
   compoTotal = Math.max(mini, Math.min(maxi, compoTotal));
-  compoReel = Math.min(compoReel, compoTotal);
+  // Au moins une réelle sur trois (ancien serveur : aucune limite).
+  const reelMin = () => (etat.part_reelles ? Math.ceil(compoTotal / etat.part_reelles) : 0);
+  const borner = () => { compoReel = Math.max(reelMin(), Math.min(compoReel, compoTotal)); };
+  borner();
   const lTotal = document.createElement('div');
   lTotal.className = 'etiquette-stepper';
   lTotal.textContent = `Cartouches (${mini} à ${maxi})`;
@@ -1944,7 +1993,7 @@ function panneauComposition(etat) {
 
   const lReel = document.createElement('div');
   lReel.className = 'etiquette-stepper';
-  lReel.textContent = 'Dont réelles ♠';
+  lReel.textContent = 'Dont réelles ♠' + (etat.part_reelles ? ' (une sur trois au moins)' : '');
   const sReel = document.createElement('div');
   sReel.className = 'stepper';
   const vReel = document.createElement('div');
@@ -1966,13 +2015,13 @@ function panneauComposition(etat) {
     }
   }
   sTotal.append(
-    bouton('−', 'sombre', () => { compoTotal = Math.max(mini, compoTotal - 1); compoReel = Math.min(compoReel, compoTotal); maj(); }),
+    bouton('−', 'sombre', () => { compoTotal = Math.max(mini, compoTotal - 1); borner(); maj(); }),
     vTotal,
-    bouton('+', 'sombre', () => { compoTotal = Math.min(maxi, compoTotal + 1); maj(); }));
+    bouton('+', 'sombre', () => { compoTotal = Math.min(maxi, compoTotal + 1); borner(); maj(); }));
   sReel.append(
-    bouton('−', 'sombre', () => { compoReel = Math.max(0, compoReel - 1); maj(); }),
+    bouton('−', 'sombre', () => { compoReel -= 1; borner(); maj(); }),
     vReel,
-    bouton('+', 'sombre', () => { compoReel = Math.min(compoTotal, compoReel + 1); maj(); }));
+    bouton('+', 'sombre', () => { compoReel += 1; borner(); maj(); }));
   maj();
 
   p.append(lTotal, sTotal, lReel, sReel, apercu);
