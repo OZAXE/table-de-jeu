@@ -3,9 +3,10 @@
 // 3 essais (3, 5 et 7 s). Score = écart total en millisecondes (le plus bas gagne).
 import { creerToile, boucle, bandeau, texteCentre, fond, pave } from './outils.js';
 
-const CIBLES = [3, 5, 7], RATE = 5000;
+const RATE = 5000;
 
-export function jouer({ hote, duree, rapporter }) {
+export function jouer({ hote, duree, court = false, rapporter }) {
+  const CIBLES = court ? [4] : [3, 5, 7];
   const toile = creerToile(hote);
   const { canvas, ctx } = toile;
   const ecarts = [];
