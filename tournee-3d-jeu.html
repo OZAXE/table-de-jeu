@@ -321,6 +321,7 @@
 import * as THREE from 'three';
 import { lisser as lisserScene, POLICE, quandPoliceChargee } from './da/bar-moderne.js';
 import { modeLeger, optionsRendu, reglerRendu, surveillerFluidite } from './da/qualite.js';
+import { EN_FETE, animerFetes, decorerFetes, neige } from './da/fetes3d.js';
 import { suivreZoneLibre } from './da/cadrage.js';
 import { creerSalon } from './commun/salon.js';
 import { creerMonde } from './commun/mondes3d.js';
@@ -456,6 +457,12 @@ const { groupe: table } = creerTableTournee(R_TABLE, { rayonFeutre: R_FEUTRE, le
 scene.add(table);
 
 const decor = creerDecorTournee(scene, { nom: 'LA TOURNÉE', solY: -1.2, leger: LEGER });
+// Pendant les fêtes : guirlande autour de la table, sapin et cadeaux dans la salle.
+const fetesBar = decorerFetes(scene, { table: R_TABLE, leger: LEGER });
+// Il neige aussi sur les mondes de la partie, sauf sur la lave.
+const fetesMonde = EN_FETE ? neige({ largeur: 8, hauteur: 3.2, bas: -0.2, nombre: 200, taille: 0.13, leger: LEGER }) : new THREE.Group();
+fetesMonde.visible = false;
+scene.add(fetesMonde);
 
 // =====================================================================
 // LE PLATEAU : une boucle de cases peintes sur la table, les pions, la
@@ -570,6 +577,8 @@ function installerMonde(carte) {
   }
   table.visible = !actif;
   decor.decor.visible = !actif;
+  fetesBar.visible = !actif;
+  fetesMonde.visible = actif && carte.id !== 'cave';
   pions.forEach(p => p.scale.setScalar(actif ? ECHELLE_PION_MONDE : 1));
   sieges.forEach(s => { s.groupe.visible = !actif; });
   majCadrageTable(camera);
@@ -2002,6 +2011,7 @@ function boucle() {
   camera.position.lerp(suit ? camSuivi.pos : camObjectifPos, suit ? 0.06 : CAM_VITESSE);
   camCibleActuelle.lerp(suit ? camSuivi.cible : camObjectifCible, suit ? 0.08 : CAM_VITESSE);
   if (!monde) decor.animer(t);
+  animerFetes(t);
   // Plus la caméra recule, plus les prénoms grossissent (lisibles sans se toucher).
   const recul = THREE.MathUtils.clamp(camera.position.distanceTo(camCibleActuelle) / 6.2, 1, 1.4);
   sieges.forEach(st => {

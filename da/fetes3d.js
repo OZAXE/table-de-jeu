@@ -8,7 +8,8 @@
 //                     pions (appelé par da/patte.js, donc dans tous les jeux) ;
 //   - guirlande()   : branche de sapin et ampoules le long d'un tracé ;
 //   - tourDeTable() : la même, autour d'une table ronde ;
-//   - sapin(), cadeaux(), neige() : à placer selon le lieu.
+//   - sapin(), cadeaux(), neige() : à placer selon le lieu ;
+//   - decorerFetes() : le tout d'un coup, pour les jeux à table ronde.
 // Chaque objet tient en un ou deux ordres de dessin. Version légère : ampoules
 // fixes, pas de flocons.
 // =====================================================================
@@ -128,6 +129,15 @@ export function guirlande(points, { epaisseur = 0.05, ecart = 0.32, ferme = fals
   g.add(ampoules(pts, epaisseur * 0.95, leger));
   return g;
 }
+// Le tour d'un plateau rectangulaire (demi-côtés l et h), pour guirlande(…, { ferme: true }).
+export function contour(l, h, y = 0) {
+  const pts = [], coins = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
+  coins.forEach(([x, z], c) => {
+    const [x2, z2] = coins[(c + 1) % 4];
+    for (let k = 0; k < 10; k++) pts.push(new THREE.Vector3((x + (x2 - x) * k / 10) * l, y, (z + (z2 - z) * k / 10) * h));
+  });
+  return pts;
+}
 // Accrochée au chant d'une table ronde (rayon extérieur), en festons.
 export function tourDeTable(rayon, { y = -0.08, festons = 12, creux = 0.09, epaisseur = 0.042, leger = false } = {}) {
   const pts = [];
@@ -205,6 +215,19 @@ export function neige({ largeur = 9, hauteur = 5, bas = -1.2, nombre = 170, tail
     geo.attributes.position.needsUpdate = true;
   });
   g.add(flocons);
+  return g;
+}
+
+// --- L'habillage complet d'un jeu à table ronde. sapin : [x, z, échelle] ; cadeaux : [x, z].
+// null retire un élément. Rend un groupe, vide hors des fêtes.
+export function decorerFetes(scene, { table = 2, y = -0.08, solY = -1.2, arbre = [-2.05, -2.35, 1], paquets = [0.15, -2.75], flocons = false, leger = false } = {}) {
+  const g = new THREE.Group();
+  if (!EN_FETE) return g;
+  g.add(tourDeTable(table + 0.13, { y, leger }));
+  if (arbre) { const a = sapin({ leger }); a.position.set(arbre[0], solY, arbre[1]); a.scale.setScalar(arbre[2] || 1); g.add(a); }
+  if (paquets) { const c = cadeaux(); c.position.set(paquets[0], solY, paquets[1]); g.add(c); }
+  if (flocons) g.add(neige({ leger }));
+  scene.add(g);
   return g;
 }
 

@@ -1,0 +1,27 @@
+/* =====================================================================
+   Les jeux sans table 3D en habit de fêtes : Enquête, Bingo, Gribouillophone.
+   Pendant de da/fetes3d.js : une touche posée sur l'univers de la page.
+   commun/fete.js pose la classe fete-nouvelan du 20 décembre au 2 janvier ;
+   le reste de l'année, rien ici ne s'applique. À charger en dernier.
+   ===================================================================== */
+.fete-nouvelan {
+  --neige-posee: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 16' preserveAspectRatio='none'%3E%3Cpath fill='%23f7fbff' d='M0 16V8q8-7 18-4t17 0q10-7 22-2t20 2q9-5 18-2t25 6v8z'/%3E%3C/svg%3E");
+  --neige-bord: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 16' preserveAspectRatio='none'%3E%3Cpath fill='%23f7fbff' d='M0 0V8q8 7 18 4t17 0q10 7 22 2t20-2q9 5 18 2t25-6V0z'/%3E%3C/svg%3E");
+}
+/* La guirlande de l'accueil, accrochée tout en haut : elle passe derrière le titre et ne prend pas de place. */
+.fete-nouvelan body::after {
+  content: ''; position: fixed; inset: 0 0 auto; height: 42px; z-index: -1; pointer-events: none;
+  background: url('../icons/guirlande.svg') 50% 0 repeat-x;
+}
+.fete-nouvelan body > header, .fete-nouvelan main > header { padding-top: max(40px, env(safe-area-inset-top)); }
+
+/* Feuilles déchirées : la neige tient sous le bord du haut. Le pli de l'Enquête garde son papier. */
+.fete-nouvelan .carte:not(.pli) {
+  background: var(--neige-bord) 0 0 / 120px 14px repeat-x, linear-gradient(var(--accent) 17px, var(--surface) 17px); padding-top: 30px;
+}
+/* Objets épais (carton de bingo) : la neige est posée dessus. */
+.fete-nouvelan .carton { position: relative; margin-top: 16px; }
+.fete-nouvelan .carton::before {
+  content: ''; position: absolute; left: 14px; right: 14px; top: -9px; height: 13px; pointer-events: none;
+  background: var(--neige-posee) 0 0 / 105px 13px round no-repeat;
+}

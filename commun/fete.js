@@ -3,7 +3,8 @@
 // - Actif tout seul du 20 décembre au 2 janvier ; l'accueil permet de le
 //   forcer ou de le couper (shield.fete : 'auto' | 'oui' | 'non').
 // - Pose la classe « fete-nouvelan » sur <html> : l'accueil (da/hiver.css) et
-//   les pages hors 3D (tirage) s'habillent avec. Les jeux 3D gardent leur décor.
+//   les pages hors 3D (tirage) s'habillent avec. Les jeux ajoutent une touche
+//   d'hiver à leur univers (da/fetes3d.js en 3D, da/fetes.css pour les autres).
 // - Partout (chargé par commun/soiree.js) : les 10 dernières secondes avant
 //   minuit en grand, puis « Bonne année » avec des confettis, une fois par
 //   appareil. Rien ne bloque la partie : le décompte laisse passer les doigts.

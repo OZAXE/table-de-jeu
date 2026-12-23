@@ -105,10 +105,14 @@ revérifié toutes les 30 s) ; ils s'ouvrent dans un calque plein écran.
 
 ## Nouvel An (temporaire)
 - `commun/fete.js` : habillage de fêtes (Noël, Nouvel An, hiver), actif tout seul du 20 décembre au 2 janvier (`shield.fete` :
-  `auto|oui|non`, interrupteur dans l'onglet Jeux). Classe `fete-nouvelan` sur `<html>` (seul l'accueil, avec `da/hiver.css`, et
-  `tirage.html` avec `da/tirage.css`, en hiver toute l'année, s'en habillent ; les jeux 3D gardent leur style), décompte des 10 dernières secondes et
+  `auto|oui|non`, interrupteur dans l'onglet Jeux). Classe `fete-nouvelan` sur `<html>` (l'accueil s'en habille avec `da/hiver.css` ; `tirage.html`,
+  avec `da/tirage.css`, est en hiver toute l'année), décompte des 10 dernières secondes et
   « Bonne année » partout, sous-titres « soirée de boîte » des jeux (`Fete.RENOMMAGES`). Chargé par
   `soiree.js` s'il ne l'est pas déjà.
+- Dans les jeux : une touche par-dessus leur univers, aux mêmes dates et avec le même interrupteur. `da/fetes3d.js` (3D) : bonnets
+  sur les pintes et les pions (posés par `da/patte.js`, chapeaux pointus dès le 27 décembre), guirlande, sapin, cadeaux, neige dehors.
+  Un nouveau jeu à table ronde appelle `decorerFetes(scene, …)` et `animerFetes(t)`. `da/fetes.css` : Enquête, Bingo,
+  Gribouillophone. La neige des panneaux est dans `da/affiche.css`. Hors des fêtes, rien n'est créé.
 - `commun/metiers.js` : catalogue des métiers et badge d'employé (`shield.badge`, photo facultative),
   purement visuel.
 - `tirage.html` : tirage secret des récipients, fait à l'avance (couche `rcp` du serveur). Son code est

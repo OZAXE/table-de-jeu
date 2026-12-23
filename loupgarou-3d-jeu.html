@@ -344,7 +344,7 @@
 import * as THREE from 'three';
 import { lisser as lisserScene, POLICE, quandPoliceChargee } from './da/bar-moderne.js';
 import { modeLeger, optionsRendu, reglerRendu, surveillerFluidite } from './da/qualite.js';
-import { EN_FETE, animerFetes, cadeaux, neige, sapin, tourDeTable } from './da/fetes3d.js';
+import { animerFetes, decorerFetes } from './da/fetes3d.js';
 import { suivreZoneLibre } from './da/cadrage.js';
 import { creerSalon } from './commun/salon.js';
 import {
@@ -544,11 +544,7 @@ scene.add(table);
 
 const decor = creerDecorVeillee(scene, { nom: 'Avis du village', solY: -1.2, leger: LEGER });
 // Pendant les fêtes : le hameau est sous la neige (da/themes/veillee.js), un sapin décoré sur la place.
-if (EN_FETE) {
-  const arbre = sapin({ leger: LEGER }), paquets = cadeaux();
-  arbre.scale.setScalar(0.9); arbre.position.set(2.05, -1.2, -3); paquets.position.set(0.7, -1.2, -3.1);
-  scene.add(tourDeTable(R_TABLE + 0.13, { leger: LEGER }), arbre, paquets, neige({ leger: LEGER }));
-}
+decorerFetes(scene, { table: R_TABLE, arbre: [2.05, -3, 0.9], paquets: [0.7, -3.1], flocons: true, leger: LEGER });
 
 // =====================================================================
 // JETONS DE VOTE (au verdict, chaque vote file de la place du votant vers

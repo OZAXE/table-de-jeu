@@ -279,6 +279,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { lisser as lisserScene, POLICE } from './da/bar-moderne.js';
 import { modeLeger, optionsRendu, reglerRendu, surveillerFluidite } from './da/qualite.js';
 import { preparerAmbianceRoyaumes, creerSalleRoyaumes, creerTableRoyaumes, FOND } from './da/themes/royaumes.js';
+import { EN_FETE, animerFetes, cadeaux, sapin } from './da/fetes3d.js';
 import { suivreZoneLibre } from './da/cadrage.js';
 import { creerSalon } from './commun/salon.js';
 
@@ -352,6 +353,13 @@ document.body.appendChild(renderer.domElement);
 scene.fog = new THREE.FogExp2(FOND, 0.022);
 preparerAmbianceRoyaumes(renderer, scene, { leger: LEGER });
 const decor = creerSalleRoyaumes(scene, { solY: -1.2, couleurs: COULEURS, leger: LEGER });
+
+// Pendant les fêtes : sapin et cadeaux près de la cheminée (la carte, elle, a ses arbres et ses toits sous la neige).
+if (EN_FETE) {
+  const arbre = sapin({ leger: LEGER }), paquets = cadeaux();
+  arbre.scale.setScalar(1.7); arbre.position.set(2.75, -1.2, 1.7); paquets.scale.setScalar(1.5); paquets.position.set(1.3, -1.2, 2);
+  decor.decor.add(arbre, paquets);
+}
 
 const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 90);
 
@@ -753,14 +761,15 @@ const geoMaison = new THREE.BoxGeometry(0.06, 0.05, 0.045);
 const geoToit = new THREE.ConeGeometry(0.052, 0.04, 4);
 const geoMeule = new THREE.CylinderGeometry(0.014, 0.018, 0.03, 8);
 const matArbre = new THREE.MeshStandardMaterial({ color: 0x1f5a22, roughness: 0.8, flatShading: true });
-const matArbreClair = new THREE.MeshStandardMaterial({ color: 0x3a7d2e, roughness: 0.8, flatShading: true });
+const matArbreClair = new THREE.MeshStandardMaterial({ color: EN_FETE ? 0xeaf2fc : 0x3a7d2e,   // enneigé pendant les fêtes
+  roughness: 0.8, flatShading: true });
 const matTronc = new THREE.MeshStandardMaterial({ color: 0x4a3020, roughness: 0.9 });
 const matRoseau = new THREE.MeshStandardMaterial({ color: 0x8b9048, roughness: 0.9 });
 const matBosse = new THREE.MeshStandardMaterial({ color: 0x78ad3a, roughness: 0.85 });
 const matRoche = new THREE.MeshStandardMaterial({ color: 0x7c7f88, roughness: 0.95, flatShading: true });
 const matNeige = new THREE.MeshStandardMaterial({ color: 0xf4f6fa, roughness: 0.6, flatShading: true });
 const matMur = new THREE.MeshStandardMaterial({ color: 0xefe3c8, roughness: 0.85 });
-const matToit = new THREE.MeshStandardMaterial({ color: 0xb2452c, roughness: 0.7 });
+const matToit = new THREE.MeshStandardMaterial({ color: EN_FETE ? 0xeaf2fc : 0xb2452c, roughness: 0.7 });
 const matMeule = new THREE.MeshStandardMaterial({ color: 0xe8c45c, roughness: 0.9 });
 
 function medaillon(emoji, fond) {
@@ -1801,6 +1810,7 @@ function boucle() {
     if (r3.cout.visible) r3.cout.position.y = r3.h + 0.5 + Math.sin(t * 3 + r) * 0.02;
   });
   if (decor && decor.animer) decor.animer(t);
+  animerFetes(t);
   renderer.render(scene, camera);
 }
 

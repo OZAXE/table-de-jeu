@@ -267,6 +267,7 @@ import * as THREE from 'three';
 import { lisser as lisserScene, POLICE, quandPoliceChargee } from './da/bar-moderne.js';
 import { modeLeger, optionsRendu, reglerRendu, surveillerFluidite } from './da/qualite.js';
 import { boite, eclairer, ombreContact, pinte, sousBock } from './da/patte.js';
+import { EN_FETE, animerFetes, contour, guirlande } from './da/fetes3d.js';
 import { suivreZoneLibre } from './da/cadrage.js';
 import { creerSalon } from './commun/salon.js';
 import { FOND as FOND_SALLE, preparerAmbiancePub, creerDecorPub, quandPolicesPub } from './da/themes/pub.js';
@@ -379,6 +380,8 @@ function construireTerrain() {
   plateau.position.y = -0.082;
   plateau.receiveShadow = true; plateau.castShadow = !LEGER;
   g.add(plateau);
+  // Pendant les fêtes : une guirlande tout autour de la table.
+  if (EN_FETE) g.add(guirlande(contour(lp / 2 + 0.02, pp / 2 + 0.02, -0.04), { epaisseur: 0.045, ferme: true, leger: LEGER }));
   // Une pinte de chaque côté : une blonde près des Blondes, une brune près des Brunes.
   [[lx * 0.76, lz + 0.37, 0xf0b81e, null], [-lx * 0.76, -lz - 0.37, 0xb8402a, 0x8a4426]].forEach(([x, z, bock, teinte]) => {
     const sb = sousBock(bock), pi = pinte();
@@ -1785,6 +1788,7 @@ function boucle() {
   }
   if (meshPastille) meshPastille.rotation.y = t * 1.5;
   decor.animer(t);
+  animerFetes(t);
   camera.lookAt(CAM_CIBLE);
   const lx = CAT.terrain.largeur / 2 * S + 0.12, lz = (CAT.terrain.longueur / 2 + CAT.terrain.but_profondeur) * S + 0.06;
   zone.appliquer(camera, { points: [[-lx, 0, -lz], [lx, 0, -lz], [-lx, 0, lz], [lx, 0, lz]] }, { pos: CAM_POS, cible: CAM_CIBLE });
