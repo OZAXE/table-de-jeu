@@ -1680,7 +1680,7 @@ const salon = creerSalon({
   jeu: 'kinito',
   titre: 'Kinito 3D',
   accroche: 'Dés dans le gobelet, bluff et gorgées',
-  joueursMin: 2,
+  joueursMin: 2, joueursMax: 14,
   ui: { ouvrirPanneau, cacherPanneau, bouton, aide, message: elMessage, rappel: elRappel },
   enPartie: () => enPartie,
   moi: () => MOI,
@@ -1692,7 +1692,7 @@ const salon = creerSalon({
     return false;
   },
   attente: {
-    invitation: 'De 2 à 8 joueurs. Pour inviter du monde : le QR de la soirée est sur l’accueil.',
+    invitation: 'De 2 à 14 joueurs. Pour inviter du monde : le QR de la soirée est sur l’accueil.',
     reglages: (p) => {
       const lbl = document.createElement('p');
       lbl.textContent = 'Difficulté : ' + LIBELLES_DIFFICULTE[difficulteChoisie];
@@ -1702,6 +1702,7 @@ const salon = creerSalon({
     },
     bouton: 'Démarrer la partie',
     demarrer: () => ({ type: 'demarrer', difficulte: difficulteChoisie }),
+    trop: (n) => 'Le Kinito se joue à 14 au maximum (vous êtes ' + n + ') : ouvrez une deuxième table.',
     invite: 'En attente du créateur du salon...',
   },
   deconnecte: 'Ta place est gardée : les autres continuent sans toi en attendant.',
