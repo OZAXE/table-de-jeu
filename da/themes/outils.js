@@ -4,6 +4,7 @@
 // veinage, planches, étiquettes de prénom, chaises, ombre au sol.
 // =====================================================================
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
 export function aleatoire(graine) {
@@ -147,4 +148,22 @@ export function lisserTheme(objet, reflets = 0.3) {
       if ('envMapIntensity' in m && !m.userData.refletsRegles) { m.envMapIntensity = reflets; m.userData.refletsRegles = true; }
     });
   });
+}
+
+// Grande surface mate (sol, tapis, mur) : même rendu, sans le calcul des reflets,
+// qui coûte cher quand la surface remplit l'écran.
+export const mate = (couleur, o = {}) => new THREE.MeshLambertMaterial(Object.assign({ color: couleur }, o));
+
+// Coud des pièces fixes en un seul objet par matériau : une chaise se dessine en
+// deux fois au lieu de treize. Rend les géométries prêtes à partager.
+export function coudre(groupe) {
+  groupe.updateMatrixWorld(true);
+  const lots = new Map();
+  groupe.traverse(o => {
+    if (!o.isMesh) return;
+    if (!lots.has(o.material)) lots.set(o.material, []);
+    const g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
+    lots.get(o.material).push(g.applyMatrix4(o.matrixWorld));
+  });
+  return [...lots].map(([materiau, morceaux]) => ({ materiau, geometrie: mergeGeometries(morceaux) }));
 }

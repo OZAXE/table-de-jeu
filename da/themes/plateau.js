@@ -1,17 +1,19 @@
 // =====================================================================
-// Thème « Plateau » (Qui de nous ?) : un plateau de jeu télé en direct.
-// Sol noir laqué qui reflète les lumières, grand écran LED au fond où la
-// carte s'affiche, arches de projecteurs, gradins de public dans l'ombre,
-// pupitre rond aux liserés lumineux cyan et magenta. Le centre du pupitre
-// reste libre : les jetons de vote y passent avant de filer vers le désigné.
+// Thème « Plateau » (Qui de nous ?) : un plateau de jeu télé en direct, tout
+// en violet, rose et bleu. Grand écran LED au fond où la carte s'affiche,
+// colonnes arrondies à ampoules, projecteurs, public sur les côtés, pupitre
+// rond au bord rose bordé d'ampoules. Le centre du pupitre reste libre : les
+// jetons de vote y passent avant de filer vers le désigné. Les lumières
+// viennent de da/patte.js.
 //
 // Version légère : pas de reflets calculés, moins de projecteurs et de
 // public, pas de balayage des faisceaux.
 // =====================================================================
 import * as THREE from 'three';
-import { aleatoire, texture, mat, lueur, grain, ambiance, ombreAuSol, dessinerEtiquetteTheme, quandPolices } from './outils.js';
+import { boite } from '../patte.js';
+import { aleatoire, texture, mat, mate, lueur, coudre, ambiance, ombreAuSol, quandPolices } from './outils.js';
 
-export const FOND = 0x07061a;
+export const FOND = 0x1d1250;
 export const POLICE_TITRE = "Bungee, Impact, 'Arial Black', sans-serif";
 export const POLICE_TEXTE = "Outfit, 'Segoe UI', system-ui, sans-serif";
 export const CYAN = 0x3ce8ff;
@@ -19,75 +21,69 @@ export const MAGENTA = 0xff3ca8;
 export const quandPolicesPlateau = (fn) => quandPolices(['48px Bungee', '700 48px Outfit'], fn);
 
 export function preparerAmbiancePlateau(renderer, scene, { leger = false } = {}) {
-  ambiance(renderer, scene, { fond: FOND, ciel: 0x3a2a7a, sol: 0x080414, intensite: 0.55, leger });
+  ambiance(renderer, scene, { fond: FOND, ciel: 0x3a2a7a, sol: 0x080414, intensite: 0, leger });
 }
 
-// --- Pupitre rond : laque noire, dessus brillant, deux liserés lumineux ---
+const rayons = (ctx, L, a, b, nb) => {
+  const c = L / 2;
+  for (let k = 0; k < nb; k++) {
+    ctx.fillStyle = k % 2 ? a : b;
+    ctx.beginPath(); ctx.moveTo(c, c); ctx.arc(c, c, c, k / nb * Math.PI * 2, (k + 1.02) / nb * Math.PI * 2); ctx.closePath(); ctx.fill();
+  }
+};
+
+// --- Pupitre rond : dessus violet en rayons, bord rose épais bordé d'ampoules ---
 export function creerTablePlateau(rayon, { rayonFeutre = rayon - 0.22, leger = false } = {}) {
   const groupe = new THREE.Group();
-  const laque = mat(0x111022, { roughness: 0.18, metalness: 0.3 });
-  const plateau = new THREE.Mesh(new THREE.CylinderGeometry(rayon, rayon * 0.96, 0.08, 96), laque);
-  plateau.position.y = -0.04;
-  plateau.receiveShadow = true;
-  // Dessus : verre fumé sur une rosace de rayons, comme un logo d'émission.
-  const dessus = new THREE.Mesh(new THREE.CylinderGeometry(rayonFeutre, rayonFeutre, 0.01, 96), mat(0xffffff, {
-    roughness: 0.22, metalness: 0.15,
+  const V = (x, y) => new THREE.Vector2(x, y);
+  const rose = mat(0xe0357f, { roughness: 0.3 });
+  const chant = new THREE.Mesh(new THREE.LatheGeometry([V(rayon - 0.3, -0.2), V(rayon, -0.2), V(rayon + 0.09, -0.15), V(rayon + 0.12, -0.05), V(rayon + 0.09, 0.03), V(rayon, 0.05), V(rayonFeutre + 0.03, 0.04), V(rayonFeutre, 0)], 96), rose);
+  chant.receiveShadow = true; chant.castShadow = !leger;
+  const dessus = new THREE.Mesh(new THREE.CylinderGeometry(rayonFeutre + 0.01, rayonFeutre + 0.01, 0.01, 96), mate(0xffffff, {
     map: texture((ctx, L) => {
       const c = L / 2;
-      const g = ctx.createRadialGradient(c, c, 0, c, c, c);
-      g.addColorStop(0, '#2a1f5e'); g.addColorStop(1, '#0e0b26');
-      ctx.fillStyle = g; ctx.fillRect(0, 0, L, L);
-      for (let k = 0; k < 24; k++) {
-        const a0 = k / 24 * Math.PI * 2, a1 = (k + 0.5) / 24 * Math.PI * 2;
-        ctx.fillStyle = k % 2 ? 'rgba(60,232,255,0.05)' : 'rgba(255,60,168,0.05)';
-        ctx.beginPath(); ctx.moveTo(c, c); ctx.arc(c, c, c, a0, a1); ctx.closePath(); ctx.fill();
-      }
-      ctx.strokeStyle = 'rgba(60,232,255,0.35)'; ctx.lineWidth = 4;
-      ctx.beginPath(); ctx.arc(c, c, c * 0.32, 0, Math.PI * 2); ctx.stroke();
-    }, 512),
+      rayons(ctx, L, '#4a35b4', '#3f2ba3', 24);
+      const cercle = (r, l, coul) => { ctx.strokeStyle = coul; ctx.lineWidth = l; ctx.beginPath(); ctx.arc(c, c, r * c, 0, Math.PI * 2); ctx.stroke(); };
+      cercle(0.985, L * 0.012, '#3ce8ff');
+      ctx.fillStyle = '#2f1f86'; ctx.beginPath(); ctx.arc(c, c, c * 0.34, 0, Math.PI * 2); ctx.fill();
+      cercle(0.34, L * 0.008, '#ff5cb8'); cercle(0.37, L * 0.004, '#3ce8ff');
+    }, 1024),
   }));
   dessus.position.y = 0.005;
   dessus.receiveShadow = true;
-  const lisere = new THREE.Mesh(new THREE.TorusGeometry(rayon - 0.005, 0.022, 8, 128), lueur(CYAN, 1.5));
-  lisere.rotation.x = Math.PI / 2;
-  const lisereBas = new THREE.Mesh(new THREE.TorusGeometry(rayon * 0.62, 0.02, 8, 96), lueur(MAGENTA, 1.4));
-  lisereBas.rotation.x = Math.PI / 2;
-  lisereBas.position.y = -1.1;
-  const socle = new THREE.Mesh(new THREE.CylinderGeometry(rayon * 0.55, rayon * 0.62, 1.1, 48), laque);
-  socle.position.y = -0.6;
-  groupe.add(plateau, dessus, lisere, socle, lisereBas, ombreAuSol(rayon * 1.35, -1.2));
-  return { groupe, feutre: dessus, liseres: [lisere, lisereBas], leger };
+  // Ampoules sur le bord, comme une enseigne de spectacle.
+  const nb = leger ? 24 : 40;
+  const ampoules = new THREE.InstancedMesh(new THREE.SphereGeometry(0.034, 12, 8), lueur(0xffe2a0, 1.5), nb);
+  for (let k = 0; k < nb; k++) { const a = (k + 0.5) / nb * Math.PI * 2; ampoules.setMatrixAt(k, new THREE.Matrix4().makeTranslation(Math.sin(a) * (rayon - 0.07), 0.055, Math.cos(a) * (rayon - 0.07))); }
+  const socle = new THREE.Mesh(new THREE.LatheGeometry([V(0, 0), V(rayon * 0.66, 0), V(rayon * 0.66, 0.08), V(rayon * 0.5, 0.16), V(rayon * 0.44, 0.6), V(rayon * 0.56, 1.02), V(0, 1.02)], 48), mat(0x5a3fd0, { roughness: 0.4 }));
+  socle.position.y = -1.2;
+  const lisereBas = new THREE.Mesh(new THREE.TorusGeometry(rayon * 0.67, 0.025, 8, 96), lueur(CYAN, 1.1));
+  lisereBas.rotation.x = Math.PI / 2; lisereBas.position.y = -1.15;
+  groupe.add(chant, dessus, ampoules, socle, lisereBas, ombreAuSol(rayon * 1.35, -1.18));
+  return { groupe, feutre: dessus };
 }
 
-// --- Tabouret de candidat : assise ronde, pied chromé, anneau lumineux ---
-let MAT_CHROME = null, MAT_ASSISE = null;
+// --- Tabouret de candidat : assise rebondie, cerceau à la couleur du joueur ---
+let TABOURET = null, GEO_CERCEAU = null;
 export function creerTabouretPlateau(dir, rayon = 2.42, solY = -1.2, couleur = CYAN) {
-  if (!MAT_CHROME) { MAT_CHROME = mat(0xd8dce8, { metalness: 0.95, roughness: 0.18 }); MAT_ASSISE = mat(0x1a1530, { roughness: 0.4 }); }
-  const c = new THREE.Group();
   const h = 0.78;
-  const assise = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.22, 0.08, 28), MAT_ASSISE);
-  assise.position.y = h;
-  const anneau = new THREE.Mesh(new THREE.TorusGeometry(0.235, 0.012, 6, 32), lueur(couleur, 1.3));
-  anneau.rotation.x = Math.PI / 2; anneau.position.y = h - 0.04;
-  const pied = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, h, 10), MAT_CHROME);
-  pied.position.y = h / 2;
-  const base = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.22, 0.03, 24), MAT_CHROME);
-  base.position.y = 0.015;
-  const repose = new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.01, 6, 24), MAT_CHROME);
-  repose.rotation.x = Math.PI / 2; repose.position.y = h * 0.4;
-  c.add(assise, anneau, pied, base, repose);
+  if (!TABOURET) {
+    const g = new THREE.Group(), creme = mat(0xf3e9ff, { roughness: 0.3 });
+    const assise = new THREE.Mesh(new THREE.SphereGeometry(0.29, 28, 14), mat(0x7a5cf0, { roughness: 0.45 })); assise.scale.y = 0.34; assise.position.y = h + 0.02;
+    const pied = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, h, 14), creme); pied.position.y = h / 2;
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.25, 0.06, 28), creme); base.position.y = 0.03;
+    const repose = new THREE.Mesh(new THREE.TorusGeometry(0.17, 0.018, 8, 24), creme); repose.rotation.x = Math.PI / 2; repose.position.y = h * 0.4;
+    g.add(assise, pied, base, repose);
+    TABOURET = coudre(g);
+    GEO_CERCEAU = new THREE.TorusGeometry(0.285, 0.03, 10, 32);
+  }
+  const c = new THREE.Group();
+  TABOURET.forEach(({ geometrie, materiau }) => c.add(new THREE.Mesh(geometrie, materiau)));
+  const anneau = new THREE.Mesh(GEO_CERCEAU, mat(couleur, { roughness: 0.3 }));
+  anneau.rotation.x = Math.PI / 2; anneau.position.y = h - 0.02;
+  c.add(anneau);
   c.position.set(dir.x * rayon, solY, dir.z * rayon);
-  c.rotation.y = Math.atan2(dir.x, dir.z);
   return c;
-}
-
-// --- Étiquettes : bandeau noir brillant, liseré cyan, texte blanc ---
-export function dessinerEtiquettePlateau(ctx, texte, etat) {
-  dessinerEtiquetteTheme(ctx, texte, etat, {
-    police: POLICE_TEXTE, graisse: 800, rayon: 0.5,
-    fond: ['#221a4a', '#0e0a24'], fondActif: ['#ff5cb8', '#b8126a'],
-    bord: '#3ce8ff', bordActif: '#ffe0f2', texte: '#ffffff', texteActif: '#ffffff',
-  });
 }
 
 function couper(ctx, texte, largeur) {
@@ -108,41 +104,47 @@ export function creerDecorPlateau(scene, { nom = '', solY = -1.2, leger = false 
   const r = aleatoire(77);
   const Z_MUR = -6.2;
 
-  // Sol noir laqué avec un grand cercle lumineux autour du pupitre.
-  const sol = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), mat(0xffffff, {
-    roughness: 0.2, metalness: 0.4,
-    map: texture((ctx, L) => {
-      ctx.fillStyle = '#08061a'; ctx.fillRect(0, 0, L, L);
-      ctx.strokeStyle = 'rgba(120,90,255,0.10)'; ctx.lineWidth = 2;
-      for (let k = 0; k <= 16; k++) {
-        ctx.beginPath(); ctx.moveTo(k * L / 16, 0); ctx.lineTo(k * L / 16, L); ctx.stroke();
-        ctx.beginPath(); ctx.moveTo(0, k * L / 16); ctx.lineTo(L, k * L / 16); ctx.stroke();
-      }
-    }, 512, 512, [10, 10]),
-  }));
+  // Sol violet, et la piste ronde du plateau : rayons, cercles rose et bleu.
+  const sol = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), mate(0x33238a));
   sol.rotation.x = -Math.PI / 2;
   sol.position.y = solY;
-  decor.add(sol);
-  const cercle = new THREE.Mesh(new THREE.RingGeometry(2.85, 2.95, 96), lueur(CYAN, 1.1));
-  cercle.rotation.x = -Math.PI / 2;
-  cercle.position.y = solY + 0.005;
-  const cercle2 = new THREE.Mesh(new THREE.RingGeometry(3.15, 3.2, 96), lueur(MAGENTA, 1.0));
-  cercle2.rotation.x = -Math.PI / 2;
-  cercle2.position.y = solY + 0.005;
-  decor.add(cercle, cercle2);
+  const piste = new THREE.Mesh(new THREE.CircleGeometry(4.6, 96), mate(0xffffff, {
+    map: texture((ctx, L) => {
+      const c = L / 2;
+      rayons(ctx, L, '#5b41c8', '#4c34b2', 32);
+      const cercle = (r, l, coul) => { ctx.strokeStyle = coul; ctx.lineWidth = l; ctx.beginPath(); ctx.arc(c, c, r * c, 0, Math.PI * 2); ctx.stroke(); };
+      cercle(0.98, L * 0.02, '#e0357f'); cercle(0.945, L * 0.006, '#ffe2a0');
+      cercle(0.7, L * 0.012, '#35c9e6');
+    }, 1024),
+  }));
+  piste.rotation.x = -Math.PI / 2;
+  piste.position.y = solY + 0.01;
+  sol.receiveShadow = piste.receiveShadow = true;
+  // Dessinés en dernier : ce que la table cache n'est pas calculé pour rien.
+  piste.renderOrder = 1; sol.renderOrder = 2;
+  decor.add(sol, piste);
 
-  // Fond de scène : panneaux sombres à lattes lumineuses verticales.
-  const fondTex = texture((ctx, L, H) => {
-    grain('#0c0a24', { intensite: 0.04, graine: 3, nb: 3000 })(ctx, L, H);
-    for (let x = 0; x < L; x += 64) {
-      const g = ctx.createLinearGradient(0, 0, 0, H);
-      g.addColorStop(0, 'rgba(60,232,255,0)'); g.addColorStop(0.5, 'rgba(60,232,255,0.12)'); g.addColorStop(1, 'rgba(60,232,255,0)');
-      ctx.fillStyle = g; ctx.fillRect(x + 28, 0, 4, H);
-    }
-  }, 512, 512, [4, 1]);
-  const mur = new THREE.Mesh(new THREE.PlaneGeometry(26, 8), mat(0xffffff, { map: fondTex, roughness: 0.7 }));
+  const mur = new THREE.Mesh(new THREE.PlaneGeometry(26, 8), mate(0x4a32b0));
   mur.position.set(0, solY + 4, Z_MUR);
   decor.add(mur);
+
+  // Colonnes arrondies en arc de cercle, sous l'écran, coiffées d'ampoules.
+  const colonnes = new THREE.Group(), matRose = mat(0xe0357f, { roughness: 0.4 }), matBleu = mat(0x2a9fd0, { roughness: 0.4 }), matViolet = mat(0x6a4ae0, { roughness: 0.4 });
+  const places = [];
+  for (let k = -5; k <= 5; k++) {
+    const a = k * 0.165, x = Math.sin(a) * 5.7, z = -Math.cos(a) * 5.7 + 0.25, h = k % 2 ? 1.15 : 1.5;
+    const col = new THREE.Mesh(boite(0.86, h, 0.36, 0.17, 5), k % 2 ? matViolet : k % 4 ? matBleu : matRose);
+    col.position.set(x, h / 2, z); col.rotation.y = -a;
+    colonnes.add(col);
+    for (let j = 0; j < 3; j++) places.push([x + Math.sin(a) * -0.2 , solY + 0.3 + j * (h - 0.6) / 2, z + 0.2]);
+  }
+  const marche = new THREE.Mesh(new THREE.CylinderGeometry(5.15, 5.25, 0.16, 64, 1, false, Math.PI * 0.68, Math.PI * 0.64), matViolet);
+  marche.position.set(0, 0.0, -0.9);
+  colonnes.add(marche);
+  coudre(colonnes).forEach(({ geometrie, materiau }) => { const m = new THREE.Mesh(geometrie, materiau); m.position.y = solY; decor.add(m); });
+  const points = new THREE.InstancedMesh(new THREE.SphereGeometry(0.06, 12, 8), lueur(0xffe2a0, 1.5), places.length);
+  places.forEach((q, k) => points.setMatrixAt(k, new THREE.Matrix4().makeTranslation(...q)));
+  decor.add(points);
 
   // Grand écran LED : la carte s'y affiche.
   const ecrCanvas = document.createElement('canvas');
@@ -153,7 +155,7 @@ export function creerDecorPlateau(scene, { nom = '', solY = -1.2, leger = false 
   const dessinerEcran = () => {
     const ctx = ecrCanvas.getContext('2d'), L = 1024, H = 576;
     const g = ctx.createLinearGradient(0, 0, L, H);
-    g.addColorStop(0, '#2a0f5a'); g.addColorStop(0.55, '#140a3a'); g.addColorStop(1, '#3a0a3a');
+    g.addColorStop(0, '#4a1f9a'); g.addColorStop(0.55, '#2a1670'); g.addColorStop(1, '#7a1a6a');
     ctx.fillStyle = g; ctx.fillRect(0, 0, L, H);
     // Trame de pixels LED
     ctx.fillStyle = 'rgba(0,0,0,0.22)';
@@ -184,7 +186,7 @@ export function creerDecorPlateau(scene, { nom = '', solY = -1.2, leger = false 
   };
   dessinerEcran();
   quandPolicesPlateau(dessinerEcran);
-  const cadre = mat(0x0a0a12, { roughness: 0.35, metalness: 0.6 });
+  const cadre = mat(0x2a1c70, { roughness: 0.4 });
   const ecran = new THREE.Mesh(new THREE.BoxGeometry(6.0, 3.375, 0.1),
     [cadre, cadre, cadre, cadre, new THREE.MeshBasicMaterial({ map: ecrTex }), cadre]);
   ecran.position.set(0, solY + 3.5, Z_MUR + 0.08);
@@ -194,7 +196,7 @@ export function creerDecorPlateau(scene, { nom = '', solY = -1.2, leger = false 
   decor.add(bordEcran);
 
   // Arches de projecteurs (structure alu) au-dessus du plateau.
-  const alu = mat(0x8a8ea0, { metalness: 0.85, roughness: 0.35 });
+  const alu = mat(0xb8b0e0, { metalness: 0.5, roughness: 0.4 });
   const faisceaux = [];
   const spots = [];
   for (const z of leger ? [-1.2] : [-2.6, 0.2]) {
@@ -209,7 +211,7 @@ export function creerDecorPlateau(scene, { nom = '', solY = -1.2, leger = false 
     const nb = leger ? 3 : 5;
     for (let k = 0; k < nb; k++) {
       const x = -4 + k * (8 / (nb - 1));
-      const corps = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.13, 0.26, 12), mat(0x15151c, { metalness: 0.5, roughness: 0.4 }));
+      const corps = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.13, 0.26, 12), mat(0x3a2c80, { roughness: 0.4 }));
       corps.position.set(x, 4.38, z);
       const verre = new THREE.Mesh(new THREE.CircleGeometry(0.11, 16), lueur(k % 2 ? CYAN : MAGENTA, 1.8));
       verre.rotation.x = Math.PI / 2;
@@ -233,13 +235,13 @@ export function creerDecorPlateau(scene, { nom = '', solY = -1.2, leger = false 
   }
 
   // Gradins du public, dans l'ombre sur les côtés : silhouettes et petites lumières.
-  const silhouette = mat(0x0c0a1e, { roughness: 0.9 });
+  const silhouette = mate(0x2c1f6e);
   const tetes = new THREE.SphereGeometry(0.14, 8, 6);
   const corpsG = new THREE.CylinderGeometry(0.16, 0.2, 0.5, 8);
   const lumieresPublic = [];
   for (const cote of [-1, 1]) {
     for (let rang = 0; rang < (leger ? 1 : 3); rang++) {
-      const marche = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.4 + rang * 0.45, 7), mat(0x120f2a, { roughness: 0.8 }));
+      const marche = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.4 + rang * 0.45, 7), mate(0x4a32b0));
       const x = cote * (6.6 + rang * 0.9);
       marche.position.set(x, solY + (0.4 + rang * 0.45) / 2, -1.5);
       decor.add(marche);
@@ -283,11 +285,6 @@ export function creerDecorPlateau(scene, { nom = '', solY = -1.2, leger = false 
   direct.position.set(0, solY + 5.55, Z_MUR + 0.1);
   decor.add(direct);
 
-  // Lumière principale du plateau (douche blanche-violette au-dessus du pupitre).
-  const lumiere = new THREE.PointLight(0xe8dcff, 2.4, 9, 1.6);
-  lumiere.position.set(0, 3.2, -0.2);
-  decor.add(lumiere);
-
   scene.add(decor);
 
   function ecrireEcran(nouveau) {
@@ -304,5 +301,5 @@ export function creerDecorPlateau(scene, { nom = '', solY = -1.2, leger = false 
     spots.forEach((s, k) => s.material.color.setHex(k % 2 ? CYAN : MAGENTA).multiplyScalar(1.5 + Math.sin(t * 2 + k) * 0.35));
     direct.material.opacity = 0.75 + Math.sin(t * 3) * 0.25;
   }
-  return { decor, animer, lumiere, ecrireEcran };
+  return { decor, animer, ecrireEcran };
 }

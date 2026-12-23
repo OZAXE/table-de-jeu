@@ -266,10 +266,11 @@
 import * as THREE from 'three';
 import { lisser as lisserScene, POLICE, quandPoliceChargee } from './da/bar-moderne.js';
 import { modeLeger, optionsRendu, reglerRendu, surveillerFluidite } from './da/qualite.js';
+import { boite, eclairer, ombreContact, pinte, sousBock } from './da/patte.js';
 import { suivreZoneLibre } from './da/cadrage.js';
 import { creerSalon } from './commun/salon.js';
 import { FOND as FOND_SALLE, preparerAmbiancePub, creerDecorPub, quandPolicesPub } from './da/themes/pub.js';
-import { texture, mat, veinage, aleatoire, ombreAuSol } from './da/themes/outils.js';
+import { texture, mat, mate, aleatoire, ombreAuSol } from './da/themes/outils.js';
 
 // Version légère (interrupteur de l'accueil) : même salle, moins de détails.
 const LEGER = modeLeger();
@@ -301,8 +302,8 @@ const H_BOUCHON = 0.05;
 const TIRAGE_MAX = 0.3;         // tirer le doigt de 0,3 terrain = force maximale
 const BUTS = [3, 4, 5];
 const EQUIPES = [
-  { nom: 'Les Blondes', court: 'Blondes', couleur: '#f2c230', fonce: '#8a5a08', hex: 0xf2c230 },
-  { nom: 'Les Brunes', court: 'Brunes', couleur: '#8c2f1c', fonce: '#2e0d06', hex: 0x8c2f1c },
+  { nom: 'Les Blondes', court: 'Blondes', couleur: '#f2c230', capsule: '#f0a000', encre: '#6a3c00' },
+  { nom: 'Les Brunes', court: 'Brunes', couleur: '#8c2f1c', capsule: '#a8301c', encre: '#fff6e0' },
 ];
 
 // =====================================================================
@@ -354,18 +355,10 @@ function redimensionner() {
 window.addEventListener('resize', redimensionner);
 window.addEventListener('orientationchange', redimensionner);
 
-scene.add(new THREE.AmbientLight(0x2a2a24, 1.1));
-const keyLight = new THREE.DirectionalLight(0xffe2bc, 2.6);
-keyLight.position.set(0.9, 5, 1.4);
-keyLight.target.position.set(0, 0, 0);
-keyLight.castShadow = !LEGER;
-keyLight.shadow.mapSize.set(1024, 1024);
-Object.assign(keyLight.shadow.camera, { left: -2.6, right: 2.6, top: 2.6, bottom: -2.6, near: 0.5, far: 12 });
-scene.add(keyLight, keyLight.target);
 preparerAmbiancePub(renderer, scene, { leger: LEGER });
+eclairer(scene, { echelle: 2.2, chaud: 0xffe0b4, ambiance: 0xa8b890, rebond: 0x7a4426, force: 0.62, fond: 1.05, leger: LEGER });
 const decor = creerDecorPub(scene, { nom: 'Pichenette FC', solY: -1.2, leger: LEGER });
-// La lampe suspendue au-dessus de la table cacherait le terrain vu d'en haut : on la décroche
-// (sa lumière reste).
+// La lampe suspendue au-dessus de la table cacherait le terrain vu d'en haut : on la décroche.
 decor.decor.children.forEach(o => { if (o.isGroup && Math.abs(o.position.y - 3.0) < 0.01 && Math.abs(o.position.x) < 0.01) o.visible = false; });
 
 // Le « monde » tourne d'un demi-tour pour les Brunes : chacun a son but en bas.
@@ -379,35 +372,37 @@ function construireTerrain() {
   const g = new THREE.Group();
   const T = CAT.terrain;
   const lx = T.largeur / 2 * S, lz = T.longueur / 2 * S, gw = T.but_largeur / 2 * S, gp = T.but_profondeur * S;
-  const chene = texture(veinage('#5a3a1e', 31), 512);
-  // Plateau de la table, plus grand que le terrain.
-  const plateau = new THREE.Mesh(new THREE.BoxGeometry(2 * lx + 0.7, 0.1, 2 * lz + 2 * gp + 0.7),
-    mat(0xffffff, { map: chene, roughness: 0.35 }));
-  plateau.position.y = -0.055;
-  plateau.receiveShadow = true;
+  const chene = mate(0x9a5528), cheneFonce = mat(0x6d3716, { roughness: 0.32 });
+  // Plateau de la table, plus grand que le terrain, aux bords ronds.
+  const lp = 2 * lx + 1.7, pp = 2 * lz + 2 * gp + 0.95;
+  const plateau = new THREE.Mesh(boite(lp, 0.16, pp, 0.07, 4), chene);
+  plateau.position.y = -0.082;
+  plateau.receiveShadow = true; plateau.castShadow = !LEGER;
   g.add(plateau);
+  // Une pinte de chaque côté : une blonde près des Blondes, une brune près des Brunes.
+  [[lx * 0.76, lz + 0.37, 0xf0b81e, null], [-lx * 0.76, -lz - 0.37, 0xb8402a, 0x8a4426]].forEach(([x, z, bock, teinte]) => {
+    const sb = sousBock(bock), pi = pinte();
+    if (teinte) { const m = pi.userData.biere.material.clone(); m.color.set(teinte); pi.userData.biere.material = m; }
+    sb.position.set(x, 0, z); pi.position.set(x, 0.02, z); pi.rotation.y = x > 0 ? -0.6 : 2.4; pi.scale.setScalar(1.15);
+    g.add(sb, pi);
+  });
   // Le feutre dessiné : bandes de tonte, lignes à la craie, ronds de bière.
   const feutre = texture((ctx, L, H) => {
     for (let k = 0; k < 10; k++) {
-      ctx.fillStyle = k % 2 ? '#1f6b3e' : '#226f42';
+      ctx.fillStyle = k % 2 ? '#257a40' : '#2d8a4a';
       ctx.fillRect(0, k * H / 10, L, H / 10 + 1);
     }
     const r = aleatoire(9);
     for (let k = 0; k < 2500; k++) {
-      ctx.fillStyle = `rgba(${r() < 0.5 ? '0,0,0' : '255,255,255'},${0.03 + r() * 0.03})`;
+      ctx.fillStyle = `rgba(${r() < 0.5 ? '0,40,10' : '255,255,255'},${0.03 + r() * 0.03})`;
       ctx.fillRect(r() * L, r() * H, 2, 2);
     }
-    // Ronds de verre laissés par des pintes.
-    for (let k = 0; k < 5; k++) {
-      ctx.strokeStyle = `rgba(30,20,8,${0.12 + r() * 0.08})`; ctx.lineWidth = 5;
-      ctx.beginPath(); ctx.arc(r() * L, r() * H, 26 + r() * 10, 0, Math.PI * (1.3 + r() * 0.7)); ctx.stroke();
-    }
-    ctx.strokeStyle = 'rgba(245,240,225,0.85)'; ctx.lineWidth = 6;
+    ctx.strokeStyle = 'rgba(255,250,235,0.95)'; ctx.lineWidth = 7;
     const m = 8;
     ctx.strokeRect(m, m, L - 2 * m, H - 2 * m);
     ctx.beginPath(); ctx.moveTo(m, H / 2); ctx.lineTo(L - m, H / 2); ctx.stroke();
     ctx.beginPath(); ctx.arc(L / 2, H / 2, L * 0.16, 0, Math.PI * 2); ctx.stroke();
-    ctx.fillStyle = 'rgba(245,240,225,0.85)';
+    ctx.fillStyle = 'rgba(255,250,235,0.95)';
     ctx.beginPath(); ctx.arc(L / 2, H / 2, 8, 0, Math.PI * 2); ctx.fill();
     const surf = (haut) => {
       const y = haut ? m : H - m, s = haut ? 1 : -1;
@@ -422,23 +417,22 @@ function construireTerrain() {
     ctx.fillStyle = 'rgba(245,240,225,0.18)';
     ctx.fillText('PICHENETTE FC', L / 2, H * 0.33);
   }, 512, 820);
-  const pelouse = new THREE.Mesh(new THREE.PlaneGeometry(2 * lx, 2 * lz), mat(0xffffff, { map: feutre, roughness: 0.92 }));
+  const pelouse = new THREE.Mesh(new THREE.PlaneGeometry(2 * lx, 2 * lz), mate(0xffffff, { map: feutre }));
   pelouse.rotation.x = -Math.PI / 2;
   pelouse.position.y = 0.001;
   pelouse.receiveShadow = true;
   g.add(pelouse);
   // Fond des cages.
   [-1, 1].forEach(s => {
-    const fond = new THREE.Mesh(new THREE.PlaneGeometry(2 * gw, gp), mat(0x174f2e, { roughness: 0.95 }));
+    const fond = new THREE.Mesh(new THREE.PlaneGeometry(2 * gw, gp), mate(0x1f6b3a));
     fond.rotation.x = -Math.PI / 2;
     fond.position.set(0, 0.001, s * (lz + gp / 2));
     g.add(fond);
   });
   // Bandes en chêne (le long des bords, ouvertes devant les cages).
-  const matBande = mat(0xffffff, { map: chene, roughness: 0.3 });
-  const hB = 0.07, eB = 0.09;
+  const hB = 0.09, eB = 0.09;
   const bande = (l, x, z, tourne) => {
-    const b = new THREE.Mesh(new THREE.BoxGeometry(l, hB, eB), matBande);
+    const b = new THREE.Mesh(boite(l, hB, eB, 0.03, 4), cheneFonce);
     b.position.set(x, hB / 2, z);
     if (tourne) b.rotation.y = Math.PI / 2;
     b.castShadow = true; b.receiveShadow = true;
@@ -451,28 +445,29 @@ function construireTerrain() {
     bande(l, -(gw + l / 2), s * (lz + eB / 2));
     bande(l, gw + l / 2, s * (lz + eB / 2));
   });
-  // Cages : poteaux en laiton et filet.
-  const laiton = mat(0xc9a25a, { metalness: 0.9, roughness: 0.28 });
+  // Cages : gros poteaux blancs et filet.
+  const poteau = mat(0xfff6e4, { roughness: 0.3 });
   const filetTex = texture((ctx, L, H) => {
     ctx.clearRect(0, 0, L, H);
-    ctx.strokeStyle = 'rgba(250,250,245,0.85)'; ctx.lineWidth = 2;
-    for (let x = 0; x <= L; x += 12) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); }
-    for (let y = 0; y <= H; y += 12) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(L, y); ctx.stroke(); }
+    ctx.strokeStyle = 'rgba(255,255,250,0.95)'; ctx.lineWidth = 2.5;
+    for (let x = 0; x <= L; x += 16) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); }
+    for (let y = 0; y <= H; y += 16) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(L, y); ctx.stroke(); }
   }, 128, 128);
   filetTex.wrapS = filetTex.wrapT = THREE.RepeatWrapping;
   const matFilet = new THREE.MeshStandardMaterial({ map: filetTex, transparent: true, side: THREE.DoubleSide, roughness: 0.9, depthWrite: false });
-  const hC = 0.12;
+  const hC = 0.15;
   [-1, 1].forEach(s => {
     const zL = s * lz, zF = s * (lz + gp);
     [-gw, gw].forEach(x => {
-      const p = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, hC, 10), laiton);
+      const p = new THREE.Mesh(new THREE.CapsuleGeometry(0.022, hC, 6, 14), poteau);
       p.position.set(x, hC / 2, zL);
       p.castShadow = true;
       g.add(p);
     });
-    const barre = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 2 * gw, 10), laiton);
+    const barre = new THREE.Mesh(new THREE.CapsuleGeometry(0.022, 2 * gw, 6, 14), poteau);
     barre.rotation.z = Math.PI / 2;
     barre.position.set(0, hC, zL);
+    barre.castShadow = true;
     g.add(barre);
     const fondF = new THREE.Mesh(new THREE.PlaneGeometry(2 * gw, hC), matFilet);
     fondF.position.set(0, hC / 2, zF);
@@ -502,36 +497,46 @@ function construireTerrain() {
 }
 
 // --- Les capsules (palets) et le bouchon (balle) ---
+// Le dessus imprimé : cercle ivoire et initiale, à la couleur de l'équipe.
 function texteCapsule(e) {
   const eq = EQUIPES[e];
   return texture((ctx, L) => {
-    const c = L / 2;
-    const gr = ctx.createRadialGradient(c * 0.8, c * 0.7, 4, c, c, c);
-    gr.addColorStop(0, '#ffffff'); gr.addColorStop(0.12, eq.couleur); gr.addColorStop(1, eq.fonce);
-    ctx.fillStyle = gr; ctx.fillRect(0, 0, L, L);
-    ctx.strokeStyle = e === 0 ? 'rgba(90,50,0,0.6)' : 'rgba(255,225,190,0.7)';
-    ctx.lineWidth = L * 0.04;
-    ctx.beginPath(); ctx.arc(c, c, c * 0.72, 0, Math.PI * 2); ctx.stroke();
-    ctx.fillStyle = e === 0 ? '#5a3500' : '#f4e3c8';
-    ctx.font = `900 ${Math.round(L * 0.42)}px ${POLICE}`;
+    const c = L / 2, disque = (r, coul) => { ctx.fillStyle = coul; ctx.beginPath(); ctx.arc(c, c, r * c, 0, Math.PI * 2); ctx.fill(); };
+    ctx.fillStyle = eq.capsule; ctx.fillRect(0, 0, L, L);
+    disque(0.8, '#fff6e0'); disque(0.69, eq.capsule);
+    ctx.fillStyle = eq.encre;
+    ctx.font = `900 ${Math.round(L * (e === 0 ? 0.52 : 0.42))}px ${POLICE}`;
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillText(e === 0 ? 'B' : 'Br'.slice(0, 2), c, c * 1.04);
-  }, 128);
+    ctx.fillText(e === 0 ? 'B' : 'Br', c, c * 1.05);
+  }, 256);
 }
 let MATS_CAPSULE = null;
+// Une vraie capsule couronne : dessus bombé, épaule ronde, jupe évasée à 21 crans.
+// Deux groupes de faces : 0 = métal, 1 = dessus imprimé.
 function geoCapsule(r) {
-  // Une capsule couronne : jupe plissée (21 crans), dessus bombé.
-  const g = new THREE.CylinderGeometry(r * 0.93, r, H_CAPSULE, 42, 1, false);
-  const p = g.attributes.position;
-  for (let k = 0; k < p.count; k++) {
-    const x = p.getX(k), y = p.getY(k), z = p.getZ(k);
-    const ang = Math.atan2(z, x);
-    const rr = Math.hypot(x, z);
-    if (rr < r * 0.5) continue;
-    const cran = (Math.round(ang / (Math.PI * 2) * 42) % 2 === 0) ? 1 : 0.92;
-    const f = y < 0 ? cran : 1;
-    p.setX(k, x * f); p.setZ(k, z * f);
+  const CRANS = 21, SEG = CRANS * (LEGER ? 4 : 6), h = H_CAPSULE;
+  // [rayon, hauteur, profondeur du cran] du bas de la jupe au centre du dessus.
+  const profil = [[1.0, 0.0, 0.13], [0.97, 0.3, 0.1], [0.92, 0.62, 0.05], [0.87, 0.86, 0.012], [0.8, 0.97, 0], [0.72, 1.0, 0], [0.4, 1.06, 0], [0, 1.08, 0]];
+  const LIMITE = 4;   // à partir d'ici, c'est le dessus
+  const pos = [], uv = [], idx = [[], []];
+  profil.forEach(([pr, ph, creux]) => {
+    for (let k = 0; k <= SEG; k++) {
+      const a = k / SEG * Math.PI * 2;
+      const rr = r * (pr - creux * (0.5 - 0.5 * Math.cos(a * CRANS)));
+      const x = Math.sin(a) * rr, z = Math.cos(a) * rr;
+      pos.push(x, (ph - 0.5) * h, z);
+      uv.push(0.5 + x / (r * 1.6), 0.5 - z / (r * 1.6));
+    }
+  });
+  for (let j = 0; j < profil.length - 1; j++) for (let k = 0; k < SEG; k++) {
+    const a = j * (SEG + 1) + k, b = a + SEG + 1;
+    idx[j >= LIMITE ? 1 : 0].push(a, a + 1, b, a + 1, b + 1, b);
   }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setIndex(idx[0].concat(idx[1]));
+  g.addGroup(0, idx[0].length, 0); g.addGroup(idx[0].length, idx[1].length, 1);
   g.computeVertexNormals();
   return g;
 }
@@ -545,9 +550,9 @@ function construirePieces() {
   const geo = geoCapsule(r);
   if (!MATS_CAPSULE) {
     MATS_CAPSULE = [0, 1].map(e => {
-      const cote = mat(EQUIPES[e].hex, { metalness: 0.75, roughness: 0.32 });
-      const dessus = mat(0xffffff, { map: texteCapsule(e), metalness: 0.55, roughness: 0.35 });
-      return [cote, dessus, cote];
+      const cote = mat(EQUIPES[e].capsule, { metalness: 0.35, roughness: 0.28 });
+      const dessus = mat(0xffffff, { map: texteCapsule(e), metalness: 0, roughness: 0.5 });
+      return [cote, dessus];
     });
   }
   const geoAnneau = new THREE.RingGeometry(r * 1.18, r * 1.42, 40);
@@ -558,7 +563,8 @@ function construirePieces() {
     const m = new THREE.Mesh(geo, MATS_CAPSULE[e]);
     m.position.y = H_CAPSULE / 2;
     m.castShadow = true;
-    gp.add(m);
+    m.rotation.y = monde.rotation.y;
+    gp.add(m, ombreContact(r * 1.35, 0.55));
     const anneau = new THREE.Mesh(geoAnneau, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.0, depthWrite: false }));
     anneau.rotation.x = -Math.PI / 2;
     anneau.position.y = 0.004;
@@ -578,18 +584,18 @@ function construirePieces() {
   }
   const rb = CAT.balle * S;
   const liege = texture((ctx, L) => {
-    ctx.fillStyle = '#c99a5c'; ctx.fillRect(0, 0, L, L);
+    ctx.fillStyle = '#e8bd80'; ctx.fillRect(0, 0, L, L);
     const a = aleatoire(3);
     for (let k = 0; k < 500; k++) {
-      ctx.fillStyle = `rgba(${a() < 0.5 ? '90,55,20' : '240,210,160'},${0.25 + a() * 0.35})`;
+      ctx.fillStyle = `rgba(${a() < 0.5 ? '140,85,35' : '255,232,190'},${0.2 + a() * 0.3})`;
       ctx.beginPath(); ctx.arc(a() * L, a() * L, 1 + a() * 2.5, 0, Math.PI * 2); ctx.fill();
     }
   }, 128);
   bouchon = new THREE.Group();
-  const corps = new THREE.Mesh(new THREE.CylinderGeometry(rb, rb, H_BOUCHON, 32), mat(0xffffff, { map: liege, roughness: 0.9 }));
+  const corps = new THREE.Mesh(new THREE.LatheGeometry([[0, 0], [0.9, 0], [1, 0.1], [1, 0.85], [0.88, 1], [0, 1]].map(([x, y]) => new THREE.Vector2(x * rb, (y - 0.5) * H_BOUCHON)), 32), mat(0xffffff, { map: liege, roughness: 0.85 }));
   corps.position.y = H_BOUCHON / 2;
   corps.castShadow = true;
-  bouchon.add(corps);
+  bouchon.add(corps, ombreContact(rb * 1.6, 0.6));
   const halo = new THREE.Mesh(new THREE.RingGeometry(rb * 1.25, rb * 1.6, 32), new THREE.MeshBasicMaterial({ color: 0xfff1c4, transparent: true, opacity: 0.55, depthWrite: false }));
   halo.rotation.x = -Math.PI / 2;
   halo.position.y = 0.004;
@@ -1193,6 +1199,7 @@ function majAnneaux() {
 function orienterMonde() {
   const e = monEquipe();
   monde.rotation.y = e === 1 ? Math.PI : 0;
+  capsules.forEach(c => { c.maillage.rotation.y = monde.rotation.y; });   // initiales à l'endroit
 }
 
 // =====================================================================
