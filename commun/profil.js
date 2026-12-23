@@ -348,7 +348,7 @@
     BAREME.forEach((b) => ligne(b, 'td'));
     d.append(t,
       el('p', '', 'Quand plus de la moitié de la table gagne (le village au Loup-Garou), la victoire vaut moitié moins.'),
-      el('p', '', 'Kinito, Buckshot et Casino n\'ont pas de fin : les comptes se font tous les quarts d\'heure. Gagne celui qui a perdu le moins de manches, bu le moins de gorgées ou raflé le plus de jetons.'),
+      el('p', '', 'Kinito, Buckshot et Casino n\'ont pas de fin (sauf un tournoi au Casino, compté comme une partie) : les comptes se font tous les quarts d\'heure. Gagne celui qui a perdu le moins de manches, bu le moins de gorgées ou raflé le plus de jetons.'),
       el('p', '', 'Le classement de la saison repart de zéro les 21 décembre, mars, juin et septembre. Les points de ton profil, eux, restent à vie.'),
       el('p', '', 'Il faut être au moins deux, et rien ne compte contre les bots.'));
     return d;
