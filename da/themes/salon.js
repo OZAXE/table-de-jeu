@@ -10,6 +10,7 @@
 // d'objets sur la table, pas de lumière du lampadaire.
 // =====================================================================
 import * as THREE from 'three';
+import { boite as boiteRonde } from '../patte.js';
 import { aleatoire, texture, mat, lueur, veinage, grain, planches, ambiance, ombreAuSol, quandPolices, lisserTheme } from './outils.js';
 
 export const FOND = 0x0f0b1a;
@@ -18,7 +19,7 @@ export const POLICE_TEXTE = "Fredoka, system-ui, sans-serif";
 export const quandPolicesSalon = (fn) => quandPolices(['48px "Permanent Marker"', '600 48px Fredoka'], fn);
 
 export function preparerAmbianceSalon(renderer, scene, { leger = false } = {}) {
-  ambiance(renderer, scene, { fond: FOND, ciel: 0x7a6ab8, sol: 0x1a0f1c, intensite: 0.5, leger });
+  ambiance(renderer, scene, { fond: FOND, ciel: 0x7a6ab8, sol: 0x1a0f1c, intensite: 0, leger });
 }
 
 // demi : demi-côté du socle du plateau ; dessous : y du dessous du socle.
@@ -36,9 +37,9 @@ export function creerSalon(scene, { demi = 5.95, dessous = -0.55, leger = false 
   const tapis = new THREE.Mesh(new THREE.PlaneGeometry(2 * T + 7, 2 * T + 5), mat(0xffffff, {
     roughness: 1,
     map: texture((ctx, L, H) => {
-      grain('#b8a6c8', { intensite: 0.08, graine: 9, nb: 9000 })(ctx, L, H);
+      grain('#e6d8c2', { intensite: 0.05, graine: 9, nb: 9000 })(ctx, L, H);
       // Losanges berbères et franges.
-      ctx.strokeStyle = 'rgba(60,40,50,0.55)'; ctx.lineWidth = 6;
+      ctx.strokeStyle = 'rgba(90,60,110,0.45)'; ctx.lineWidth = 5;
       for (let y = 60; y < H - 40; y += 90) {
         ctx.beginPath();
         for (let x = 30; x <= L - 30; x += 60) ctx.lineTo(x, y + ((x / 60) % 2 ? 30 : -30));
@@ -52,8 +53,8 @@ export function creerSalon(scene, { demi = 5.95, dessous = -0.55, leger = false 
   decor.add(parquet, tapis);
 
   // --- Table basse en pin, plateau débordant, quatre pieds carrés ---
-  const pin = mat(0xffffff, { map: texture(veinage('#b9875a', 31), 512, 512), roughness: 0.55 });
-  const plateau = new THREE.Mesh(new THREE.BoxGeometry(2 * T, 0.32, 2 * T), pin);
+  const pin = mat(0xffffff, { map: texture(veinage('#7a4426', 31), 512, 512), roughness: 0.55 });
+  const plateau = new THREE.Mesh(boiteRonde(2 * T, 0.4, 2 * T, 0.18, 5), pin);
   plateau.position.y = dessous - 0.16; plateau.receiveShadow = true; plateau.castShadow = !leger;
   decor.add(plateau);
   [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([sx, sz]) => {
@@ -141,7 +142,7 @@ export function creerSalon(scene, { demi = 5.95, dessous = -0.55, leger = false 
   // --- Le fond de la pièce : mur, fenêtre, canapé, affiches, guirlande ---
   const ZM = -T - 7;                     // mur du fond
   const mur = new THREE.Mesh(new THREE.PlaneGeometry(90, 26), mat(0xffffff, {
-    roughness: 0.95, map: texture(grain('#3a2f5a', { intensite: 0.07, graine: 3, nb: 6000 }), 512, 256, [6, 2]),
+    roughness: 0.95, map: texture(grain('#5b4a92', { intensite: 0.07, graine: 3, nb: 6000 }), 512, 256, [6, 2]),
   }));
   mur.position.set(0, SOL + 13, ZM);
   const murG = mur.clone(); murG.rotation.y = Math.PI / 2; murG.position.set(-T - 12, SOL + 13, 0);
@@ -200,15 +201,15 @@ export function creerSalon(scene, { demi = 5.95, dessous = -0.55, leger = false 
   });
 
   // Canapé violet au fond, avec ses coussins.
-  const tissu = mat(0xffffff, { roughness: 0.95, map: texture(grain('#5b2a86', { intensite: 0.1, graine: 4, nb: 5000 }), 256, 256) });
+  const tissu = mat(0xffffff, { roughness: 0.95, map: texture(grain('#7a45b8', { intensite: 0.1, graine: 4, nb: 5000 }), 256, 256) });
   const canape = new THREE.Group();
-  const assise = new THREE.Mesh(new THREE.BoxGeometry(13, 1.6, 3.6), tissu); assise.position.y = 0.8;
-  const dossier = new THREE.Mesh(new THREE.BoxGeometry(13, 2.6, 1.1), tissu); dossier.position.set(0, 2.1, -1.3);
-  const accG = new THREE.Mesh(new THREE.BoxGeometry(1.1, 2.3, 3.6), tissu); accG.position.set(-6.5, 1.15, 0);
+  const assise = new THREE.Mesh(boiteRonde(13, 1.6, 3.6, 0.4, 5), tissu); assise.position.y = 0.8;
+  const dossier = new THREE.Mesh(boiteRonde(13, 2.8, 1.3, 0.5, 5), tissu); dossier.position.set(0, 2.1, -1.3);
+  const accG = new THREE.Mesh(boiteRonde(1.5, 2.5, 3.8, 0.6, 5), tissu); accG.position.set(-6.5, 1.15, 0);
   const accD = accG.clone(); accD.position.x = 6.5;
   canape.add(assise, dossier, accG, accD);
   [['#fde047', -3.5], ['#2fd8c8', 0], ['#ff7eb6', 3.5]].forEach(([c, x]) => {
-    const cou = new THREE.Mesh(new THREE.BoxGeometry(2.2, 1.6, 0.5), mat(c, { roughness: 0.9 }));
+    const cou = new THREE.Mesh(boiteRonde(2.3, 2.0, 0.9, 0.42, 5), mat(c, { roughness: 0.9 }));
     cou.position.set(x, 2.3, -0.6); cou.rotation.set(-0.25, 0, (r() - 0.5) * 0.3);
     canape.add(cou);
   });
@@ -224,11 +225,6 @@ export function creerSalon(scene, { demi = 5.95, dessous = -0.55, leger = false 
   lampe.add(tige, abat);
   lampe.position.set(-T - 7, SOL, ZM + 3);
   decor.add(lampe);
-  if (!leger) {
-    const chaude = new THREE.PointLight(0xffa850, 26, 30, 1.6);
-    chaude.position.set(-T - 7, SOL + 8.6, ZM + 3);
-    decor.add(chaude);
-  }
 
   // Guirlande lumineuse : festons le long du mur du fond.
   const ampoules = [];

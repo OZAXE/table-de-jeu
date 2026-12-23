@@ -90,7 +90,7 @@ export function ambiance(renderer, scene, { fond, ciel, sol, intensite = 0.6, le
     scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
     pmrem.dispose();
   }
-  scene.add(new THREE.HemisphereLight(ciel, sol, leger ? intensite * 1.4 : intensite));
+  if (intensite) scene.add(new THREE.HemisphereLight(ciel, sol, leger ? intensite * 1.4 : intensite));
 }
 
 // Ombre douce au sol sous la table : elle se pose au lieu de flotter.

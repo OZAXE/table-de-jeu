@@ -387,6 +387,7 @@
 <script type="module">
 import * as THREE from 'three';
 import { modeLeger, optionsRendu, reglerRendu, surveillerFluidite } from './da/qualite.js';
+import { eclairer, boite, pion as creerPionPatte, de as creerDePatte } from './da/patte.js';
 import { suivreZoneLibre } from './da/cadrage.js';
 import { creerSalon } from './commun/salon.js';
 import { FOND, preparerAmbianceSalon, creerSalon as creerDecorSalon } from './da/themes/salon.js';
@@ -2060,18 +2061,7 @@ window.addEventListener('orientationchange', redimensionner);
 // La nuit dans le salon : lumière d'ambiance violette, et le plafonnier
 // (chaud) qui éclaire le plateau pour que les cases restent lisibles.
 preparerAmbianceSalon(renderer, scene, { leger: LEGER });
-scene.add(new THREE.AmbientLight(0xc8b8ff, LEGER ? 0.5 : 0.18));
-// Le plafonnier : un cône de lumière sur la table basse. Le plateau est
-// bien éclairé, le reste de la pièce tombe dans la pénombre.
-const soleil = new THREE.SpotLight(0xffe2bc, LEGER ? 3.4 : 3.0, 0, 0.5, 0.55, 0);
-soleil.position.set(-2, 24, 5);
-soleil.target.position.set(0, 0, 0);
-soleil.castShadow = !LEGER;
-soleil.shadow.mapSize.set(1024, 1024);
-soleil.shadow.camera.near = 8;
-soleil.shadow.camera.far = 40;
-soleil.shadow.bias = -0.0005;
-scene.add(soleil, soleil.target);
+eclairer(scene, { echelle: 7.2, chaud: 0xffe2b8, ambiance: 0x8a7ad0, rebond: 0x5a3040, force: 0.62, fond: 0.75, leger: LEGER });
 
 function matiere(couleur, rugosite) {
   return new THREE.MeshStandardMaterial({ color: couleur, roughness: rugosite === undefined ? 0.8 : rugosite, flatShading: true });
@@ -2238,34 +2228,34 @@ function textureCentre() {
   const cv = document.createElement('canvas');
   cv.width = cv.height = S;
   const ctx = cv.getContext('2d');
-  ctx.fillStyle = '#e4f3e6';
-  ctx.fillRect(0, 0, S, S);
+  // Le plan de Poitiers, simplifié : le Clain, le Parc de Blossac, les rues, les toits.
+  let g = 7; const al = () => { g = (g * 1664525 + 1013904223) >>> 0; return g / 4294967296; };
+  ctx.fillStyle = '#cfe6c4'; ctx.fillRect(0, 0, S, S);
+  ctx.fillStyle = '#b4d9a6';
+  [[180, 860, 150], [860, 170, 130], [905, 620, 90], [110, 520, 80]].forEach(([x, y, r]) => { ctx.beginPath(); ctx.ellipse(x, y, r * 1.25, r, 0.3, 0, 7); ctx.fill(); });
+  const trait = (pts, l, c) => { ctx.strokeStyle = c; ctx.lineWidth = l; ctx.lineCap = ctx.lineJoin = 'round'; ctx.beginPath(); ctx.moveTo(...pts[0]); for (let k = 1; k < pts.length - 1; k++) ctx.quadraticCurveTo(...pts[k], (pts[k][0] + pts[k + 1][0]) / 2, (pts[k][1] + pts[k + 1][1]) / 2); ctx.lineTo(...pts[pts.length - 1]); ctx.stroke(); };
+  const clain = [[620, -20], [700, 120], [930, 260], [860, 420], [960, 560], [780, 760], [840, 900], [700, 1044]];
+  trait(clain, 70, '#9fd0e6'); trait(clain, 52, '#7dbfe0'); trait(clain, 8, '#a9d9ee');
+  [[[-20, 300], [260, 330], [520, 240], [1044, 330]], [[-20, 690], [300, 640], [600, 700], [1044, 660]], [[330, -20], [300, 300], [380, 640], [320, 1044]], [[560, -20], [520, 300], [600, 700], [540, 1044]], [[-20, 60], [250, 180], [560, 480], [1044, 960]]]
+    .forEach(r => trait(r, 20, '#fbf6e6'));
+  for (let k = 0; k < 90; k++) {
+    const x = 40 + al() * 640, y = 40 + al() * 940, l = 24 + al() * 26, h = 20 + al() * 18;
+    const p = ctx.getImageData(x + l / 2, y + h / 2, 1, 1).data;
+    if (p[0] !== 207) continue;                    // seulement sur l'herbe, jamais sur une rue
+    ctx.fillStyle = 'rgba(60,80,50,.22)'; ctx.fillRect(x + 4, y + 5, l, h);
+    ctx.fillStyle = ['#e58a5c', '#d9774d', '#eda06f'][k % 3]; ctx.fillRect(x, y, l, h);
+    ctx.fillStyle = 'rgba(255,255,255,.22)'; ctx.fillRect(x, y, l, h / 2);
+  }
+  // Le titre, sur un ruban.
   ctx.save();
-  ctx.translate(S / 2, S / 2);
-  ctx.rotate(-Math.PI / 4);
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillStyle = '#e8543f';
-  ctx.strokeStyle = '#ffffff';
-  ctx.lineWidth = 18;
-  ctx.font = '700 150px Fredoka, sans-serif';
-  ctx.strokeText('PICOPOLY', 0, -10);
-  ctx.fillText('PICOPOLY', 0, -10);
-  ctx.fillStyle = '#5a7a62';
-  ctx.font = '500 44px Fredoka, sans-serif';
-  ctx.fillText('les bars de Poitiers', 0, 90);
+  ctx.translate(S / 2, S / 2); ctx.rotate(-Math.PI / 4);
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillStyle = 'rgba(40,30,20,.25)'; ctx.beginPath(); ctx.roundRect(-452, -92, 904, 208, 34); ctx.fill();
+  ctx.fillStyle = '#e2483a'; ctx.beginPath(); ctx.roundRect(-460, -104, 920, 208, 34); ctx.fill();
+  ctx.strokeStyle = '#fdf3dc'; ctx.lineWidth = 6; ctx.beginPath(); ctx.roundRect(-446, -90, 892, 180, 24); ctx.stroke();
+  ctx.fillStyle = '#fdf3dc'; ctx.font = '700 142px Fredoka, sans-serif'; ctx.fillText('PICOPOLY', 0, -10);
+  ctx.font = '600 38px Fredoka, sans-serif'; ctx.fillText('les bars de Poitiers', 0, 64);
   ctx.restore();
-  // Emplacements des deux paquets.
-  ctx.setLineDash([18, 12]);
-  ctx.lineWidth = 6;
-  [['#f39c33', 0.27, 0.27, 'CHANCE'], ['#4da3e0', 0.73, 0.73, 'CAISSE']].forEach(([coul, px, py, t]) => {
-    ctx.save();
-    ctx.translate(S * px, S * py);
-    ctx.rotate(-Math.PI / 4);
-    ctx.strokeStyle = coul;
-    ctx.strokeRect(-95, -130, 190, 260);
-    ctx.restore();
-  });
   const tex = new THREE.CanvasTexture(cv);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 4;
@@ -2279,9 +2269,13 @@ const constructions = [];    // { maisons: [4], hotel }
 const surbrillances = [];    // voile doré pulsant (case à choisir)
 
 function creerPlateau() {
-  const socle = new THREE.Mesh(new THREE.BoxGeometry(2 * DEMI + 0.9, 0.5, 2 * DEMI + 0.9), matiere(0xd8b27a, 0.7));
+  // Un vrai plateau de bois : chant épais, arrondi, filet laiton.
+  const socle = new THREE.Mesh(boite(2 * DEMI + 0.9, 0.5, 2 * DEMI + 0.9, 0.2, 5), new THREE.MeshStandardMaterial({ color: 0x1f4f6b, roughness: 0.35 }));
   socle.position.y = -0.3;
-  socle.receiveShadow = true;
+  socle.receiveShadow = true; socle.castShadow = true;
+  const filet = new THREE.Mesh(new THREE.BoxGeometry(2 * DEMI + 0.26, 0.1, 2 * DEMI + 0.26), new THREE.MeshStandardMaterial({ color: 0xe0b050, roughness: 0.35, metalness: 0.6 }));
+  filet.position.y = -0.055;
+  scene.add(filet);
   scene.add(socle);
   const planche = new THREE.Mesh(new THREE.BoxGeometry(2 * DEMI + 0.1, 0.1, 2 * DEMI + 0.1), matiere(0xfdf8ec, 0.9));
   planche.position.y = -0.05;
@@ -2296,7 +2290,7 @@ function creerPlateau() {
   scene.add(centre);
 
   const matHypo = new THREE.MeshBasicMaterial({ color: 0x8a8580, transparent: true, opacity: 0.55, depthWrite: false });
-  const geoMaison = new THREE.BoxGeometry(0.15, 0.12, 0.15);
+  const geoMaison = boite(0.17, 0.13, 0.17, 0.025, 2);
   const geoToit = new THREE.ConeGeometry(0.13, 0.1, 4);
   const matMaison = matiere(0x2e9a55, 0.6);
   const matHotel = matiere(0xd8453b, 0.6);
@@ -2357,7 +2351,7 @@ function creerPlateau() {
       scene.add(maison);
       bloc.maisons.push(maison);
     }
-    const hotel = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.24, 0.2), matHotel);
+    const hotel = new THREE.Mesh(boite(0.46, 0.26, 0.22, 0.04, 3), matHotel);
     hotel.position.copy(pointCase(k, 0, vBande, Y_PLATEAU + 0.12));
     if (g.cote === 'gauche' || g.cote === 'droite') hotel.rotation.y = Math.PI / 2;
     hotel.castShadow = true;
@@ -2419,11 +2413,13 @@ function creerCarte3D(paquet) {
 }
 
 for (const paquet of ['chance', 'caisse']) {
-  for (let n = 0; n < 6; n++) {
+  // Un seul bloc par paquet : neuf cartes séparées coûtaient cher à dessiner.
+  {
     const c = creerCarte3D(paquet);
+    c.scale.set(1.2, 13, 1.2);
     c.position.copy(PAQUET_POS[paquet]);
-    c.position.y = 0.012 + n * 0.02;
-    c.rotation.y = -Math.PI / 4 + (Math.random() - 0.5) * 0.06;
+    c.position.y = 0.12;
+    c.rotation.y = -Math.PI / 4;
     scene.add(c);
   }
 }
@@ -2477,9 +2473,8 @@ function textureFaceDe(valeur, fond, encre) {
 }
 
 function creerDe(faces, fond, encre) {
-  const mats = faces.map(v => new THREE.MeshStandardMaterial({ map: textureFaceDe(v, fond, encre), roughness: 0.4 }));
-  const m = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.46, 0.46), mats);
-  m.castShadow = true;
+  // L'emoji remplace le nom des deux faces spéciales du dé rapide.
+  const m = creerDePatte(faces.map(v => v === 'bus' ? '🚌' : v === 'monopoly' ? '🎩' : v), 0.5, { fond: fond === '#ffffff' ? undefined : fond, encre });
   m.position.set(0, -2, 0);      // rangé sous la table tant qu'on n'a pas lancé
   scene.add(m);
   return m;
@@ -2775,16 +2770,8 @@ function positionPion(k, i, enPrison) {
 }
 
 function creerPion(i) {
-  const g = new THREE.Group();
-  const mat = new THREE.MeshStandardMaterial({ color: COULEURS_JOUEURS[i % COULEURS_JOUEURS.length], roughness: 0.35, metalness: 0.05 });
-  const socle = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.15, 0.06, 18), mat);
-  socle.position.y = 0.03;
-  const corps = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.11, 0.26, 16), mat);
-  corps.position.y = 0.19;
-  const tete = new THREE.Mesh(new THREE.SphereGeometry(0.085, 16, 12), mat);
-  tete.position.y = 0.37;
-  g.add(socle, corps, tete);
-  g.traverse(o => { if (o.isMesh) o.castShadow = true; });
+  const g = creerPionPatte(COULEURS_JOUEURS[i % COULEURS_JOUEURS.length]);
+  g.scale.setScalar(1.05);
   scene.add(g);
   return { groupe: g, case: 0, prison: false, index: i };
 }
