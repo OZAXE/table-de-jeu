@@ -337,7 +337,6 @@ import {
   quandPoliceChargee, creerSousVerre, creerTableRonde, POLICE,
 } from './da/bar-moderne.js';
 import { modeLeger, optionsRendu, reglerRendu, surveillerFluidite } from './da/qualite.js';
-import { STYLE, creerPatte, tapisAffiche, etiquetteAffiche, solAffiches, NOIR } from './da/patte.js';
 import { suivreZoneLibre } from './da/cadrage.js';
 import { creerSalon } from './commun/salon.js';
 import {
@@ -488,12 +487,6 @@ preparerAmbianceBistrot(renderer, scene, { leger: LEGER });
 // Noyer foncé, feutre vert profond au centre, cerclage laiton.
 const { groupe: table } = creerTableBistrot(R_TABLE, { leger: LEGER });
 scene.add(table);
-if (STYLE) {
-  table.add(tapisAffiche(R_TABLE - 0.2, 'KINITO'));
-  table.children.forEach(o => { if (o.isMesh && o.material) o.material.userData.net = true; });
-  table.children[0].castShadow = true;
-  if (STYLE !== 'encre') table.children[2].material.color.set(NOIR);
-}
 
 // =====================================================================
 // DÉCOR DU BAR (arrière-plan, derrière les joueurs)
@@ -503,7 +496,6 @@ if (STYLE) {
 const SOL_Y = -1.2;
 
 const decor = creerDecorBistrot(scene, { nom: 'Kinito', solY: SOL_Y, leger: LEGER });
-if (STYLE === 'papier') scene.add(solAffiches(SOL_Y, 22, ['KINITO', 'SHIELD', 'BLUFF', 'MENTEUR', '21']));
 
 // =====================================================================
 // ANNONCE FLOTTANTE — au-dessus du centre de la table, vue par tous.
@@ -572,7 +564,7 @@ function creerEtiquette(texte) {
 function majEtiquette(sprite, texte, actif) {
   sprite.userData.texte = texte;
   sprite.userData.actif = actif;
-  (STYLE ? etiquetteAffiche : dessinerEtiquetteBistrot)(sprite.material.map.image.getContext('2d'), texte,
+  dessinerEtiquetteBistrot(sprite.material.map.image.getContext('2d'), texte,
     { actif, absent: / \(parti\)$/.test(texte) });
   sprite.material.map.needsUpdate = true;
 }
@@ -597,7 +589,6 @@ function creerChope() {
     color: 0xe6f3f8, roughness: 0.08, metalness: 0, side: THREE.DoubleSide,
     transparent: true, opacity: 0.32, clearcoat: 1, clearcoatRoughness: 0.05,
   });
-  matVerreChope.userData.vif = true;
   const verre = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.1, 0.26, 40, 1, true), matVerreChope);
   verre.position.y = 0.13;
   const anse = new THREE.Mesh(new THREE.TorusGeometry(0.065, 0.016, 14, 32, Math.PI), matVerreChope);
@@ -608,13 +599,12 @@ function creerChope() {
     new THREE.MeshPhysicalMaterial({ color: 0xe0961c, roughness: 0.18, emissive: 0x6a3a05, emissiveIntensity: 0.25 })
   );
   biere.position.y = 0.11;
-  biere.material.userData.vif = true; if (STYLE) biere.material.color.set('#ffcf24');
   biere.castShadow = true;
   const mousse = new THREE.Mesh(
     new THREE.CylinderGeometry(0.1, 0.1, 0.035, 40),
     new THREE.MeshStandardMaterial({ color: 0xfaf3e4, roughness: 0.75 })
   );
-  mousse.position.y = 0.222; mousse.material.userData.net = true;
+  mousse.position.y = 0.222;
   const dome = new THREE.Mesh(new THREE.SphereGeometry(0.1, 40, 12, 0, Math.PI * 2, 0, Math.PI / 2),
     mousse.material);
   dome.scale.y = 0.25;
@@ -642,8 +632,7 @@ function creerSieges(noms) {
     chope.position.x += dir.z * 0.3;
     chope.position.z -= dir.x * 0.3;
     const avatar = creerSousVerre(COULEURS[i % COULEURS.length]);
-    avatar.traverse(o => { if (o.isMesh) o.material.userData.net = true; }); avatar.userData.materiaux[0].userData.vif = true;
-    avatar.position.set(chope.position.x, STYLE ? 0.012 : 0, chope.position.z);
+    avatar.position.set(chope.position.x, 0, chope.position.z);
     chope.position.y = 0.014;
     const etiquette = creerEtiquette(noms[i]);
     etiquette.position.set(chope.position.x, 0.58, chope.position.z);
@@ -1935,17 +1924,12 @@ function animer() {
   camera.lookAt(camCibleActuelle);
   zone.appliquer(camera, regardeDedans ? null : { rayon: R_TABLE, places: R_CHOPE }, { pos: camObjectifPos, cible: camObjectifCible });
 
-  dessinerScene(scene, camera);
+  renderer.render(scene, camera);
 }
 
 creerSieges(['Toi', 'Fury', 'Romanoff', 'Barton']);
 placerGobelet(0, true);
 
-const dessinerScene = creerPatte(renderer, scene, { rayon: 3.2, decor: decor.decor });
-if (STYLE) {
-  gobelet.traverse(o => { if (o.isMesh) [].concat(o.material).forEach(m => { m.userData.net = true; }); });
-  matCuir.color.set(NOIR); matCuirDedans.color.set(NOIR); matLisere.color.set('#fffaf0'); fond.material.color.set('#ff5232');
-}
 salon.demarrer();
 // Plus aucune facette dans la scène (gobelet, dés, table...).
 lisser(scene);
