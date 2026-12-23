@@ -37,6 +37,7 @@ Le serveur multijoueur est le dépôt `kinito-serveur` (son README décrit tous 
 - `da/patte.css` : la patte des jeux en 2D (table éclairée, objets épais, prénoms à la couleur du joueur), pour le Bingo
   (carton de loto et jetons), le Gribouillophone (carnet et feutres) et le tirage (cadeau, `icons/salon-noel.svg`).
 - Plan 3D de l'Enquête (`commun/manoir3d.js`) : décor cousu et ombres calculées une seule fois. Un objet animé passe par `mobile()`.
+- Mini-jeux de La Tournée : `node tests/minijeux_essai.mjs` les fait jouer par des joueurs simulés (ne rien faire ou taper partout ne doit pas payer).
 - Décors 3D partagés dans `commun/` (`decors3d.js`, `manoir3d.js`). La Tournée pose chaque plateau dans un monde 3D
   (`commun/mondes3d.js` : port ensoleillé, ville de nuit, caves volcaniques) qui remplace la table pendant la partie.
   Une fois construit, le monde est regroupé en quelques dizaines d'ordres de dessin (`commun/fusion3d.js`) : tout objet

@@ -24,6 +24,7 @@ jobs:
         with:
           node-version: "22"
       - run: node tests/lien_essai.mjs
+      - run: node tests/minijeux_essai.mjs
 
   navigateur:
     name: Navigateur (${{ matrix.test }})

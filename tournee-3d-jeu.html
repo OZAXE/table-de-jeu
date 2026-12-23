@@ -249,7 +249,7 @@
       <li><span class="accent">Un objet ?</span> Avant de lancer, tu peux utiliser un objet de ta poche (un par tour).</li>
       <li><span class="accent">Le dé de 10</span> : à chaque tour, tu lances <span class="accent">1 ou 2 dés</span>, au choix (1 pour viser une case, 2 pour aller loin). Tout le monde lance en même temps. Quand ta route arrive à un embranchement, tu <span class="accent">choisis ta direction</span> (les routes s'allument sur la carte). Sans réponse, le dé et le chemin partent tout seuls.</li>
       <li><span class="accent">La boutique</span> : passe devant et tu peux acheter un objet avec tes pièces (3 au plus dans ta poche).</li>
-      <li><span class="accent">La capsule d'or</span> : passe dessus ou arrête-toi dessus avec <span class="accent">20 pièces</span> et elle est à toi. Elle file alors ailleurs.</li>
+      <li><span class="accent">La capsule d'or</span> : passe dessus ou arrête-toi dessus avec <span class="accent">20 pièces</span> (15 dans une partie en 5 tours) et elle est à toi. Elle file alors ailleurs.</li>
       <li><span class="accent">Le mini-jeu</span> : tout le monde joue en même temps sur son téléphone, le même défi pour tous. Parfois en <span class="accent">équipes</span> (2 contre 2, 1 contre 3...).</li>
       <li>Une partie se joue en 5, 10 ou 15 tours (10 tours ≈ 30 min). On commence avec 10 pièces.</li>
     </ul>
@@ -832,28 +832,31 @@ function animerDeplacements(etat, instantane) {
   const sautVers = (i, c, hauteur) => {
     pos[i] = c;
     const de = pions[i].position.clone(), vers = placePion(i, c, pos);
-    animer(0.6, an => { const u = lisser(an.t / an.duree); pions[i].position.lerpVectors(de, vers, u); pions[i].position.y += Math.sin(u * Math.PI) * hauteur; },
+    animer(0.6 * (dep.rythme || 1), an => { const u = lisser(an.t / an.duree); pions[i].position.lerpVectors(de, vers, u); pions[i].position.y += Math.sin(u * Math.PI) * hauteur; },
       () => pions[i].position.copy(vers));
   };
+  // À plus de 4, le serveur accélère les pions (rythme de 1 à 0,5).
+  const v = dep.rythme || 1, pas = PAS * v;
+  rythmeSuivi = v;
   let t = 0.3;
   dep.lignes.forEach(l => {
     const i = l.joueur;
     const debutLigne = t;
     attendre(debutLigne, () => { pionSuivi = i; texteFlottant(pions[i].position.clone().add(new THREE.Vector3(0, 0.1, 0)), '🎲 ' + l.de, '', '#ffffff', 0.32); });
-    t += 0.45;
+    t += 0.45 * v;
     const enRoute = ['depart', 'capsule', 'capsule_ratee', 'fouille', 'videur', 'peage'];
     l.chemin.forEach((c, k) => {
       attendre(t, () => {
         const de = pions[i].position.clone();
         pos[i] = c;
         const vers = placePion(i, c, pos);
-        animer(PAS * 0.9, an => {
+        animer(pas * 0.9, an => {
           const u = lisser(an.t / an.duree);
           pions[i].position.lerpVectors(de, vers, u);
           pions[i].position.y += Math.sin(u * Math.PI) * 0.12;
         }, () => { pions[i].position.copy(vers); });
       });
-      t += PAS;
+      t += pas;
       l.effets.filter(e => enRoute.includes(e.type) && e.case === c).forEach(e => {
         attendre(t, () => {
           const [txt, coul] = texteEffet(e);
@@ -861,7 +864,7 @@ function animerDeplacements(etat, instantane) {
           if (e.type === 'capsule') placerCapsule(e.nouvelle_case, true);
           if (e.type === 'videur') { sautVers(i, 0, 0.6); encaisser(i); }
         });
-        t += e.type === 'capsule' ? 1.0 : e.type === 'videur' ? 0.8 : 0;
+        t += e.type === 'capsule' ? 1.0 : e.type === 'videur' ? 0.8 * v : 0;
       });
     });
     // Effet de la case d'arrivée (trappe, raccourci, échange...).
@@ -875,9 +878,9 @@ function animerDeplacements(etat, instantane) {
         if (e.avec !== undefined && pions[e.avec]) sautVers(e.avec, ancienne, 0.4);
         if (e.boit) encaisser(e.perdant !== undefined ? e.perdant : i);
       });
-      t += 0.6;
+      t += 0.6 * v;
     });
-    t += 0.2;
+    t += 0.2 * v;
   });
   attendre(t + 0.1, () => { pionSuivi = null; const e = etatCourant || etat; placerPions(e); placerCapsule(e.capsule_case, false); });
   return t + 0.2;
@@ -1963,6 +1966,7 @@ function demarrerScene(noms) {
 // =====================================================================
 const clock = new THREE.Clock();
 let pionSuivi = null;   // le pion que la caméra suit (monde 3D)
+let rythmeSuivi = 1;    // à plus de 4, pions et caméra accélèrent ensemble
 const camSuivi = { pos: new THREE.Vector3(), cible: new THREE.Vector3() };
 
 function boucle() {
@@ -2008,8 +2012,8 @@ function boucle() {
       camSuivi.pos.copy(camSuivi.cible).addScaledVector(zone.direction(0.62).applyAxisAngle(AXE_Y, angleVue()), 2.0);
     }
   }
-  camera.position.lerp(suit ? camSuivi.pos : camObjectifPos, suit ? 0.06 : CAM_VITESSE);
-  camCibleActuelle.lerp(suit ? camSuivi.cible : camObjectifCible, suit ? 0.08 : CAM_VITESSE);
+  camera.position.lerp(suit ? camSuivi.pos : camObjectifPos, suit ? 0.06 / rythmeSuivi : CAM_VITESSE);
+  camCibleActuelle.lerp(suit ? camSuivi.cible : camObjectifCible, suit ? 0.08 / rythmeSuivi : CAM_VITESSE);
   if (!monde) decor.animer(t);
   animerFetes(t);
   // Plus la caméra recule, plus les prénoms grossissent (lisibles sans se toucher).

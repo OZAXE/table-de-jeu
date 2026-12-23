@@ -1,11 +1,12 @@
 // Paires de Sous-Bocks : 16 sous-bocks retournés, 8 paires. Retourne-les deux
 // par deux pour retrouver toutes les paires, le plus vite possible.
 // Score = temps en millisecondes + 1 s par erreur (le plus bas gagne).
-// Pas fini à temps : 4 s par paire manquante en plus du temps.
+// Pas fini à temps : 10 s par paire manquante en plus du temps. Les erreurs comptent
+// au plus 8 s par paire trouvée : chercher ne fait jamais pire que ne rien faire.
 import { aleatoire, creerToile, boucle, bandeau, texteCentre, point, fond, pave, emoji } from './outils.js';
 
 const MOTIFS = ['🍺', '🍷', '🍸', '🥃', '🍹', '🍾', '🧉', '🍶'];
-const ERREUR = 1000, MANQUE = 4000;
+const ERREUR = 1000, MANQUE = 10000, ERREURS_PAR_PAIRE = 8;
 
 export function jouer({ hote, graine, duree, deja = 0, rapporter }) {
   const rng = aleatoire(graine);
@@ -19,7 +20,8 @@ export function jouer({ hote, graine, duree, deja = 0, rapporter }) {
     if (fini) return;
     fini = true;
     const manquantes = cartes.filter(c => !c.trouve).length / 2;
-    score = Math.round((deja + Math.min(maintenant, duree)) * 1000) + erreurs * ERREUR + manquantes * MANQUE;
+    const comptees = Math.min(erreurs, (cartes.length / 2 - manquantes) * ERREURS_PAR_PAIRE);
+    score = Math.round((deja + Math.min(maintenant, duree)) * 1000) + comptees * ERREUR + manquantes * MANQUE;
     rapporter(score);
   };
   const cases = () => {

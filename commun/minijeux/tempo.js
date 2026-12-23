@@ -1,9 +1,9 @@
 // Le Bon Tempo : des capsules descendent sur trois colonnes. Touche la colonne
-// quand la capsule passe sur la ligne. Pile : 10, presque : 5, raté : 0.
-// Score = total.
+// quand la capsule passe sur la ligne. Pile : 10, presque : 5, laissée passer : 0.
+// Une tape à côté retire 3 points : marteler les trois colonnes ne rapporte rien. Score = total.
 import { aleatoire, creerToile, boucle, bandeau, texteCentre, point, fond, pave } from './outils.js';
 
-const COLS = 3, VITESSE = 0.42, PILE = 0.07, PRESQUE = 0.15;   // secondes d'écart
+const COLS = 3, VITESSE = 0.42, PILE = 0.07, PRESQUE = 0.15, A_COTE = 3;   // secondes d'écart
 
 export function jouer({ hote, graine, duree, rapporter }) {
   const rng = aleatoire(graine);
@@ -27,7 +27,7 @@ export function jouer({ hote, graine, duree, rapporter }) {
     const c = Math.max(0, Math.min(COLS - 1, Math.floor(p.x / (toile.l / COLS))));
     const cible = notes.filter(n => n.c === c && n.fait === null && Math.abs(n.t - maintenant) <= PRESQUE)
       .sort((a, b) => Math.abs(a.t - maintenant) - Math.abs(b.t - maintenant))[0];
-    if (!cible) { serie = 0; eclats.push({ c, txt: 'Raté', v: 0.5, coul: '#ff8a8a' }); return; }
+    if (!cible) { serie = 0; points = Math.max(0, points - A_COTE); eclats.push({ c, txt: '-' + A_COTE, v: 0.5, coul: '#ff8a8a' }); return; }
     const pile = Math.abs(cible.t - maintenant) <= PILE;
     cible.fait = pile ? 10 : 5;
     points += cible.fait;
