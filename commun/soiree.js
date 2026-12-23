@@ -21,6 +21,13 @@
   const DUREE_TIRAGE = 45 * 24 * 3600 * 1000;
   const ICI = (document.currentScript && document.currentScript.src) || '';
 
+  // Page rechargée en pleine partie : tant que personne n'a touché l'écran, le navigateur refuse
+  // de vibrer et le note comme une erreur. On ne le lui demande donc pas.
+  if (navigator.vibrate && navigator.userActivation) {
+    const vibrer = navigator.vibrate.bind(navigator);
+    navigator.vibrate = (motif) => navigator.userActivation.hasBeenActive && vibrer(motif);
+  }
+
   // Une soirée oubliée de la veille ne doit pas renvoyer dans un vieux salon.
   const DUREE_SOIREE = 18 * 3600 * 1000;
 
