@@ -133,7 +133,8 @@
       requestAnimationFrame(tic);
     }
     requestAnimationFrame(tic);
-    return () => { fini = true; };
+    // Les confettis finissent leur chute ; les flocons, trop lents (jusqu'à 30 s), s'effacent tout de suite.
+    return () => { fini = true; if (neige) bouts.length = 0; };
   }
 
   // --- Minuit : « Bonne année » plein écran, une fois par appareil ---
@@ -182,6 +183,8 @@
   function surveiller() {
     if (window.top !== window) return;       // dans un calque (Enquête, Bingo) : la page du dessous s'en charge
     setInterval(() => {
+      // Appli restée ouverte au passage du 20 décembre ou du 3 janvier : l'habillage suit le calendrier.
+      if (document.documentElement.classList.contains('fete-nouvelan') !== Fete.active()) Fete.appliquer();
       if (!Fete.active() || !document.body) return;
       const an = minuit().getFullYear();
       const ms = minuit() - Date.now();

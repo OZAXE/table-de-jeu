@@ -37,7 +37,7 @@
   const serveurLocal = /^(localhost|127.0.0.1|\[::1\])$/.test(location.hostname) ? 'local' : 'render';
   const ecran = document.getElementById('ecran');
   const elErreur = document.getElementById('erreur');
-  Fete.confettis({ duree: 0, densite: 5, zIndex: 40, doux: true, neige: true });   // il neige sur la page
+  if (Fete.active()) Fete.confettis({ duree: 0, densite: 5, zIndex: 40, doux: true, neige: true });   // il neige sur la page
   const renomme = window.Fete && Fete.RENOMMAGES.tirage;
   if (renomme) document.getElementById('sous-titre').textContent = renomme + ' · thème métiers';
 
