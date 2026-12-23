@@ -39,8 +39,8 @@
 /* La barre du bas est une congère */
 .fete-nouvelan .barre-onglets { clip-path: none; }
 .fete-nouvelan .barre-onglets::before {
-  content: ''; position: absolute; left: 0; right: 0; bottom: calc(100% - 1px); height: 15px; pointer-events: none;
-  background: var(--neige) 0 100% / 130px 15px repeat-x;
+  content: ''; position: absolute; left: 0; right: 0; bottom: calc(100% - 1px); height: 10px; pointer-events: none;
+  background: var(--neige) 0 100% / 100px 10px repeat-x;
 }
 
 .fete-nouvelan .nouvel-an { padding-top: 78px; background: url('../icons/tricot.svg') 50% 8px repeat-x, var(--fond); }
