@@ -317,6 +317,9 @@
     </table>
     <h3>Attaques</h3>
     <p><span class="accent">Corps à corps</span> (même case) : carte gorgée, ou mains nues — 1 gorgée, ou 5 si le plateau est vidé de ses cartes. <span class="accent">À distance</span> : il faut une arme posée, plus une carte gorgée ou un Joker. <span class="accent">Mi-verre</span> : la moitié de ce qu'il reste avant 20, arrondi au supérieur.</p>
+    <h3>Quand tu es éliminé</h3>
+    <p>Tu <span class="accent">paries sur le prochain à sortir</span>. Tu as raison : tu donnes une gorgée à qui tu veux. Tu as tort : tu la bois. Ton pari ne change plus jusqu'à la prochaine sortie.</p>
+
     <h3>Autour de la table</h3>
     <p>Les verres posés au bord du plateau sont ceux des joueurs : ils se remplissent à mesure qu'on boit. Le tien est toujours devant toi, les autres tournent autour — dis les <span class="accent">prénoms</span>, jamais « celui de gauche ».</p>
 
@@ -356,6 +359,7 @@ import { metal } from './da/metal.js';
 import { animerFetes, decorerFetes } from './da/fetes3d.js';
 import { suivreZoneLibre } from './da/cadrage.js';
 import { creerSalon } from './commun/salon.js';
+import { blocPari, nouveauxParis, textePari } from './commun/paris.js';
 import {
   FOND as FOND_BRASSERIE, preparerAmbianceBrasserie, creerTableBrasserie, creerDecorBrasserie,
   creerChaiseBrasserie, POLICE_TEXTE, quandPolicesBrasserie,
@@ -1710,6 +1714,26 @@ function clientRecevoir(msg) {
       quandLibre(() => animerCoup(msg));
       break;
 
+    case 'bb_paris':
+      quandLibre(() => {
+        if (!etatCourant) return;
+        const texte = nouveauxParis(etatCourant.paris, msg.paris, etatCourant.joueurs);
+        etatCourant.paris = msg.paris;
+        if (texte) elRappel.textContent = texte;
+        // Celui qui joue garde son panneau tel quel : son choix en cours n'est pas perdu.
+        if (etatCourant.elimine[MOI]) rafraichirPanneau();
+      });
+      break;
+
+    case 'bb_paris_resultat':
+      quandLibre(() => {
+        if (!etatCourant) return;
+        const t = textePari(msg, MOI, etatCourant.joueurs);
+        annoncer(t.gros, t.petit, t.gagne === false ? '#d0563b' : '#6fd39a', 2.4, t.gagne === null ? null : [80, 50, 80]);
+        animations.push({ t: 0, duree: 1.8 });      // la suite attend qu'on ait lu
+      });
+      break;
+
     case 'bb_victoire':
       quandLibre(() => panneauVictoire(msg.gagnant));
       break;
@@ -2045,7 +2069,7 @@ function rafraichirPanneau() {
   // partie en cours. Mieux vaut le dire que de laisser croire à un bug.
   if (MOI >= etat.joueurs.length) { panneauSpectateur(); return; }
 
-  if (etat.elimine[MOI]) { panneauElimine(); return; }
+  if (etat.elimine[MOI]) { panneauElimine(etat); return; }
 
   if (etat.joueur_courant !== MOI) { panneauAttenteTour(etat); return; }
 
@@ -2073,9 +2097,13 @@ function panneauAttenteTour(etat) {
   afficherMain(false);
 }
 
-function panneauElimine() {
+function panneauElimine(etat) {
   const p = ouvrirPanneau('Verre plein');
-  p.appendChild(aide('Ton verre est à 20 : tu es éliminé. Tu peux regarder la fin de la partie.'));
+  p.appendChild(aide('Ton verre est à 20 : tu es éliminé.'));
+  blocPari(p, {
+    paris: etat.paris, moi: MOI, noms: etat.joueurs, vivants: etat.elimine.map(x => !x), ui: { aide, bouton },
+    miser: (i) => envoyerIntention(MOI, { type: 'bb_parier', cible: i }),
+  });
 }
 
 function panneauSpectateur() {
