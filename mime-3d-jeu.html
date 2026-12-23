@@ -470,18 +470,6 @@ btnSon.addEventListener('click', () => {
 });
 majBoutonSon();
 
-// L'écran reste allumé pendant la partie : un téléphone en veille se déconnecte,
-// et son joueur risquerait de manquer son tour.
-let veille = null;
-async function garderAllume() {
-  if (!enPartie || veille || document.hidden || !navigator.wakeLock) return;
-  try {
-    veille = await navigator.wakeLock.request('screen');
-    veille.addEventListener('release', () => { veille = null; });
-  } catch (e) { veille = null; /* refusé (batterie faible) : tant pis */ }
-}
-document.addEventListener('visibilitychange', garderAllume);
-
 // Grande annonce HTML, la même pour tous.
 let annonce = null, minuteurAnnonce = null;
 function annoncer(gros, petit, couleur, duree) {
@@ -545,7 +533,6 @@ function clientRecevoir(msg) {
       etatCourant = null;
       monMot = null;
       clePanneau = '';
-      garderAllume();
       break;
     case 'mm_mot':
       MOI = msg.index;
