@@ -375,7 +375,7 @@
     // Laisse le jeu jouer son propre coup (révélation, tir) d'abord.
     setTimeout(() => ecranResultat({
       evt: msg.evt, perdants: msg.perdants, gagnants: msg.gagnants || [],
-      gorgees: msg.gorgees || {}, bues: msg.bues || null, joueurs: msg.joueurs || [],
+      gorgees: msg.gorgees || {}, bues: msg.bues || null, joueurs: msg.joueurs || [], notes: msg.notes || null,
     }), msg.delai != null ? msg.delai : 1200);
   }
 

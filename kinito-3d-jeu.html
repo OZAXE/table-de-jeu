@@ -303,6 +303,8 @@
       <li><span class="accent">31</span> : change le sens de rotation et relance les annonces.</li>
     </ul>
     <p>Ni 31 ni 51 ne peuvent être annoncés : ils se résolvent dès le lancer.</p>
+    <h3>Parier quand ce n'est pas ton tour</h3>
+    <p>Pendant l'annonce, ceux qui ne jouent pas parient en secret : <span class="accent">il ment</span> ou <span class="accent">il dit vrai</span>. Si l'autre crie « Menteur ! », un bon pari donne une gorgée à qui tu veux, un mauvais te la fait boire. Si l'annonce est acceptée, le pari est annulé.</p>
     <h3>Assumer avoir perdu</h3>
     <p>Si tu as fait moins que le score à battre, avoue : tu bois la colonne simple du score à battre, sans double peine.</p>
     <!-- Rempli a l'ouverture de la modale : partie en ligne seulement. -->
@@ -1213,10 +1215,20 @@ function clientRecevoir(msg) {
       // Le bandeau ne dit plus le score à battre : « Moins » demande justement
       // de s'en souvenir. Dans la file, sinon l'état d'avant le réécrirait.
       quandLibre(() => {
+        // Ni l'annonceur ni celui qui répond : je peux parier.
+        if (msg.index_annonceur !== undefined && msg.index_annonceur !== MOI && msg.index_reacteur !== MOI && MOI < sieges.length) panneauPari(msg);
         elRappel.textContent = msg.index_reacteur === MOI ? 'À toi de répondre.' : `${msg.annonceur} annonce à ${msg.reacteur}…`;
       });
       break;
     }
+
+    case 'pari_pose':
+      quandLibre(() => {
+        if (!annonceAuPari) return;       // la réponse est déjà tombée
+        const p = ouvrirPanneau(msg.choix === 'ment' ? 'Tu paries : il ment' : 'Tu paries : il dit vrai');
+        p.appendChild(aide(annonceAuPari.reacteur + ' doit répondre. Ton pari ne compte que s’il y a « Menteur ! ».'));
+      });
+      break;
 
     case 'a_toi_de_reagir':
       quandLibre(() => panneauReaction(msg.annonceur, msg.premiere_annonce));
@@ -1224,6 +1236,7 @@ function clientRecevoir(msg) {
 
     case 'joueur_prend':
       elRappel.textContent = `${msg.nom} prend.`;
+      quandLibre(() => { annonceAuPari = null; });
       break;
 
     case 'effet_special': {
@@ -1471,6 +1484,23 @@ function panneauReaction(annonceur, premiereAnnonce) {
   }
 }
 
+// Le pari de ceux qui attendent leur tour, le temps que l'autre réponde.
+let annonceAuPari = null;
+function panneauPari(annonce) {
+  annonceAuPari = annonce;
+  const p = ouvrirPanneau('Ton pari sur ' + annonce.annonceur + ' ?');
+  p.appendChild(aide('Il annonce ' + libelleScore(annonce.score_annonce).n + '. Si ' + annonce.reacteur
+    + ' crie « Menteur ! » : bon pari, tu donnes une gorgée ; mauvais, tu la bois.'));
+  const r = document.createElement('div');
+  r.className = 'rangee';
+  [['Il ment', 'danger', 'ment'], ['Il dit vrai', '', 'vrai']].forEach(([texte, classe, choix]) =>
+    r.appendChild(bouton(texte, classe, () => {
+      r.querySelectorAll('button').forEach(b => { b.disabled = true; });
+      envoyerIntention(MOI, { type: 'pari', choix });
+    })));
+  p.appendChild(r);
+}
+
 function panneauMoins(annonceur) {
   const p = ouvrirPanneau('Quel était le score précédent ?');
   const info = document.createElement('p');
@@ -1509,6 +1539,7 @@ function devoiler(msg) {
   const nomAnnonceur = nom(msg.index_annonceur), nomAccusateur = nom(msg.index_accusateur);
   const concerne = moiAnnonce || moiAccuse;
   quandLibre(() => {
+    annonceAuPari = null;
     cacherPanneau();
     elMessage.textContent = 'Menteur !';
     elRappel.textContent = '';
@@ -1557,6 +1588,10 @@ function panneauResultat(msg) {
   resultatCompte = cle;
   if (!dejaCompte && sieges[iPerdant] && typeof msg.gorgees === 'number') {
     sieges[iPerdant].gorgees += msg.gorgees;
+  }
+  const paris = msg.paris || [];
+  if (!dejaCompte) {
+    paris.forEach(x => { if (!x.gagne && sieges[x.index]) sieges[x.index].gorgees += 1; });
     sauverCompteurs();
     if (etatCourant) majListeJoueurs(etatCourant);
   }
@@ -1578,6 +1613,13 @@ function panneauResultat(msg) {
     d.textContent = `Score de référence : ${msg.score_base}.`;
     p.appendChild(d);
   }
+
+  annonceAuPari = null;
+  const moiPari = paris.find(x => x.index === MOI);
+  const autres = gagne => paris.filter(x => x.gagne === gagne && x.index !== MOI).map(x => x.nom).join(', ');
+  if (moiPari) p.appendChild(aide(moiPari.gagne ? '🎯 Pari gagné : donne une gorgée à qui tu veux.' : 'Pari perdu : tu bois une gorgée.'));
+  if (autres(true)) p.appendChild(aide('🎯 Donne une gorgée : ' + autres(true) + '.'));
+  if (autres(false)) p.appendChild(aide('Pari perdu, boit une gorgée : ' + autres(false) + '.'));
 
   const r = document.createElement('div');
   r.className = 'rangee';
