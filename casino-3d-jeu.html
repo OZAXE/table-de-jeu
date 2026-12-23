@@ -90,6 +90,8 @@
 
   /* --- Réglages du lancement --- */
   .modes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 6px 0 10px; }
+  .modes.deux { grid-template-columns: repeat(2, 1fr); }
+  .mode.inactif { opacity: 0.45; cursor: not-allowed; }
   .mode { pointer-events: auto; cursor: pointer; padding: 10px 12px; text-align: left; border: 1px solid var(--bord); }
   .mode b { display: block; font-size: 15px; margin-bottom: 2px; }
   .mode span { font-size: 12px; line-height: 1.35; display: block; }
@@ -289,7 +291,14 @@
 <div id="modale-regles" class="cache">
   <div class="modale">
     <h2>Règles du Casino</h2>
-    <p>Trois tables dans la même salle : <span class="accent">roulette, blackjack et poker</span>. Tout le salon joue à la même table. Depuis le hall, n'importe qui choisit la table ; entre deux coups, n'importe qui peut ramener tout le monde au hall pour changer de jeu.</p>
+    <p>Trois tables dans la même salle : <span class="accent">roulette, blackjack et poker</span>. Tout le salon joue à la même table. Depuis le hall, n'importe qui choisit la table . Pour changer de jeu, touche <span class="accent">🏛 Hall</span> : dès que plus de la moitié des présents l'ont touché, tout le monde y retourne à la fin du coup.</p>
+
+    <h3>🏆 Le tournoi</h3>
+    <ul>
+      <li>À choisir avant d'ouvrir le casino, à 2 joueurs au moins. Il dure <span class="accent">20 minutes</span> à partir de la première table choisie, et le dernier coup se finit.</li>
+      <li>On change de table comme d'habitude, avec les mêmes jetons. Au poker, les blinds (les mises obligatoires) montent toutes les 4 minutes : 10/20, 20/40, 30/60, 50/100, puis 100/200.</li>
+      <li>Gagne celui qui a le meilleur bilan : ses jetons, moins ceux que la banque lui a prêtés. Il faut avoir joué <span class="accent">au moins la moitié des coups</span>, sinon il suffirait de ne jamais miser.</li>
+    </ul>
 
     <h3>Jetons et gorgées</h3>
     <ul>
@@ -322,14 +331,14 @@
     <ul>
       <li>Mise, puis deux cartes chacun. Le croupier en a une visible et une cachée.</li>
       <li>But : faire plus que le croupier sans dépasser <span class="accent">21</span>. Figures = 10, As = 1 ou 11.</li>
-      <li>À ton tour : <span class="accent">Tirer</span> une carte, <span class="accent">Rester</span>, ou <span class="accent">Doubler</span> (sur tes deux premières cartes : mise doublée, une seule carte de plus).</li>
-      <li><span class="accent">Séparer</span> (split) : deux cartes de même valeur (deux 8, un Roi et une Dame…) deviennent deux mains, avec une deuxième mise égale à la première. Chaque main se joue à son tour, jusqu'à 4 mains. Des As séparés ne reçoivent qu'une carte chacun, et 21 après un split n'est pas un blackjack.</li>
-      <li>Le croupier tire jusqu'à 17. Gagné : tu doubles ta mise. <span class="accent">Blackjack</span> (As + 10 d'entrée) : payé 3 pour 2.</li>
+      <li>Tout le monde joue <span class="accent">en même temps</span>, chacun contre le croupier, avec 30 s par décision : <span class="accent">Tirer</span> une carte, <span class="accent">Rester</span>, ou <span class="accent">Doubler</span> (sur tes deux premières cartes : mise doublée, une seule carte de plus).</li>
+      <li><span class="accent">Séparer</span> (split) : deux cartes de même valeur (deux 8, un Roi et une Dame…) deviennent deux mains, avec une deuxième mise égale à la première. Tu les joues l'une après l'autre, jusqu'à 4 mains. Des As séparés ne reçoivent qu'une carte chacun, et 21 après un split n'est pas un blackjack.</li>
+      <li>Quand tout le monde a fini, le croupier tire jusqu'à 17. Gagné : tu doubles ta mise. <span class="accent">Blackjack</span> (As + 10 d'entrée) : payé 3 pour 2.</li>
     </ul>
 
     <h3>♠️ Poker</h3>
     <ul>
-      <li>Texas Hold'em sans limite, blinds 10 / 20, à 2 joueurs au moins. Mieux jusqu'à 5 : au-delà, on attend beaucoup les autres.</li>
+      <li>Texas Hold'em sans limite, blinds 10 / 20 (elles montent en tournoi), à 2 joueurs au moins. Mieux jusqu'à 5 : au-delà, on attend beaucoup les autres.</li>
       <li>Deux cartes cachées chacun, puis cinq cartes communes : le flop (3), le tournant, la rivière, avec un tour d'enchères à chaque fois.</li>
       <li>À ton tour : se coucher, <span class="accent">check</span> (passer sans miser) / suivre, relancer, ou tapis. La meilleure main de 5 cartes remporte le pot. Tu as 20 s pour parler.</li>
     </ul>
@@ -1090,7 +1099,7 @@ function encaisser(i) {
 
 const fileActions = [];
 let pompeActive = false;
-function quandLibre(fn, delai, genre) { fileActions.push({ fn, delai: delai || 0, genre }); pomper(); }
+function quandLibre(fn, delai, genre, donne) { fileActions.push({ fn, delai: delai || 0, genre, donne }); pomper(); }
 // Termine d'un coup les animations en cours (et celles qu'elles enchaînent).
 function toutFinir() {
   for (let tour = 0; tour < 200 && animations.length; tour++) {
@@ -1152,11 +1161,13 @@ let montantRelance = null;   // la relance préparée au poker
 let echeanceLocale = null;   // Date.now() de l'échéance annoncée par le serveur
 let dernierBilan = 0;        // numéro du dernier bilan affiché
 let dernierEvenement = '';
+let coupEnvoye = null;       // blackjack : ma décision partie, pas encore revenue du serveur
+let finTournoi = null;       // Date.now() de la fin du tournoi
 
 const JEUX = {
   roulette: { nom: 'Roulette', ico: '🎡', desc: 'Européenne, 0 à 36. Plein payé 35 fois, rouge ou noir, douzaines…' },
   blackjack: { nom: 'Blackjack', ico: '🃏', desc: 'Bats le croupier sans dépasser 21. Blackjack payé 3 pour 2.' },
-  poker: { nom: 'Poker', ico: '♠️', desc: 'Texas Hold’em sans limite, blinds 10/20. De 2 à 5 joueurs, c’est l’idéal.' },
+  poker: { nom: 'Poker', ico: '♠️', desc: 'Texas Hold’em sans limite. De 2 à 5 joueurs, c’est l’idéal.' },
 };
 
 // Combien on boit : choisi par celui qui ouvre le casino (chiffres : CS_INTENSITES du serveur).
@@ -1199,7 +1210,12 @@ function clientRecevoir(msg) {
     case 'cs_etat':
       msg.recu = Date.now();
       rattraperRetard();
-      quandLibre(() => appliquerEtat(msg), 0, 'etat');
+      if (msg.jeu === 'blackjack' && msg.phase === 'jeu') {
+        // Tout le monde joue à la fois : les états s'enchaînent. Le dernier
+        // remplace ceux de la même donne qui attendent encore leur animation.
+        for (let k = fileActions.length - 1; k >= 0; k--) if (fileActions[k].donne === msg.manche) fileActions.splice(k, 1);
+        quandLibre(() => appliquerEtat(msg), 0, 'etat', msg.manche);
+      } else quandLibre(() => appliquerEtat(msg), 0, 'etat');
       break;
     case 'cs_main':
       // Le panneau tout de suite (sans attendre la fin de la donne en 3D),
@@ -1244,6 +1260,7 @@ function clientRecevoir(msg) {
       quandLibre(() => { if (!msg.sans_combat) messageCentral('Abattage', 'on montre les cartes', '#facc15', 1.4); });
       break;
     case 'erreur':
+      coupEnvoye = null;
       elRappel.textContent = msg.message;
       // Un état plus récent attend dans la file (refus d'un double appui) :
       // c'est lui qui reconstruira le panneau. Le reconstruire ici, d'après
@@ -1265,8 +1282,14 @@ function appliquerEtat(etat) {
   }
   etatCourant = etat;
   echeanceLocale = etat.delai === null || etat.delai === undefined ? null : (etat.recu || Date.now()) + etat.delai * 1000;
+  finTournoi = etat.tournoi ? (etat.recu || Date.now()) + etat.tournoi.reste * 1000 : null;
   const dessus = etat.jeu === 'blackjack';
   if (dessus !== vueDessus) { vueDessus = dessus; recadrer(); }
+  // « Rejouer » repart des réglages de la partie, sur tous les téléphones.
+  if (!avant) {
+    if (INTENSITES[etat.intensite]) intensiteChoisie = etat.intensite;
+    modeChoisi = etat.tournoi ? 'tournoi' : 'libre';
+  }
   // Nouveau coup : la relance préparée repart du minimum.
   if (!avant || avant.manche !== etat.manche) montantRelance = null;
 
@@ -1473,15 +1496,20 @@ function annoncerBilanMaintenant(etat) {
 // =====================================================================
 // BANDEAU, COMPTEUR, LISTE DES JOUEURS
 // =====================================================================
+// Ceux qui jouent encore leur main au blackjack (tous en même temps).
+function aJouerBJ(t) { return t.a_jouer || (t.courant === null ? [] : [t.courant]); }
+function minutes(s) { return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }
+
 function majBandeau(etat) {
   const n = etat.joueurs.length;
   const t = etat.table;
   if (MOI >= n) elMessage.textContent = 'Tu regardes le casino';
   else if (etat.phase === 'hall') elMessage.textContent = 'Le hall du casino';
+  else if (etat.phase === 'fin') elMessage.textContent = 'Fin du tournoi';
   else if (etat.jeu === 'roulette') elMessage.textContent = etat.phase === 'mises' ? 'Faites vos jeux' : 'Rien ne va plus';
   else if (etat.jeu === 'blackjack') {
     if (etat.phase === 'mises') elMessage.textContent = 'Blackjack : misez';
-    else if (etat.phase === 'jeu') elMessage.textContent = t.courant === MOI ? 'À toi de jouer' : 'Au tour de ' + etat.joueurs[t.courant];
+    else if (etat.phase === 'jeu') elMessage.textContent = aJouerBJ(t).includes(MOI) ? 'À toi de jouer' : 'Les autres jouent';
     else elMessage.textContent = 'Le croupier abat';
   } else if (etat.jeu === 'poker') {
     if (etat.phase === 'jeu') elMessage.textContent = t.courant === MOI ? 'À toi de parler' : 'Au tour de ' + etat.joueurs[t.courant];
@@ -1497,6 +1525,10 @@ function majCompteur() {
   const parts = [];
   if (etat.jeu) parts.push('<b>' + JEUX[etat.jeu].ico + ' ' + JEUX[etat.jeu].nom + '</b> · coup ' + etat.manche);
   if (MOI < etat.jetons.length) parts.push('🪙 ' + etat.jetons[MOI]);
+  if (etat.tournoi && etat.phase !== 'fin') {
+    const s = Math.max(0, Math.round((finTournoi - Date.now()) / 1000));
+    parts.push('🏆 ' + (s ? minutes(s) : 'dernier coup'));
+  }
   if (echeanceLocale && (etat.phase === 'mises' || etat.phase === 'jeu')) {
     const s = Math.max(0, Math.round((echeanceLocale - Date.now()) / 1000));
     parts.push('<span class="chrono' + (s <= 8 ? ' urgent' : '') + '">⏱ ' + s + ' s</span>');
@@ -1507,7 +1539,8 @@ setInterval(majCompteur, 1000);
 
 function joueurActif(etat, i) {
   const t = etat.table;
-  return !!t && etat.phase === 'jeu' && t.courant === i;
+  if (!t || etat.phase !== 'jeu') return false;
+  return etat.jeu === 'blackjack' ? aJouerBJ(t).includes(i) : t.courant === i;
 }
 
 function majListeJoueurs(etat) {
@@ -1597,8 +1630,13 @@ function soldeMoi(etat, misé) {
   if (misé) bs[1].textContent = misé;
   return d;
 }
-function boutonHall() {
-  return bouton('🏛 Hall', 'sombre petit', () => agir({ type: 'cs_hall' }));
+// Un vote : la table bouge quand plus de la moitié des présents l'ont touché.
+function boutonHall(etat) {
+  const votes = etat.votes_hall || [];
+  const texte = '🏛 Hall' + (votes.length ? ' ' + votes.length + '/' + etat.votes_requis : '');
+  const b = bouton((votes.includes(MOI) ? '✓ ' : '') + texte, (votes.includes(MOI) ? 'vert' : 'sombre') + ' petit', () => agir({ type: 'cs_hall' }));
+  b.title = 'Voter pour retourner au hall et changer de jeu';
+  return b;
 }
 
 function carteHTML(code, forte) {
@@ -1621,6 +1659,7 @@ function rafraichirPanneau() {
   const etat = etatCourant;
   if (MOI >= etat.joueurs.length) { panneauSpectateur(); return; }
   if (etat.phase === 'hall') panneauHall(etat);
+  else if (etat.phase === 'fin') panneauFin(etat);
   else if (etat.jeu === 'roulette') panneauRoulette(etat);
   else if (etat.jeu === 'blackjack') panneauBlackjack(etat);
   else if (etat.jeu === 'poker') panneauPoker(etat);
@@ -1639,7 +1678,7 @@ function tableauClassement(etat) {
   const net = i => etat.jetons[i] - depart - etat.recharges[i] * r.recharge;
   etat.joueurs.map((nom, i) => i).sort((a, b) => net(b) - net(a)).forEach((i, rang) => {
     const tr = el('tr', i === MOI ? 'moi' : '');
-    tr.appendChild(el('td', '', (rang === 0 ? '👑 ' : '') + etat.joueurs[i] + (i === MOI ? ' (toi)' : '')));
+    tr.appendChild(el('td', '', ((etat.phase === 'fin' ? (etat.tournoi.gagnants || []).includes(i) : rang === 0) ? '👑 ' : '') + etat.joueurs[i] + (i === MOI ? ' (toi)' : '')));
     tr.appendChild(el('td', '', etat.jetons[i]));
     const n = net(i);
     tr.appendChild(el('td', n > 0 ? 'plus' : n < 0 ? 'moins' : '', (n > 0 ? '+' : '') + n));
@@ -1681,20 +1720,35 @@ function choixTuiles(options, choisi, surChoix) {
     const b = el('div', 'mode' + (cle === choisi ? ' choisi' : ''));
     b.setAttribute('role', 'button');
     b.append(el('b', '', o.nom), el('span', '', o.desc));
-    b.addEventListener('click', () => surChoix(cle));
+    if (o.inactif) b.classList.add('inactif');
+    else b.addEventListener('click', () => surChoix(cle));
     d.appendChild(b);
   });
   return d;
 }
-function reglagesLancement(p, redessiner) {
+const MODES = {
+  libre: { nom: 'Partie libre', desc: 'Sans fin : on joue tant qu’on veut.' },
+  tournoi: { nom: '🏆 Tournoi', desc: '20 minutes, un vainqueur, blinds qui montent au poker.' },
+};
+let modeChoisi = 'libre';
+function reglagesLancement(p, n, redessiner) {
+  const seul = n < 2;
+  const modes = seul ? { ...MODES, tournoi: { ...MODES.tournoi, desc: 'Il faut être 2 au moins.', inactif: true } } : MODES;
+  const tuiles = choixTuiles(modes, seul ? 'libre' : modeChoisi, (cle) => { modeChoisi = cle; redessiner(); });
+  tuiles.classList.add('deux');
+  p.appendChild(tuiles);
   p.appendChild(aide('Combien on boit :'));
   p.appendChild(choixTuiles(INTENSITES, intensiteChoisie, (cle) => { intensiteChoisie = cle; redessiner(); }));
 }
-function messageDemarrer() { return { type: 'cs_demarrer', intensite: intensiteChoisie }; }
+function messageDemarrer() { return { type: 'cs_demarrer', intensite: intensiteChoisie, mode: modeChoisi }; }
 
 // --- Le hall ---
 function panneauHall(etat) {
   const p = ouvrirPanneau('🏛 Le hall : choisissez une table');
+  if (etat.tournoi) {
+    p.appendChild(aide(etat.tournoi.coups || etat.manche ? '🏆 Le chrono du tournoi continue : choisissez vite.'
+      : '🏆 Tournoi de ' + Math.round(etat.tournoi.duree / 60) + ' min : le chrono part dès que quelqu’un choisit une table.'));
+  }
   const d = el('div', 'tables');
   const presents = etat.partis.filter(x => !x).length;
   Object.entries(JEUX).forEach(([cle, j]) => {
@@ -1715,6 +1769,25 @@ function panneauHall(etat) {
   p.appendChild(aide('Tout le monde suit la table choisie. ' + (INTENSITES[etat.intensite] ? INTENSITES[etat.intensite].nom + '. ' : '') + texteBareme(etat.regles)));
   p.appendChild(tableauClassement(etat));
   const r = rangee();
+  r.appendChild(boutonMenuJeux());
+  p.appendChild(r);
+}
+
+// --- Fin du tournoi ---
+function panneauFin(etat) {
+  const g = etat.tournoi.gagnants || [];
+  const noms = g.map(i => i === MOI ? 'toi' : etat.joueurs[i]);
+  const p = ouvrirPanneau(!g.length ? '🏁 Tournoi sans vainqueur'
+    : g.length === 1 ? (g[0] === MOI ? '🏆 Tu gagnes le tournoi !' : '🏆 ' + noms[0] + ' gagne le tournoi !')
+      : '🏆 Égalité entre ' + noms.join(' et '));
+  p.appendChild(tableauClassement(etat));
+  const trop_peu = etat.joueurs.filter((nm, i) => !etat.partis[i] && etat.tournoi.joues[i] * 2 < etat.tournoi.coups);
+  if (trop_peu.length) p.appendChild(aide('Moins de la moitié des coups joués, donc hors concours : ' + trop_peu.join(', ') + '.'));
+  const presents = etat.partis.filter(x => !x).length;
+  reglagesLancement(p, presents, () => panneauFin(etat));
+  const r = rangee();
+  r.classList.add('lancement');
+  r.appendChild(bouton('Rejouer', '', () => Soiree.lancer('casino', o => envoyerIntention({ ...messageDemarrer(), ...o }))));
   r.appendChild(boutonMenuJeux());
   p.appendChild(r);
 }
@@ -1837,7 +1910,7 @@ function panneauRoulette(etat) {
     if (etat.bilan) p.appendChild(tableauBilan(etat));
     p.appendChild(aide('Nouveau tour dans quelques secondes…'));
   }
-  r.appendChild(boutonHall());
+  r.appendChild(boutonHall(etat));
   p.appendChild(r);
 }
 
@@ -1894,6 +1967,8 @@ function tableBJ(etat) {
     cartes: croupierVisible(t), valeur: texteCroupier(t),
   }], etat.phase === 'resultat', false));
   const cache = revelationEnCours();
+  const enCours = etat.phase === 'jeu' ? aJouerBJ(t) : [];
+  const courantes = t.mains_courantes || [];
   etat.joueurs.forEach((nom, j) => {
     const mains = t.mains[j] || [];
     if (!mains.length) return;
@@ -1901,9 +1976,9 @@ function tableBJ(etat) {
     d.appendChild(ligneBJ(nom + (j === MOI ? ' (toi)' : ''), total + ' 🪙', mains.map((m, h) => ({
       cartes: m.cartes,
       valeur: m.valeur,
-      active: etat.phase === 'jeu' && t.courant === j && t.main_courante === h,
+      active: mains.length > 1 && enCours.includes(j) && courantes[j] === h,
       texte: (m.resultat && !cache ? RESULTATS_BJ[m.resultat] || m.resultat : STATUTS_BJ[m.statut] || '') + (m.double ? ' ×2' : ''),
-    })), etat.phase === 'jeu' && t.courant === j, j === MOI));
+    })), enCours.includes(j), j === MOI));
   });
   return d;
 }
@@ -1930,14 +2005,15 @@ function panneauBlackjack(etat) {
     r.style.marginTop = '10px';
     const pret = t.prets[MOI];
     r.appendChild(bouton(pret ? '✓ Prêt (annuler)' : t.mises[MOI] ? 'Prêt, on distribue' : 'Je passe ce coup', pret ? 'vert' : 'sombre', () => agir({ type: 'cs_pret' })));
-    r.appendChild(boutonHall());
+    r.appendChild(boutonHall(etat));
     p.appendChild(r);
     const attendus = etat.joueurs.filter((nm, j) => !etat.partis[j] && !t.prets[j] && j !== MOI);
     p.appendChild(aide(attendus.length ? 'On attend : ' + attendus.join(', ') + '.' : 'Tout le monde est prêt dès que tu l’es.'));
     return;
   }
   const mesMains = t.mains[MOI] || [];
-  const aMoi = etat.phase === 'jeu' && t.courant === MOI;
+  const enCours = etat.phase === 'jeu' ? aJouerBJ(t) : [];
+  const aMoi = enCours.includes(MOI);      // le serveur met alors ma main dans main_courante
   const main = aMoi ? mesMains[t.main_courante] : null;
   let titre;
   if (etat.phase === 'resultat' && revelationEnCours()) {
@@ -1949,13 +2025,23 @@ function panneauBlackjack(etat) {
   } else if (aMoi) {
     titre = '🃏 À toi : ' + main.valeur + (mesMains.length > 1 ? ' (main ' + (t.main_courante + 1) + '/' + mesMains.length + ')' : '');
   } else {
-    titre = '🃏 Au tour de ' + (t.courant !== null ? etat.joueurs[t.courant] : 'du croupier');
+    titre = enCours.length > 2 ? '🃏 ' + enCours.length + ' joueurs jouent encore' : '🃏 On attend ' + enCours.map(j => etat.joueurs[j]).join(' et ');
   }
   const p = ouvrirPanneau(titre);
   p.appendChild(tableBJ(etat));
   if (!mesMains.length) p.appendChild(aide('Tu ne joues pas ce coup : tu regardes.'));
   if (aMoi && main) {
     const r = rangee();
+    // L'état d'un autre joueur peut arriver avant la réponse à mon appui : les
+    // boutons restent gelés tant que ma main n'a pas bougé, sinon un second
+    // appui tirerait une carte de trop.
+    const cle = etat.manche + JSON.stringify([t.main_courante, mesMains.map(m => m.cartes)]);
+    const agir = (msg) => {
+      coupEnvoye = { cle };
+      r.querySelectorAll('button').forEach(b => { b.disabled = true; });
+      envoyerIntention(msg);
+      setTimeout(() => { if (coupEnvoye && coupEnvoye.cle === cle) { coupEnvoye = null; rafraichirPanneau(); } }, 4000);
+    };
     r.appendChild(bouton('Tirer', '', () => agir({ type: 'cs_bj_tirer' })));
     r.appendChild(bouton('Rester', 'vert', () => agir({ type: 'cs_bj_rester' })));
     if (main.cartes.length === 2 && etat.jetons[MOI] >= main.mise) {
@@ -1964,11 +2050,16 @@ function panneauBlackjack(etat) {
     if (main.peut_splitter) {
       r.appendChild(bouton('✂️ Séparer (+' + main.mise + ')', 'sombre', () => agir({ type: 'cs_bj_splitter' })));
     }
+    if (coupEnvoye && coupEnvoye.cle === cle) r.querySelectorAll('button').forEach(b => { b.disabled = true; });
+    p.appendChild(r);
+  } else if (etat.phase === 'jeu') {
+    const r = rangee();
+    r.appendChild(boutonHall(etat));
     p.appendChild(r);
   } else if (etat.phase === 'resultat') {
     if (etat.bilan && !revelationEnCours()) p.appendChild(tableauBilan(etat));
     const r = rangee();
-    r.appendChild(boutonHall());
+    r.appendChild(boutonHall(etat));
     p.appendChild(r);
     p.appendChild(aide('Nouveau coup dans quelques secondes…'));
   }
@@ -1990,6 +2081,11 @@ function panneauPoker(etat) {
   const fortes = [];
   if (etat.phase === 'resultat' && t.pots) {
     t.pots.forEach(pt => (pt.gagnants || []).forEach(g => { const m = montrees[String(g)]; if (m) fortes.push(...m.meilleures); }));
+  }
+  if (etat.tournoi) {
+    const h = etat.tournoi.hausse;
+    p.appendChild(aide('Blinds ' + etat.regles.petite + '/' + etat.regles.grosse +
+      (h ? ', puis ' + h.petite + '/' + h.grosse + (h.dans > 60 ? ' dans ' + Math.round(h.dans / 60) + ' min' : ' dans moins d’une minute') : ', le maximum') + '.'));
   }
   const lt = el('div', 'ligne-cartes');
   const et = el('div', 'etiq', 'Pot');
@@ -2055,6 +2151,9 @@ function panneauPoker(etat) {
     });
     actions.textContent = parts.join(' · ');
     p.appendChild(actions);
+    const r = rangee();
+    r.appendChild(boutonHall(etat));
+    p.appendChild(r);
   } else if (etat.phase === 'resultat') {
     // Les mains montrées, puis le bilan.
     Object.entries(montrees).forEach(([j, m]) => {
@@ -2066,7 +2165,7 @@ function panneauPoker(etat) {
     });
     if (etat.bilan) p.appendChild(tableauBilan(etat));
     const r = rangee();
-    r.appendChild(boutonHall());
+    r.appendChild(boutonHall(etat));
     p.appendChild(r);
     p.appendChild(aide('Prochaine donne dans quelques secondes…'));
   }
@@ -2100,7 +2199,7 @@ const salon = creerSalon({
   recevoir: clientRecevoir,
   attente: {
     invitation: 'Jusqu’à 8 joueurs, on peut s’asseoir à tout moment. Pour inviter du monde : le QR de la soirée est sur l’accueil.',
-    reglages: (p, n, redessiner) => reglagesLancement(p, redessiner),
+    reglages: reglagesLancement,
     bouton: 'Ouvrir le casino',
     demarrer: messageDemarrer,
     aide: 'Le poker demande 2 joueurs, la roulette et le blackjack se jouent même seul.',
@@ -2133,6 +2232,8 @@ function demarrerScene(noms) {
   enPartie = true;
   etatCourant = null;
   dernierEvenement = '';
+  dernierBilan = 0;
+  coupEnvoye = null;
   cacherPanneau();
   viderCartes();
   construireTable(noms);
