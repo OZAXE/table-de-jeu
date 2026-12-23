@@ -15,7 +15,7 @@
 // =====================================================================
 import * as THREE from 'three';
 import { aleatoire, texture, mat, lueur, veinage, grain, planches, ambiance, ombreAuSol, quandPolices } from './outils.js';
-import { boite, eclairer, ombreContact, pinte, sousBock } from '../patte.js';
+import { boite as boiteRonde, eclairer, ombreContact, pinte, sousBock } from '../patte.js';
 import { fusionner, mobile } from '../../commun/fusion3d.js';
 
 export const FOND_NUIT = 0x14214a;
@@ -24,9 +24,9 @@ export const POLICE_TITRE = "Cinzel, 'Times New Roman', serif";
 export const POLICE_TEXTE = "Outfit, 'Segoe UI', system-ui, sans-serif";
 export const AMBRE = 0xffb347;
 export const SANG = 0xe0413a;
-export const LUNE = 0xcfe0ff;
 export const quandPolicesVeillee = (fn) => quandPolices(['700 48px Cinzel', '700 48px Outfit'], fn);
 
+const boite = (l, h, p, rayon) => boiteRonde(l, h, p, rayon, 2);
 const tour = (points, segments = 32) => new THREE.LatheGeometry(points.map(([x, y]) => new THREE.Vector2(x, y)), segments);
 
 // La nuit et le petit matin : couleur et force de la lampe, de la pièce, de la face.
@@ -232,14 +232,12 @@ export function creerDecorVeillee(scene, { nom = '', solY = -1.2, leger = false 
   const pose = (m, x, y, z) => { m.position.set(x, y, z); fixe.add(m); return m; };
 
   // Sol : une pelouse au clair de lune et la place pavée du hameau.
-  const sol = new THREE.Mesh(new THREE.CircleGeometry(30, 64), mat(0xffffff, {
-    roughness: 1, map: texture(grain('#4f8f58', { intensite: 0.05, graine: 9, nb: 5000 }), 512, 512, [12, 12]),
+  const sol = new THREE.Mesh(new THREE.CircleGeometry(30, 64), new THREE.MeshLambertMaterial({
+    map: texture(grain('#4f8f58', { intensite: 0.05, graine: 9, nb: 5000 }), 512, 512, [12, 12]),
   }));
   sol.rotation.x = -Math.PI / 2;
   sol.position.y = solY;
-  sol.receiveShadow = true;
-  const place = new THREE.Mesh(new THREE.CircleGeometry(4.3, 72), mat(0xffffff, {
-    roughness: 0.9,
+  const place = new THREE.Mesh(new THREE.CircleGeometry(4.3, 72), new THREE.MeshLambertMaterial({
     map: texture((ctx, L) => {
       ctx.fillStyle = '#6d6a80'; ctx.fillRect(0, 0, L, L);
       const c = L / 2, rr = aleatoire(4), tons = ['#a9a2b0', '#b5adb8', '#9c96a8', '#bdb3b4'];
@@ -267,7 +265,7 @@ export function creerDecorVeillee(scene, { nom = '', solY = -1.2, leger = false 
   // Forêt de sapins tout ronds, en trois étages (géométries partagées).
   const matsSapin = [mat(0x1f6a56, { roughness: 0.9 }), mat(0x2a7d5c, { roughness: 0.9 }), mat(0x1b5a5c, { roughness: 0.9 })];
   const matTronc = mat(0x6a3f26, { roughness: 1 });
-  const geoEtage = tour([[0, 0], [0.8, 0], [0.92, 0.07], [0.88, 0.2], [0.5, 0.78], [0.16, 1.2], [0, 1.28]], leger ? 10 : 16);
+  const geoEtage = tour([[0, 0], [0.8, 0], [0.92, 0.07], [0.88, 0.2], [0.5, 0.78], [0.16, 1.2], [0, 1.28]], leger ? 8 : 11);
   const geoTronc = new THREE.CylinderGeometry(0.14, 0.18, 0.7, 8);
   const nbArbres = leger ? 22 : 46;
   for (let k = 0; k < nbArbres; k++) {
@@ -379,11 +377,6 @@ export function creerDecorVeillee(scene, { nom = '', solY = -1.2, leger = false 
   haloLune.scale.set(9, 9, 1);
   haloLune.position.copy(lune.position);
   vivant.add(lune, haloLune);
-  // Liseré de lune, dans le dos des objets : il détoure la table et les toits.
-  const clairDeLune = new THREE.DirectionalLight(LUNE, 1.1);
-  clairDeLune.position.set(-5, 6, -6);
-  decor.add(clairDeLune);
-
   // Des yeux rouges qui clignent entre les arbres (la nuit seulement).
   const yeux = [];
   const matOeil = new THREE.MeshBasicMaterial({ color: new THREE.Color(SANG).multiplyScalar(2.2), transparent: true, fog: false });
@@ -474,9 +467,6 @@ export function creerDecorVeillee(scene, { nom = '', solY = -1.2, leger = false 
     flammes.add(feu, halo);
     torches.push({ feu, halo });
   }
-  const lumAvis = new THREE.PointLight(0xff9a40, 1.6, 7, 1.4);
-  lumAvis.position.set(0, 3.2, 1.2);
-  flammes.add(lumAvis);
   avis.position.set(0, solY, -5.4);
   flammes.position.copy(avis.position);
   fixe.add(avis);
@@ -493,7 +483,7 @@ export function creerDecorVeillee(scene, { nom = '', solY = -1.2, leger = false 
 
   // Nuit (1) ou matin (0), en douceur.
   let nuit = 1, cibleNuit = 1;
-  const cNuit = new THREE.Color(FOND_NUIT), cJour = new THREE.Color(FOND_JOUR), tmp = new THREE.Color(), cMatin = new THREE.Color(0xffe0b0), cPart = new THREE.Color();
+  const cNuit = new THREE.Color(FOND_NUIT), cJour = new THREE.Color(FOND_JOUR), tmp = new THREE.Color(), cPart = new THREE.Color();
   const entre = (c, cle) => c.setHex(MATIN[cle]).lerp(cPart.setHex(NUIT[cle]), nuit);
   function regler(k) { cibleNuit = k; }
   function appliquerNuit() {
@@ -503,8 +493,6 @@ export function creerDecorVeillee(scene, { nom = '', solY = -1.2, leger = false 
     matEtoiles.opacity = 0.9 * nuit;
     lune.material.opacity = 0.25 + 0.75 * nuit;
     haloLune.material.opacity = 0.5 * nuit;
-    clairDeLune.intensity = 0.5 + 0.6 * nuit;
-    clairDeLune.color.setHex(LUNE).lerp(cMatin, 1 - nuit);
     const { lampe, piece, face, base } = lumieres;
     entre(lampe.color, 'lampe'); entre(piece.color, 'piece'); entre(piece.groundColor, 'sol'); face.color.copy(lampe.color);
     lampe.intensity = base.lampe * (1 + 0.35 * (1 - nuit));
@@ -530,7 +518,6 @@ export function creerDecorVeillee(scene, { nom = '', solY = -1.2, leger = false 
       tc.feu.scale.set(1, 1.6 * v, 1);
       tc.halo.material.opacity = 0.5 * v;
     });
-    lumAvis.intensity = 1.5 + Math.sin(t * 11) * 0.15;
   }
-  return { decor, animer, ecrireEcran, regler, lumiere: lumAvis };
+  return { decor, animer, ecrireEcran, regler };
 }

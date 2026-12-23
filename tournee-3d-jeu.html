@@ -319,7 +319,7 @@
 </script>
 <script type="module">
 import * as THREE from 'three';
-import { lisser as lisserScene, creerSousVerre, POLICE, quandPoliceChargee } from './da/bar-moderne.js';
+import { lisser as lisserScene, POLICE, quandPoliceChargee } from './da/bar-moderne.js';
 import { modeLeger, optionsRendu, reglerRendu, surveillerFluidite } from './da/qualite.js';
 import { suivreZoneLibre } from './da/cadrage.js';
 import { creerSalon } from './commun/salon.js';
@@ -327,8 +327,9 @@ import { creerMonde } from './commun/mondes3d.js';
 import { fusionner } from './commun/fusion3d.js';
 import {
   FOND as FOND_SALLE, preparerAmbianceTournee, creerTableTournee, creerDecorTournee, creerTabouretTournee,
-  dessinerEtiquetteTournee, quandPolicesTournee,
+  POLICE_TEXTE, quandPolicesTournee,
 } from './da/themes/tournee.js';
+import { IVOIRE, eclairer, pinte, sousBock, pion as creerPion, prenom as dessinerPrenom } from './da/patte.js';
 
 // Version légère (interrupteur de l'accueil) : même salle, moins de détails.
 const LEGER = modeLeger();
@@ -352,7 +353,6 @@ document.getElementById('quitter-table').addEventListener('click', () => salon.q
 const R_TABLE = 2.0;
 const R_FEUTRE = 1.78;
 const R_SIEGE = 1.62;    // sous-verre et chope de chaque joueur
-const VERRE_PLEIN = 10;  // repère visuel des gorgées
 const CAM_VITESSE = 0.12;
 
 const MANCHES = [5, 10, 15];
@@ -426,15 +426,31 @@ function redimensionner() {
 window.addEventListener('resize', redimensionner);
 window.addEventListener('orientationchange', redimensionner);
 
-scene.add(new THREE.AmbientLight(0x2a2a24, 1.0));
-const keyLight = new THREE.DirectionalLight(0xffd6a8, 3.0);
-keyLight.position.set(0.8, 3.4, 1.2);
-keyLight.target.position.set(0, 0.3, 0);
-keyLight.castShadow = !LEGER;
-keyLight.shadow.mapSize.set(1024, 1024);
-Object.assign(keyLight.shadow.camera, { left: -3.4, right: 3.4, top: 3.4, bottom: -3.4, near: 0.5, far: 9 });
-scene.add(keyLight, keyLight.target);
 preparerAmbianceTournee(renderer, scene, { leger: LEGER });
+// Une seule série de lampes pour la salle et pour les mondes : elle change de
+// place et de teinte (ajouter une lampe en cours de partie ferait saccader).
+const lumieres = eclairer(scene, { echelle: R_TABLE, chaud: 0xffdcae, ambiance: 0xa08ad8, rebond: 0x6a3a4a, force: 0.8, fond: 1.15, leger: LEGER });
+const lumieresBar = {};
+for (const cle of ['lampe', 'piece', 'face']) lumieresBar[cle] = lumieres[cle].clone();
+function reglerLumieres(a) {
+  const { lampe, piece, face } = lumieres;
+  if (!a) {
+    for (const cle in lumieresBar) {
+      const bar = lumieresBar[cle], l = lumieres[cle];
+      l.color.copy(bar.color); l.intensity = bar.intensity; l.position.copy(bar.position);
+    }
+    piece.groundColor.copy(lumieresBar.piece.groundColor);
+    lampe.angle = lumieresBar.lampe.angle; lampe.penumbra = lumieresBar.lampe.penumbra;
+    lampe.shadow.camera.near = lumieresBar.lampe.shadow.camera.near; lampe.shadow.camera.far = lumieresBar.lampe.shadow.camera.far;
+    return;
+  }
+  lampe.color.set(a.lumiere); face.color.set(a.lumiere);
+  lampe.intensity = 6.2 * a.force;
+  // Haut soleil : une lumière presque égale sur toute la carte.
+  lampe.position.set(3.4, 9.5, 3.6); lampe.angle = 0.62; lampe.penumbra = 1;
+  lampe.shadow.camera.near = 6; lampe.shadow.camera.far = 16;
+  piece.color.set(a.hemi[0]); piece.groundColor.set(a.hemi[1]); piece.intensity = lumieresBar.piece.intensity * a.hemi[2];
+}
 
 const { groupe: table } = creerTableTournee(R_TABLE, { rayonFeutre: R_FEUTRE, leger: LEGER });
 scene.add(table);
@@ -449,12 +465,12 @@ const R_PLATEAU = 1.1;       // plateau en anneau (ancien serveur, sans « carte
 const ECHELLE_CARTE = 1.1;   // coordonnées des cases de la carte -> mètres sur la table
 const TYPES_CASES = {
   depart:    { icone: '🏁', fond: '#f2f2f2', bord: '#1a1a1a', nom: 'Départ' },
-  pieces:    { icone: '🪙', fond: '#3a6ad4', bord: '#1a3a8a', nom: 'Pièces' },
-  piege:     { icone: '🍺', fond: '#c43a3a', bord: '#7a1a1a', nom: 'Piège' },
-  tournee:   { icone: '🍻', fond: '#2a9a5a', bord: '#145a30', nom: 'Tournée' },
-  evenement: { icone: '❓', fond: '#a85ad4', bord: '#5a2a8a', nom: 'Événement' },
-  chance:    { icone: '🍀', fond: '#7ac43a', bord: '#3a6a14', nom: 'Chance' },
-  duel:      { icone: '⚔️', fond: '#e07a1a', bord: '#7a3a0a', nom: 'Duel' },
+  pieces:    { icone: '🪙', fond: '#2f7fe0', bord: '#1a3a8a', nom: 'Pièces' },
+  piege:     { icone: '🍺', fond: '#e2483a', bord: '#7a1a1a', nom: 'Piège' },
+  tournee:   { icone: '🍻', fond: '#2fae5c', bord: '#145a30', nom: 'Tournée' },
+  evenement: { icone: '❓', fond: '#a45ce0', bord: '#5a2a8a', nom: 'Événement' },
+  chance:    { icone: '🍀', fond: '#8fd048', bord: '#3a6a14', nom: 'Chance' },
+  duel:      { icone: '⚔️', fond: '#f47c20', bord: '#7a3a0a', nom: 'Duel' },
   trappe:    { icone: '🕳️', fond: '#3a3434', bord: '#0a0808', nom: 'Trappe' },
   objet:     { icone: '🎁', fond: '#f0c020', bord: '#8a6a00', nom: 'Objet' },
   boutique:  { icone: '🛒', fond: '#ff6ab0', bord: '#8a2a5a', nom: 'Boutique' },
@@ -492,11 +508,12 @@ function textureCase(type) {
   const ctx = c.getContext('2d');
   ctx.fillStyle = t.bord; ctx.fillRect(0, 0, 128, 128);
   ctx.fillStyle = t.fond;
-  ctx.beginPath();
-  if (ctx.roundRect) ctx.roundRect(8, 8, 112, 112, 20); else ctx.rect(8, 8, 112, 112);
-  ctx.fill();
+  ctx.beginPath(); ctx.roundRect(5, 5, 118, 118, 26); ctx.fill();
+  ctx.fillStyle = 'rgba(255,255,255,.2)';
+  ctx.beginPath(); ctx.arc(64, 64, 47, 0, Math.PI * 2); ctx.fill();
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  ctx.font = '64px serif';
+  ctx.fillStyle = '#ffffff';
+  ctx.font = '74px serif';
   ctx.fillText(t.icone, 64, 70);
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -507,16 +524,30 @@ const materiauxCases = {};   // un matériau par type : les cases du même type 
 function materiauCase(type) {
   return materiauxCases[type] || (materiauxCases[type] = new THREE.MeshStandardMaterial({ map: textureCase(type), roughness: 0.5 }));
 }
-const MAT_CASE_COTE = new THREE.MeshStandardMaterial({ color: 0x1a1210, roughness: 0.6 });
+const MAT_CASE_COTE = new THREE.MeshStandardMaterial({ color: IVOIRE, roughness: 0.5 });
+// Une case : un galet carré ivoire, coins ronds, et son dessin sur le dessus.
+function carreRond(c, r) {
+  const f = new THREE.Shape(), d = c / 2;
+  f.absarc(d - r, d - r, r, 0, Math.PI / 2); f.absarc(r - d, d - r, r, Math.PI / 2, Math.PI);
+  f.absarc(r - d, r - d, r, Math.PI, Math.PI * 1.5); f.absarc(d - r, r - d, r, Math.PI * 1.5, Math.PI * 2);
+  return f;
+}
+function geometriesCase(cote) {
+  const segments = LEGER ? 2 : 3, b = cote * 0.05;
+  const galet = new THREE.ExtrudeGeometry(carreRond(cote - 2 * b, cote * 0.2), { depth: 0.045 - 2 * b, bevelEnabled: true, bevelSize: b, bevelThickness: b, bevelSegments: LEGER ? 1 : 2, curveSegments: segments });
+  galet.translate(0, 0, b); galet.rotateX(-Math.PI / 2);
+  const c = cote * 0.86, dessin = new THREE.ShapeGeometry(carreRond(c, cote * 0.17), segments), uv = dessin.attributes.uv;
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) / c + 0.5, uv.getY(i) / c + 0.5);
+  dessin.rotateX(-Math.PI / 2); dessin.translate(0, 0.0465, 0);
+  return { galet, dessin };
+}
 const MAT_CHEMIN = new THREE.MeshStandardMaterial({ color: 0xf2d9a8, roughness: 0.8, transparent: true, opacity: 0.55 });
 const MAT_FLECHE = new THREE.MeshBasicMaterial({ color: 0xffc23a });
 let tailleCase = 0.2;
 // Le monde 3D : pendant la partie, la table de bar laisse la place à une île
 // en maquette (plage, canyon du Far West, forteresse sur la lave) que le
 // chemin traverse. Sans carte (salle d'attente, ancien serveur) : la table.
-const hemiMonde = new THREE.HemisphereLight(0xffffff, 0x444444, 0);
-scene.add(hemiMonde);
-const ambianceBar = { fond: scene.background.clone(), lumiere: keyLight.color.clone(), intensite: keyLight.intensity };
+const fondBar = scene.background.clone();
 function installerMonde(carte) {
   if (monde) { scene.remove(monde.groupe); monde.liberer(); monde = null; }
   const actif = !!(carte && carte.id);
@@ -526,22 +557,14 @@ function installerMonde(carte) {
     const a = monde.ambiance;
     scene.background = new THREE.Color(a.ciel);
     scene.fog.color = new THREE.Color(a.brouillard);
-    keyLight.color.set(a.lumiere);
-    keyLight.intensity = a.intensite;
-    keyLight.position.set(1.6, 4.2, 2.0);
-    hemiMonde.color.set(a.hemi[0]); hemiMonde.groundColor.set(a.hemi[1]); hemiMonde.intensity = a.hemi[2];
-    Object.assign(keyLight.shadow.camera, { left: -3.6, right: 3.6, top: 3.6, bottom: -3.6, near: 0.5, far: 12 });
-    keyLight.shadow.camera.updateProjectionMatrix();
+    reglerLumieres(a);
     const tourne = angleVue() !== 0;
     LARGEUR_VUE = (tourne ? monde.profondeur : monde.largeur) / 2 + 0.3;
     HAUTEUR_VUE = (tourne ? monde.largeur : monde.profondeur) / 2 * 0.8 + 0.2;
   } else {
-    scene.background = ambianceBar.fond.clone();
-    scene.fog.color = ambianceBar.fond.clone();
-    keyLight.color.copy(ambianceBar.lumiere);
-    keyLight.intensity = ambianceBar.intensite;
-    keyLight.position.set(0.8, 3.4, 1.2);
-    hemiMonde.intensity = 0;
+    scene.background = fondBar.clone();
+    scene.fog.color = fondBar.clone();
+    reglerLumieres(null);
     LARGEUR_VUE = 2.3;
     HAUTEUR_VUE = 2.1;
   }
@@ -576,18 +599,20 @@ function construirePlateau(carte, types) {
   } else {
     tailleCase = 2 * Math.PI * R_PLATEAU / nbCases * 0.86;
   }
+  const geos = geometriesCase(tailleCase);
   casesPlateau = liste.map((type, k) => {
-    const dessus = materiauCase(type);
-    const m = new THREE.Mesh(new THREE.BoxGeometry(tailleCase, 0.03, tailleCase), [MAT_CASE_COTE, MAT_CASE_COTE, dessus, MAT_CASE_COTE, MAT_CASE_COTE, MAT_CASE_COTE]);
+    const m = new THREE.Group();
+    const galet = new THREE.Mesh(geos.galet, MAT_CASE_COTE), dessin = new THREE.Mesh(geos.dessin, materiauCase(type));
+    galet.receiveShadow = dessin.receiveShadow = true;
+    m.add(galet, dessin);
     const p = posCase(k);
-    m.position.set(p.x, p.y + 0.015, p.z);
+    m.position.set(p.x, p.y, p.z);
     if (carte) {
       const s = posCase(carte.cases[k].suivants[0]);
       m.rotation.y = Math.atan2(s.x - p.x, s.z - p.z);
     } else {
       m.rotation.y = angleCase(k) - Math.PI / 2;
     }
-    m.receiveShadow = true;
     plateauGroupe.add(m);
     return { pos: p, type };
   });
@@ -606,7 +631,7 @@ function construirePlateau(carte, types) {
         plateauGroupe.add(bande);
       }
       if (c.suivants.length > 1) {
-        const f = new THREE.Mesh(new THREE.ConeGeometry(tailleCase * 0.16, tailleCase * 0.3, 3), MAT_FLECHE);
+        const f = new THREE.Mesh(new THREE.ConeGeometry(tailleCase * 0.18, tailleCase * 0.32, 12), MAT_FLECHE);
         const u = (tailleCase * 0.75) / Math.max(d, 0.001);
         f.position.set(a.x + (b.x - a.x) * u, a.y + (b.y - a.y) * u + 0.05, a.z + (b.z - a.z) * u);
         f.rotation.set(Math.PI / 2, 0, -Math.atan2(b.x - a.x, b.z - a.z));
@@ -620,7 +645,7 @@ function construirePlateau(carte, types) {
       new THREE.MeshBasicMaterial({ color: 0x9a7aff, transparent: true, opacity: 0.7, side: THREE.DoubleSide }));
     r.rotation.x = -Math.PI / 2;
     const p = posCase(c.id);
-    r.position.set(p.x, p.y + 0.035, p.z);
+    r.position.set(p.x, p.y + 0.05, p.z);
     plateauGroupe.add(r);
   });
   // Les cases ne bougent plus : un ordre de dessin par type de case, pas six par case.
@@ -637,7 +662,7 @@ function marquerCases(liste) {
       new THREE.MeshBasicMaterial({ color: couleur, transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthWrite: false }));
     m.rotation.x = -Math.PI / 2;
     const p = posCase(c);
-    m.position.set(p.x, p.y + 0.05, p.z);
+    m.position.set(p.x, p.y + 0.06, p.z);
     scene.add(m);
     marqueurs.push(m);
   });
@@ -646,13 +671,21 @@ function marquerCases(liste) {
 // La capsule d'or : une capsule de bière dorée qui tourne au-dessus de sa case.
 const capsule = new THREE.Group();
 {
-  const or = new THREE.MeshStandardMaterial({ color: 0xffc94a, metalness: 0.85, roughness: 0.22, emissive: 0x6a4a00, emissiveIntensity: 0.45 });
-  const disque = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.095, 0.03, 21), or);
-  disque.rotation.x = Math.PI / 2;
+  const or = new THREE.MeshStandardMaterial({ color: 0xffc94a, metalness: 0.55, roughness: 0.25, emissive: 0x8a5a00, emissiveIntensity: 0.5 });
+  // Une vraie capsule de bière : bord cranté, étoile rouge et ivoire au milieu.
+  const cran = new THREE.Shape();
+  for (let k = 0; k <= 84; k++) { const a = k / 84 * Math.PI * 2, r = 0.108 + Math.sin(k * Math.PI / 2) * 0.007; if (k) cran.lineTo(Math.cos(a) * r, Math.sin(a) * r); else cran.moveTo(r, 0); }
+  const geoCran = new THREE.ExtrudeGeometry(cran, { depth: 0.012, bevelEnabled: true, bevelSize: 0.008, bevelThickness: 0.012, bevelSegments: 3 });
+  geoCran.translate(0, 0, -0.006);
+  const etoile = new THREE.Shape();
+  for (let k = 0; k <= 10; k++) { const a = k / 10 * Math.PI * 2 + Math.PI / 2, r = k % 2 ? 0.026 : 0.058; if (k) etoile.lineTo(Math.cos(a) * r, Math.sin(a) * r); else etoile.moveTo(0, r); }
   const g = new THREE.Group();
-  g.add(disque);
-  const anneau = new THREE.Mesh(new THREE.TorusGeometry(0.093, 0.012, 6, 21), or);
-  g.add(anneau);
+  g.add(new THREE.Mesh(geoCran, or));
+  const rouge = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.042, 32), new THREE.MeshStandardMaterial({ color: 0xe2483a, roughness: 0.35 }));
+  rouge.rotation.x = Math.PI / 2;
+  const blanc = new THREE.Mesh(new THREE.ExtrudeGeometry(etoile, { depth: 0.048, bevelEnabled: false }), new THREE.MeshStandardMaterial({ color: IVOIRE, roughness: 0.4 }));
+  blanc.position.z = -0.024;
+  g.add(rouge, blanc);
   capsule.add(g);
   const halo = new THREE.Mesh(new THREE.RingGeometry(0.1, 0.17, 32), new THREE.MeshBasicMaterial({ color: 0xffd25a, transparent: true, opacity: 0.5, side: THREE.DoubleSide, depthWrite: false }));
   halo.rotation.x = -Math.PI / 2;
@@ -716,16 +749,9 @@ function creerPions(n) {
   pions.forEach(p => scene.remove(p));
   pions.length = 0;
   for (let i = 0; i < n; i++) {
-    const g = new THREE.Group();
-    const m = new THREE.MeshStandardMaterial({ color: COULEURS[i % COULEURS.length], roughness: 0.35, metalness: 0.15 });
-    const socle = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.055, 0.03, 18), m);
-    socle.position.y = 0.015;
-    const corps = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.04, 0.09, 14), m);
-    corps.position.y = 0.075;
-    const tete = new THREE.Mesh(new THREE.SphereGeometry(0.035, 14, 10), m);
-    tete.position.y = 0.14;
-    [socle, corps, tete].forEach(x => { x.castShadow = true; });
-    g.add(socle, corps, tete);
+    const g = new THREE.Group(), p = creerPion(COULEURS[i % COULEURS.length]);
+    p.scale.setScalar(0.33);
+    g.add(p);
     fusionner(THREE, g);
     g.userData.caseActuelle = 0;
     g.scale.setScalar(monde ? ECHELLE_PION_MONDE : 1);
@@ -740,7 +766,7 @@ function placePion(i, c, positions) {
   const base = posCase(c);
   if (n === 1) return base;
   const a = k / n * Math.PI * 2;
-  const r = Math.min(0.075, tailleCase * 0.32);
+  const r = Math.min(0.2, 0.075 / Math.sin(Math.PI / n));   // côte à côte, sans se chevaucher
   return base.add(new THREE.Vector3(Math.cos(a) * r, 0, Math.sin(a) * r));
 }
 function placerPions(etat) {
@@ -852,16 +878,17 @@ function animerDeplacements(etat, instantane) {
 // =====================================================================
 // ÉTIQUETTES ET ICÔNES (sprites face caméra)
 // =====================================================================
-function dessinerEtiquette(ctx, texte, actif, absent) {
-  dessinerEtiquetteTournee(ctx, texte, { actif, absent });
+function dessinerEtiquette(ctx, texte, actif, absent, couleur) {
+  dessinerPrenom(ctx, texte, { actif, absent, couleur, police: POLICE_TEXTE });
 }
-function creerEtiquette(texte) {
+function creerEtiquette(texte, couleur) {
   const c = document.createElement('canvas');
   c.width = 512; c.height = 128;
-  dessinerEtiquette(c.getContext('2d'), texte, false, false);
+  dessinerEtiquette(c.getContext('2d'), texte, false, false, couleur);
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
-  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false }));
+  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false, fog: false, toneMapped: false }));
+  sprite.userData.couleur = couleur;
   sprite.renderOrder = 10;
   sprite.scale.set(0.9, 0.225, 1);
   return sprite;
@@ -871,7 +898,7 @@ function majEtiquette(sprite, texte, actif, absent) {
   if (sprite.userData.cle === cle) return;
   sprite.userData.cle = cle;
   sprite.userData.dernier = [texte, actif, absent];
-  dessinerEtiquette(sprite.material.map.image.getContext('2d'), texte, actif, absent);
+  dessinerEtiquette(sprite.material.map.image.getContext('2d'), texte, actif, absent, sprite.userData.couleur);
   sprite.material.map.needsUpdate = true;
 }
 quandPolicesTournee(() => sieges.forEach(st => {
@@ -974,36 +1001,11 @@ function annoncer(gros, petit, couleur, duree, opts = {}) {
 // =====================================================================
 
 // =====================================================================
-// SIÈGES : sous-verre, chope, étiquette, icône, tabouret
+// SIÈGES : sous-bock, pinte, étiquette, icône, tabouret
 // Chacun se voit au premier plan : dire les prénoms, jamais « à gauche ».
 // =====================================================================
-const COULEURS = [0x4a7ec2, 0xc25a4a, 0x5aa86a, 0xb58ac2, 0xc2a44a, 0x4ab0b5, 0xd9823a, 0xd46a9e];
+const COULEURS = [0x2f7fe0, 0xe2483a, 0x2fae5c, 0xa45ce0, 0xf0b81e, 0x18b3b8, 0xf47c20, 0xee5fa2];
 const sieges = [];
-
-function creerChope() {
-  const g = new THREE.Group();
-  const verre = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.11, 0.095, 0.27, 40, 1, true),
-    new THREE.MeshPhysicalMaterial({ color: 0xe6f3f8, roughness: 0.08, metalness: 0, side: THREE.DoubleSide, transparent: true, opacity: 0.32, clearcoat: 1, clearcoatRoughness: 0.05 })
-  );
-  verre.position.y = 0.135;
-  const fond = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.095, 0.095, 0.014, 40),
-    new THREE.MeshPhysicalMaterial({ color: 0xdfeef7, roughness: 0.22, transparent: true, opacity: 0.55 })
-  );
-  fond.position.y = 0.007;
-  const biere = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.097, 0.09, 1, 40),
-    new THREE.MeshPhysicalMaterial({ color: 0xe0961c, roughness: 0.18, emissive: 0x6a3a05, emissiveIntensity: 0.25 })
-  );
-  const mousse = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.099, 0.099, 0.026, 40),
-    new THREE.MeshStandardMaterial({ color: 0xfaf3e4, roughness: 0.75 })
-  );
-  g.add(verre, fond, biere, mousse);
-  g.userData = { biere, mousse };
-  return g;
-}
 
 function dirSiege(i, n) {
   // Un spectateur (index hors table) regarde depuis le siège 0.
@@ -1021,14 +1023,15 @@ function creerSieges(noms) {
     const dir = dirSiege(i, n);
     const groupe = new THREE.Group();
     const base = dir.clone().multiplyScalar(R_SIEGE);
-    const avatar = creerSousVerre(COULEURS[i % COULEURS.length]);
+    const avatar = sousBock(COULEURS[i % COULEURS.length]);
     avatar.position.set(base.x, 0, base.z);
     avatar.scale.setScalar(echelle);
-    const chope = creerChope();
-    chope.position.set(base.x, 0.014, base.z);
-    chope.scale.setScalar(echelle);
+    const chope = pinte();
+    chope.position.set(base.x, 0.02, base.z);
+    chope.rotation.y = -0.5;
+    chope.scale.setScalar(1.1 * echelle);
 
-    const etiquette = creerEtiquette(noms[i]);
+    const etiquette = creerEtiquette(noms[i], COULEURS[i % COULEURS.length]);
     etiquette.position.set(base.x, 0.6, base.z);
     etiquette.scale.set(0.9 * echelle, 0.225 * echelle, 1);
 
@@ -1042,22 +1045,9 @@ function creerSieges(noms) {
     scene.add(groupe);
     lisserScene(groupe);
 
-    sieges.push({ index: i, nom: noms[i], groupe, avatar, chope, etiquette, icone, dir, base, niveau: 0, objectif: 0 });
-    // La bière est un cylindre d'une unité étiré par le bas : sans ce premier
-    // dessin, les chopes de la salle d'attente montraient une colonne orange.
-    dessinerChope(sieges[sieges.length - 1]);
+    sieges.push({ index: i, nom: noms[i], groupe, avatar, chope, etiquette, icone, dir, base });
   }
 }
-
-function dessinerChope(s) {
-  const h = Math.max(0.001, s.niveau * 0.24);
-  const { biere, mousse } = s.chope.userData;
-  biere.scale.y = h;
-  biere.position.y = 0.012 + h / 2;
-  mousse.position.y = 0.012 + h + 0.012;
-  mousse.visible = s.niveau > 0.02;
-}
-function niveauGorgees(g) { return Math.min(1, g / VERRE_PLEIN); }
 
 function majSurbrillance() {
   const etat = etatCourant;
@@ -1285,7 +1275,6 @@ function appliquerEtat(etat) {
   if (etat.phase === 'resultats' && nouvellePhase) annoncerResultats(etat);
   if (etat.phase === 'fin' && nouvellePhase) { placerPions(etat); }
 
-  sieges.forEach((s, i) => { s.objectif = niveauGorgees(etat.gorgees[i] || 0); });
   majSurbrillance();
   majIcones(etat);
   majListeJoueurs(etat);
@@ -1945,12 +1934,6 @@ let moiDeLaTable = -1;
 
 function construireTable(noms) {
   creerSieges(noms);
-  const etat = etatCourant;
-  sieges.forEach((s, i) => {
-    const g = etat && etat.gorgees ? etat.gorgees[i] || 0 : 0;
-    s.niveau = s.objectif = niveauGorgees(g);
-    dessinerChope(s);
-  });
   moiDeLaTable = MOI;
 }
 
@@ -1991,13 +1974,6 @@ function boucle() {
       if (a.fin) a.fin();
     }
   }
-
-  sieges.forEach(s => {
-    if (Math.abs(s.niveau - s.objectif) > 0.001) {
-      s.niveau += (s.objectif - s.niveau) * 0.09;
-      dessinerChope(s);
-    }
-  });
 
   const t = clock.elapsedTime;
   sieges.forEach(s => { if (s.icone.visible) s.icone.position.y = 0.86 + Math.sin(t * 3 + s.index) * 0.03; });
