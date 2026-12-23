@@ -1,0 +1,200 @@
+/* =====================================================================
+   Le mur d'affiches : l'identité de l'accueil (index.html et l'onglet Profil).
+   - Fond noir, une couleur vive par bloc, texte noir dessus.
+   - Une couleur par famille de jeux : Bluff, Duels, Plateau, Entre potes.
+   - Bords déchirés (--dechire-1 à 4), sans contour clair.
+   - Photos en gros points : icons/jeux/<jeu>-trame.webp, noires sur fond
+     transparent, faites par tests/trames_accueil.js (dépôt serveur).
+   Pas de majuscules forcées dans la liste des présents et des tables : les
+   tests navigateur lisent ces textes tels qu'ils s'affichent.
+   ===================================================================== */
+:root {
+  --noir: #161413;
+  --papier: #fffaf0;
+  --rouge: #ff5232;
+  --jaune: #ffcf24;
+  --bleu: #7db7f5;
+  --rose: #ff9fc6;
+  --titre: 'League Gothic', 'Arial Narrow', Impact, sans-serif;
+  --texte: 'Archivo Narrow', 'Arial Narrow', Arial, sans-serif;
+  --dechire-1: polygon(0% 0.7px, 4.167% 6.7px, 8.333% 3.8px, 12.5% 1.3px, 16.67% 2.5px, 20.83% 2.2px, 25% 5.8px, 29.17% 3.9px, 33.33% 0.5px, 37.5% 0.1px, 41.67% 4.2px, 45.83% 4.7px, 50% 3.8px, 54.17% 0.0px, 58.33% 2.2px, 62.5% 3.6px, 66.67% 3.6px, 70.83% 4.7px, 75% 4.5px, 79.17% 0.2px, 83.33% 0.1px, 87.5% 5.2px, 91.67% 4.7px, 95.83% 1.9px, 100% 1.1px, calc(100% - 0.8px) 14.3%, calc(100% - 0.1px) 28.6%, calc(100% - 0.4px) 42.9%, calc(100% - 0.9px) 57.1%, calc(100% - 1.0px) 71.4%, calc(100% - 0.5px) 85.7%, 100% calc(100% - 1.2px), 95.83% calc(100% - 1.1px), 91.67% calc(100% - 2.3px), 87.5% calc(100% - 1.4px), 83.33% calc(100% - 0.1px), 79.17% calc(100% - 6.7px), 75% calc(100% - 2.8px), 70.83% calc(100% - 3.2px), 66.67% calc(100% - 0.9px), 62.5% calc(100% - 5.0px), 58.33% calc(100% - 4.3px), 54.17% calc(100% - 3.1px), 50% calc(100% - 1.7px), 45.83% calc(100% - 3.6px), 41.67% calc(100% - 3.6px), 37.5% calc(100% - 4.7px), 33.33% calc(100% - 2.1px), 29.17% calc(100% - 6.7px), 25% calc(100% - 3.4px), 20.83% calc(100% - 1.5px), 16.67% calc(100% - 2.9px), 12.5% calc(100% - 4.4px), 8.333% calc(100% - 4.2px), 4.167% calc(100% - 5.0px), 0% calc(100% - 2.9px), 0.1px 85.7%, 0.5px 71.4%, 1.6px 57.1%, 0.8px 42.9%, 0.3px 28.6%, 1.1px 14.3%);
+  --dechire-2: polygon(0% 4.8px, 4.167% 4.7px, 8.333% 2.8px, 12.5% 0.4px, 16.67% 4.2px, 20.83% 3.7px, 25% 3.3px, 29.17% 4.0px, 33.33% 3.0px, 37.5% 3.0px, 41.67% 2.9px, 45.83% 0.8px, 50% 4.7px, 54.17% 2.0px, 58.33% 3.6px, 62.5% 5.0px, 66.67% 4.7px, 70.83% 5.2px, 75% 2.2px, 79.17% 1.3px, 83.33% 0.2px, 87.5% 0.1px, 91.67% 4.8px, 95.83% 1.6px, 100% 1.9px, calc(100% - 1.8px) 14.3%, calc(100% - 1.1px) 28.6%, calc(100% - 1.1px) 42.9%, calc(100% - 0.5px) 57.1%, calc(100% - 0.0px) 71.4%, calc(100% - 0.7px) 85.7%, 100% calc(100% - 0.7px), 95.83% calc(100% - 2.6px), 91.67% calc(100% - 5.0px), 87.5% calc(100% - 3.4px), 83.33% calc(100% - 3.4px), 79.17% calc(100% - 4.5px), 75% calc(100% - 4.0px), 70.83% calc(100% - 3.7px), 66.67% calc(100% - 4.5px), 62.5% calc(100% - 3.8px), 58.33% calc(100% - 6.4px), 54.17% calc(100% - 1.8px), 50% calc(100% - 4.9px), 45.83% calc(100% - 4.8px), 41.67% calc(100% - 0.8px), 37.5% calc(100% - 3.8px), 33.33% calc(100% - 6.1px), 29.17% calc(100% - 2.3px), 25% calc(100% - 2.7px), 20.83% calc(100% - 2.5px), 16.67% calc(100% - 4.6px), 12.5% calc(100% - 2.5px), 8.333% calc(100% - 6.7px), 4.167% calc(100% - 1.8px), 0% calc(100% - 4.4px), 1.8px 85.7%, 0.9px 71.4%, 1.1px 57.1%, 1.8px 42.9%, 1.4px 28.6%, 1.0px 14.3%);
+  --dechire-3: polygon(0% 1.2px, 4.167% 2.7px, 8.333% 1.8px, 12.5% 5.5px, 16.67% 3.1px, 20.83% 0.3px, 25% 0.1px, 29.17% 4.2px, 33.33% 3.8px, 37.5% 1.2px, 41.67% 5.0px, 45.83% 2.4px, 50% 4.2px, 54.17% 4.9px, 58.33% 3.2px, 62.5% 0.8px, 66.67% 3.2px, 70.83% 4.3px, 75% 5.1px, 79.17% 3.7px, 83.33% 3.4px, 87.5% 0.3px, 91.67% 3.8px, 95.83% 5.5px, 100% 1.5px, calc(100% - 0.1px) 14.3%, calc(100% - 1.7px) 28.6%, calc(100% - 0.9px) 42.9%, calc(100% - 1.4px) 57.1%, calc(100% - 1.8px) 71.4%, calc(100% - 1.4px) 85.7%, 100% calc(100% - 4.6px), 95.83% calc(100% - 2.0px), 91.67% calc(100% - 4.0px), 87.5% calc(100% - 4.7px), 83.33% calc(100% - 4.7px), 79.17% calc(100% - 4.4px), 75% calc(100% - 0.5px), 70.83% calc(100% - 0.7px), 66.67% calc(100% - 1.1px), 62.5% calc(100% - 7.3px), 58.33% calc(100% - 2.2px), 54.17% calc(100% - 3.1px), 50% calc(100% - 1.5px), 45.83% calc(100% - 2.5px), 41.67% calc(100% - 1.9px), 37.5% calc(100% - 4.3px), 33.33% calc(100% - 2.9px), 29.17% calc(100% - 2.9px), 25% calc(100% - 4.5px), 20.83% calc(100% - 3.4px), 16.67% calc(100% - 4.6px), 12.5% calc(100% - 6.8px), 8.333% calc(100% - 5.0px), 4.167% calc(100% - 3.4px), 0% calc(100% - 0.8px), 1.7px 85.7%, 1.9px 71.4%, 1.8px 57.1%, 1.1px 42.9%, 1.4px 28.6%, 0.4px 14.3%);
+  --dechire-4: polygon(0% 1.2px, 4.167% 0.5px, 8.333% 2.0px, 12.5% 0.8px, 16.67% 2.8px, 20.83% 2.0px, 25% 4.6px, 29.17% 4.0px, 33.33% 3.8px, 37.5% 3.6px, 41.67% 2.7px, 45.83% 1.4px, 50% 0.9px, 54.17% 0.5px, 58.33% 3.6px, 62.5% 4.6px, 66.67% 4.1px, 70.83% 4.0px, 75% 4.0px, 79.17% 3.5px, 83.33% 1.5px, 87.5% 3.1px, 91.67% 3.7px, 95.83% 4.3px, 100% 6.9px, calc(100% - 0.2px) 14.3%, calc(100% - 1.2px) 28.6%, calc(100% - 1.3px) 42.9%, calc(100% - 1.0px) 57.1%, calc(100% - 0.4px) 71.4%, calc(100% - 0.9px) 85.7%, 100% calc(100% - 0.4px), 95.83% calc(100% - 4.7px), 91.67% calc(100% - 6.8px), 87.5% calc(100% - 2.7px), 83.33% calc(100% - 1.5px), 79.17% calc(100% - 4.5px), 75% calc(100% - 2.9px), 70.83% calc(100% - 4.4px), 66.67% calc(100% - 6.7px), 62.5% calc(100% - 2.5px), 58.33% calc(100% - 2.1px), 54.17% calc(100% - 3.0px), 50% calc(100% - 2.2px), 45.83% calc(100% - 0.8px), 41.67% calc(100% - 4.0px), 37.5% calc(100% - 4.1px), 33.33% calc(100% - 0.2px), 29.17% calc(100% - 0.2px), 25% calc(100% - 3.1px), 20.83% calc(100% - 1.4px), 16.67% calc(100% - 5.2px), 12.5% calc(100% - 2.4px), 8.333% calc(100% - 1.7px), 4.167% calc(100% - 5.0px), 0% calc(100% - 1.0px), 0.8px 85.7%, 0.4px 71.4%, 1.3px 57.1%, 0.6px 42.9%, 0.7px 28.6%, 1.5px 14.3%);
+}
+* { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+[hidden] { display: none !important; }
+html { background: var(--noir); color-scheme: dark; }
+body {
+  background: var(--noir); color: var(--papier); font: 700 1.05rem/1.3 var(--texte);
+  min-height: 100vh; min-height: 100dvh; overflow-x: hidden; overflow-x: clip;
+  padding: max(12px, env(safe-area-inset-top)) 12px calc(100px + env(safe-area-inset-bottom));
+}
+button, input, select { font: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 3px solid var(--papier); outline-offset: 2px; }
+.page { max-width: 900px; margin: 0 auto; }
+.lu { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+.entete { margin-bottom: 8px; }
+.entete img { display: block; width: 100%; max-width: 460px; height: auto; }
+h3 { font: 400 2.2rem/1 var(--titre); text-transform: uppercase; }
+
+/* --- Blocs : une feuille de couleur déchirée --- */
+.soiree, .nouvel-an, .installer, .note-soiree, .leger {
+  --fond: var(--rouge);
+  background: var(--fond); color: var(--noir); clip-path: var(--dechire-1);
+  padding: 20px 16px 22px; margin: 0 -4px 3px;
+}
+.soiree :focus-visible, .nouvel-an :focus-visible, .installer :focus-visible, .note-soiree :focus-visible { outline-color: var(--noir); }
+.soiree h3 { margin-bottom: 10px; }
+.soiree .ligne { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.soiree .ligne + .ligne { margin-top: 8px; }
+#soiree-contenu { margin-top: 10px; }
+.soiree input, .profil select {
+  flex: 1 1 160px; min-width: 0; min-height: 46px; padding: 0 12px; border: 3px solid var(--noir); border-radius: 0;
+  background: var(--papier); color: var(--noir); font-size: 1.1rem;
+}
+.soiree input::placeholder { color: #6b635c; }
+.soiree input.code { flex: 0 1 120px; text-transform: uppercase; letter-spacing: 0.15em; text-align: center; }
+
+.soiree button, .nouvel-an .na-boutons a, .nouvel-an .na-boutons button, .installer button, .note-soiree button {
+  min-height: 46px; padding: 4px 14px 2px; border: 3px solid var(--noir); border-radius: 0; background: var(--noir); color: var(--papier);
+  font: 400 1.5rem/1 var(--titre); white-space: nowrap; text-decoration: none; display: inline-flex; align-items: center; justify-content: center;
+}
+.soiree button.discret, .nouvel-an .na-boutons .discret, .soiree .bouton-enquete { background: transparent; color: var(--noir); }
+.soiree button:active, .nouvel-an .na-boutons :active { transform: translateY(2px); }
+.soiree button:disabled { opacity: 0.55; cursor: default; }
+.soiree .etat { line-height: 1.3; }
+.soiree .erreur { margin-top: 10px; padding: 8px 10px; background: var(--noir); color: var(--papier); }
+.soiree .erreur:empty { display: none; }
+
+/* --- Ta soirée --- */
+.soiree .code-grand { font: 400 4.6rem/0.85 var(--titre); padding-top: 8px; }
+.soiree .presents, .soiree .tables { margin: 14px 0; }
+.soiree .presents-titre { margin-bottom: 6px; }
+.soiree .presents-liste { display: flex; flex-wrap: wrap; gap: 6px; }
+.soiree .present { display: grid; padding: 6px 10px; border: 3px solid var(--noir); line-height: 1.15; text-align: left; }
+.soiree button.present { min-height: 0; background: transparent; color: var(--noir); font: inherit; justify-content: start; justify-items: start; white-space: normal; }
+.soiree .present b { font: 400 1.5rem/1 var(--titre); }
+.soiree .present small { font-size: 0.9rem; }
+.soiree .present.moi { background: var(--noir); color: var(--papier); }
+.soiree .present .metier { margin-right: 5px; }
+.soiree .arrivee { margin-top: 8px; }
+.soiree .table { display: flex; align-items: center; gap: 10px; padding: 9px 0; border-top: 3px solid var(--noir); }
+.soiree .table:last-child { border-bottom: 3px solid var(--noir); }
+.soiree .table.cliquable { cursor: pointer; }
+.soiree .table .texte { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.soiree .table .texte b { font: 400 1.6rem/1 var(--titre); }
+.soiree .table .texte span { overflow-wrap: anywhere; }
+.soiree .qr-soiree { display: grid; justify-items: center; gap: 8px; margin-top: 14px; text-align: center; }
+.soiree .qr-soiree canvas { width: min(240px, 70vw); height: auto; background: #f4f1ea; padding: 8px; }
+.bouton-onglet { margin-top: 10px; }
+
+.installer { --fond: var(--papier); display: none; align-items: center; gap: 12px; clip-path: var(--dechire-3); }
+.installer.visible { display: flex; }
+.installer .ico { display: none; }
+.installer p { flex: 1; }
+
+/* --- Nouvel An (commun/fete.js pose la classe, du 20 déc. au 2 janv.) --- */
+.nouvel-an { --fond: var(--rose); display: none; clip-path: var(--dechire-2); }
+.fete-nouvelan .nouvel-an { display: block; }
+.nouvel-an h3 { font-size: 2.8rem; margin-top: 4px; }
+.nouvel-an .na-decompte { font: 400 1.9rem/1.1 var(--titre); font-variant-numeric: tabular-nums; }
+.nouvel-an p { margin-top: 6px; }
+.nouvel-an .na-badge { display: grid; justify-items: center; margin: 14px 0 4px; }
+.nouvel-an .na-editeur { margin: 12px 0; padding: 12px; background: var(--noir); color: var(--papier); }
+.nouvel-an .na-boutons { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+
+/* --- Filtre : combien vous êtes, accroché en haut quand on défile --- */
+.question { display: flex; justify-content: space-between; gap: 10px; }
+.filtre { position: sticky; top: 0; z-index: 5; margin: 0 -12px; padding: 7px 12px 8px; background: var(--noir); }
+.filtre .choix { display: grid; grid-template-columns: 1.5fr repeat(8, 1fr); background: var(--papier); clip-path: var(--dechire-3); }
+.filtre button {
+  min-width: 0; height: 52px; padding: 3px 0 0; border: 0; border-radius: 0; background: transparent; color: var(--noir);
+  font: 400 1.7rem/1 var(--titre);
+}
+.filtre button[aria-pressed="true"] { background: var(--rouge); }
+.filtre button:focus-visible { outline: 3px solid var(--noir); outline-offset: -8px; }
+
+/* --- Affiches des jeux --- */
+.famille > h3, .etiquette, .reglages h3 {
+  position: relative; z-index: 2; width: max-content; margin: 10px 0 -9px -12px; padding: 9px 20px 6px 12px;
+  background: var(--papier); color: var(--noir); transform: rotate(-1.6deg);
+  clip-path: polygon(0 4%, 100% 0, 97% 14%, 100% 27%, 96.5% 42%, 99% 58%, 96% 73%, 99.5% 88%, 97% 100%, 0 96%);
+}
+.bluff   { --c: var(--rouge); }
+.duels   { --c: var(--jaune); }
+.plateau { --c: var(--bleu); }
+.potes   { --c: var(--rose); }
+.enquete-jeu { --c: var(--rouge); }
+.tirage-jeu  { --c: var(--jaune); }
+.bingo       { --c: var(--rose); }
+
+.jeux { display: grid; grid-template-columns: 1fr 1fr; gap: 3px 4px; margin: 0 -4px; }
+.jeu {
+  position: relative; display: flex; flex-direction: column; min-width: 0; height: 218px; padding-bottom: 14px;
+  container-type: inline-size; background: var(--c); color: var(--noir); text-decoration: none; clip-path: var(--dechire-1);
+}
+.jeu:nth-child(4n+1) { transform: rotate(-0.8deg); }
+.jeu:nth-child(4n+2) { transform: rotate(0.7deg); clip-path: var(--dechire-2); }
+.jeu:nth-child(4n+3) { transform: rotate(0.8deg); clip-path: var(--dechire-3); }
+.jeu:nth-child(4n) { transform: rotate(-0.6deg); clip-path: var(--dechire-4); }
+.jeu.grande, .larges .jeu { grid-column: 1 / -1; }
+.jeu:active { transform: scale(0.98); }
+.jeu:focus-visible { outline: 0; }
+.jeu:focus-visible h4 { text-decoration: underline; }
+.jeu img { display: block; flex: 1; min-height: 0; width: 100%; object-fit: cover; }
+.jeu h4 {
+  /* --l : largeur du nom pour une police de 1 px. Le titre remplit son affiche sans déborder. */
+  position: relative; margin: -20px 11px 0; font: 400 1.9rem/0.86 var(--titre); font-size: min(72px, calc((100cqw - 24px) / var(--l)));
+  text-transform: uppercase; white-space: nowrap;
+  text-shadow: 3px 0 var(--c), -3px 0 var(--c), 0 3px var(--c), 0 -3px var(--c), 2px 2px var(--c), -2px 2px var(--c), 2px -2px var(--c), -2px -2px var(--c);
+}
+.jeu p, .jeu .fete { margin: 0 12px; font-size: 1rem; line-height: 1.15; }
+.jeu .fete { display: none; order: 1; font-weight: 700; }
+.fete-nouvelan .jeu .fete { display: block; }
+.fete-nouvelan .jeu { height: 234px; }
+.jeu .places { position: absolute; left: 9px; top: 13px; padding: 5px 9px 3px; background: var(--noir); color: var(--papier); font: 400 1.35rem/1 var(--titre); }
+
+@media (min-width: 640px) {
+  .jeux { grid-template-columns: repeat(4, 1fr); }
+  .jeu.grande { grid-column: span 2; }
+  .jeux.larges { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
+  .larges .jeu { grid-column: auto; }
+}
+@media (hover: hover) { .jeu:hover { transform: rotate(0deg) scale(1.02); z-index: 1; } }
+
+.intro-section { margin: 18px 0 8px; max-width: 52ch; }
+.note-soiree { --fond: var(--papier); display: flex; align-items: center; gap: 12px; }
+.note-soiree span { flex: 1; }
+
+/* --- Réglages --- */
+.reglages { max-width: 520px; margin-top: 26px; }
+.leger { --fond: var(--papier); display: flex; align-items: center; gap: 14px; cursor: pointer; clip-path: var(--dechire-3); }
+.leger + .leger { clip-path: var(--dechire-4); }
+.leger .texte { flex: 1; display: grid; gap: 3px; }
+.leger b { font: 400 1.6rem/1 var(--titre); }
+.leger small { font-size: 0.95rem; }
+.leger input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.leger .interrupteur { flex: none; position: relative; width: 58px; height: 32px; border: 3px solid var(--noir); }
+.leger .interrupteur::after { content: ''; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; background: var(--noir); transition: transform 0.15s ease; }
+.leger input:checked + .interrupteur { background: var(--rouge); }
+.leger input:checked + .interrupteur::after { transform: translateX(26px); }
+.leger input:focus-visible + .interrupteur { outline: 3px solid var(--noir); outline-offset: 2px; }
+
+/* --- Barre du bas --- */
+.barre-onglets {
+  position: fixed; z-index: 50; left: 0; right: 0; bottom: 0; display: grid; justify-content: center;
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 0.8fr) minmax(0, 1.25fr) minmax(0, 0.9fr); padding: 5px 0 env(safe-area-inset-bottom);
+  background: var(--papier); clip-path: polygon(0% 0.0px, 3.33% 2.0px, 6.67% 4.0px, 10% 0.5px, 13.3% 2.5px, 16.7% 4.5px, 20% 1.0px, 23.3% 3.0px, 26.7% 5.0px, 30% 1.5px, 33.3% 3.5px, 36.7% 0.0px, 40% 2.0px, 43.3% 4.0px, 46.7% 0.5px, 50% 2.5px, 53.3% 4.5px, 56.7% 1.0px, 60% 3.0px, 63.3% 5.0px, 66.7% 1.5px, 70% 3.5px, 73.3% 0.0px, 76.7% 2.0px, 80% 4.0px, 83.3% 0.5px, 86.7% 2.5px, 90% 4.5px, 93.3% 1.0px, 96.7% 3.0px, 100% 5.0px, 100% 100%, 0 100%);
+}
+.barre-onglets button { position: relative; height: 66px; border: 0; background: transparent; color: var(--noir); font: 400 1.65rem/1 var(--titre); white-space: nowrap; }
+.barre-onglets button[aria-selected="true"] { background: var(--rouge); }
+.barre-onglets button:focus-visible { outline: 3px solid var(--noir); outline-offset: -8px; }
+.barre-onglets button svg { display: none; }
+.barre-onglets .pastille { position: absolute; top: 11px; right: 12px; width: 10px; height: 10px; border-radius: 50%; background: var(--rouge); }
+.barre-onglets [aria-selected="true"] .pastille { background: var(--noir); }
+
+.pied { margin-top: 30px; text-align: center; font-size: 0.95rem; }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
