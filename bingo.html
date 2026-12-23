@@ -11,8 +11,11 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo+Narrow:wght@700&family=League+Gothic&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="da/parallele.css">
+<link rel="stylesheet" href="da/patte.css">
 <style>
-  /* Le style commun est dans da/parallele.css. Ici, la grille : des cases de papier, roses une fois cochées, jaunes une fois validées. */
+  /* Le style commun est dans da/parallele.css, la patte des jeux dans da/patte.css. Ici, l'univers : un loto de salle
+     des fêtes. Un carton épais posé sur la table, des jetons roses en plastique, dorés une fois validés par le jury. */
+  :root { --table: #1d7a80; --table-sombre: #0a3338; --chant: #b8306a; --jeton: #ff7fb2; --jeton-fonce: #d9407f; }
   body {
     min-height: 100vh; min-height: 100dvh; overflow-x: hidden;
     padding: max(12px, env(safe-area-inset-top)) 16px calc(120px + env(safe-area-inset-bottom));
@@ -34,43 +37,68 @@
   .carte .joueurs { margin-top: 10px; }
   .carte .note, .note { font-size: 0.92rem; color: var(--doux); margin-top: 8px; }
 
-  /* --- La grille : grandes cases faciles à toucher --- */
-  .grille { display: grid; gap: 5px; margin: 4px -6px 12px; }
+  /* --- Le carton : bord rose épais, cinq boules, cases ivoire faciles à toucher --- */
+  .carton {
+    margin: 6px -10px 26px; padding: 0 8px 10px; border-radius: 20px; background: linear-gradient(#f7669f, #e24583);
+    box-shadow: 0 2px 0 rgba(255, 255, 255, 0.45) inset, 0 9px 0 var(--chant), 0 26px 26px -6px rgba(2, 18, 20, 0.7);
+  }
+  .boules { display: flex; justify-content: center; gap: 9px; padding: 9px 0 8px; }
+  .boules i {
+    --boule: #2f7fe0; width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center;
+    background: radial-gradient(circle, var(--ivoire) 0 11px, transparent 12px), radial-gradient(circle at 34% 24%, rgba(255, 255, 255, 0.85) 0 2px, transparent 9px), radial-gradient(circle at 60% 78%, rgba(0, 0, 0, 0.35), transparent 62%), var(--boule);
+    box-shadow: 0 5px 6px -1px rgba(80, 6, 40, 0.55);
+  }
+  .boules i::before { content: attr(data-lettre); font: 400 1.05rem/1 var(--affiche); color: var(--encre-jeu); padding-top: 1px; }
+  .boules i:nth-child(2) { --boule: #f0b81e; } .boules i:nth-child(3) { --boule: #2fae5c; } .boules i:nth-child(4) { --boule: #a45ce0; } .boules i:nth-child(5) { --boule: #f47c20; }
+  .grille { display: grid; gap: 4px; padding: 5px; border-radius: 13px; background: #e8d9bd; box-shadow: 0 2px 3px rgba(80, 6, 40, 0.5) inset; }
   .case {
-    position: relative; aspect-ratio: 1; min-width: 0; padding: 6px; overflow: hidden;
+    position: relative; isolation: isolate; aspect-ratio: 1; min-width: 0; padding: 6px; overflow: hidden; border-radius: 9px;
     display: flex; align-items: center; justify-content: center; text-align: center;
-    background: var(--papier); color: var(--fond);
+    background: linear-gradient(#fffaf0, #f8eeda); color: var(--encre-jeu);
     font: 700 0.92rem/1.1 var(--police); white-space: normal; hyphens: auto; overflow-wrap: break-word; user-select: none; -webkit-user-select: none;
-    transition: background 0.2s ease;
   }
   .t3 .case { font-size: 1.12rem; }
-  .t5 .case { font-size: 0.68rem; line-height: 1.05; padding: 2px; }
-  .case.rare::after { content: '★'; position: absolute; top: 2px; right: 4px; font-size: 0.75rem; line-height: 1; }
+  .t5 .case { font-size: 0.68rem; line-height: 1.05; padding: 2px; border-radius: 6px; }
+  .t4 .case { font-size: 0.88rem; padding: 4px; }
+  .t4 .case.long { font-size: 0.77rem; }
+  .t5 .case.long { font-size: 0.6rem; }
+  .case.rare::after { content: '★'; position: absolute; top: 2px; right: 4px; font-size: 0.85rem; line-height: 1; color: #a86a00; }
   .t5 .case.rare { padding-top: 10px; }
   .t5 .case.rare::after { top: 1px; right: 2px; font-size: 0.62rem; }
   .case.perso { box-shadow: 0 -5px 0 var(--bleu) inset; }
-  .case.provisoire { background: var(--accent); outline: 3px dashed var(--fond); outline-offset: -5px; }
-  .case.definitive, .case.figee { background: var(--accent); }
-  .case.figee { animation: pulse 1.6s ease-in-out infinite; }
-  .case.validee { background: var(--jaune); }
+  /* Le jeton : du plastique translucide, le texte reste lisible à travers. */
+  .jeton {
+    position: absolute; z-index: -1; inset: 3px; border-radius: 50%;
+    background: radial-gradient(circle at 32% 22%, rgba(255, 255, 255, 0.75), transparent 26%), radial-gradient(circle, var(--jeton) 0 60%, var(--jeton-fonce) 63% 64.5%, var(--jeton) 67%);
+    box-shadow: 0 0 0 1.5px var(--jeton-fonce) inset, 0 -3px 0 1px var(--jeton-fonce) inset, 0 3px 4px rgba(60, 20, 10, 0.45);
+  }
+  .jeton.pose { animation: pose 0.35s cubic-bezier(.3, 1.5, .5, 1) both; }
+  .case.provisoire .jeton { opacity: 0.72; }
+  .case.validee { --jeton: #ffcf3a; --jeton-fonce: #cf8d00; }
+  .case.figee .jeton { animation: pulse 1.6s ease-in-out infinite; }
   .case.validee::before { content: '✓'; position: absolute; top: 2px; left: 5px; font-size: 0.95rem; line-height: 1; }
-  .case.dans-ligne { box-shadow: 0 0 0 3px var(--rouge) inset; }
-  .case .annuler { position: absolute; bottom: 7px; left: 0; right: 0; font-size: 0.72rem; line-height: 1; }
+  .case.dans-ligne { background: #ffe9a8; }
+  .case .annuler { position: absolute; bottom: 6px; left: 0; right: 0; font-size: 0.72rem; line-height: 1; }
+  .case.provisoire { padding-bottom: 15px; }
+  .t4 .case.provisoire.long { font-size: 0.68rem; line-height: 1.02; }
   .case:focus-visible { outline: 3px solid var(--fond); outline-offset: -5px; }
-  @keyframes pulse { 50% { background: var(--jaune); } }
+  @keyframes pulse { 50% { filter: brightness(1.14); transform: scale(0.95); } }
+  @keyframes pose { from { transform: translateY(-26px) scale(1.35); opacity: 0; } }
 
   .etat-audit { padding: 14px 14px; margin: 0 -4px 10px; background: var(--jaune); color: var(--fond); clip-path: var(--dechire); }
-  .discret-info { color: var(--doux); font-size: 0.95rem; text-align: center; margin: 4px 0 10px; }
+  .discret-info { color: var(--ivoire); font-size: 0.95rem; text-align: center; margin: 4px 0 10px; }
 
   /* Bouton BINGO : visible seulement quand une ligne est complète */
   .bingo-bouton {
-    position: fixed; left: 50%; transform: translateX(-50%); bottom: max(14px, env(safe-area-inset-bottom)); z-index: 20;
-    width: min(420px, calc(100% - 24px)); padding: 22px 14px 18px; font-size: 3.2rem; line-height: 0.9;
-    background: var(--jaune); color: var(--fond); clip-path: var(--dechire); animation: monte 0.35s cubic-bezier(.2, .8, .2, 1) both;
+    position: fixed; left: 50%; transform: translateX(-50%); bottom: max(26px, calc(12px + env(safe-area-inset-bottom))); z-index: 20;
+    width: min(420px, calc(100% - 32px)); padding: 20px 14px 15px; font-size: 3.2rem; line-height: 0.9; border-radius: 24px;
+    background: linear-gradient(#ffdc55, #ffc21f); color: var(--encre-jeu);
+    box-shadow: 0 3px 0 rgba(255, 255, 255, 0.65) inset, 0 10px 0 #b97700, 0 26px 24px -4px rgba(2, 18, 20, 0.75);
+    animation: monte 0.35s cubic-bezier(.2, .8, .2, 1) both;
   }
   /* Garder le centrage quand on appuie (la règle générique écraserait translateX). */
-  .bingo-bouton:active:not(:disabled) { transform: translateX(-50%) scale(0.97); }
-  .bingo-bouton:disabled { background: var(--surface-forte); color: var(--doux); opacity: 1; font-size: 1.5rem; }
+  .bingo-bouton:active:not(:disabled) { transform: translate(-50%, 7px); box-shadow: 0 3px 0 rgba(255, 255, 255, 0.65) inset, 0 3px 0 #b97700, 0 12px 14px -4px rgba(2, 18, 20, 0.75); }
+  .bingo-bouton:disabled { background: #cfc3ac; opacity: 1; font-size: 1.5rem; box-shadow: 0 8px 0 #8d8270, var(--ombre-objet); }
   @keyframes monte { from { transform: translate(-50%, 30px); opacity: 0; } }
 
   .classement { border-bottom: 2px solid var(--bord); }
@@ -108,11 +136,12 @@
   .erreur { color: #ff9a84; min-height: 1.2em; margin-bottom: 4px; }
   .erreur:empty { min-height: 0; margin: 0; }
   .mini { display: grid; gap: 3px; margin-top: 10px; }
-  .mini div { aspect-ratio: 1; min-width: 0; background: var(--surface-forte); font-size: 0.62rem; line-height: 1.1; padding: 3px; overflow: hidden; color: var(--doux); }
-  .mini div.c { background: var(--accent); color: var(--fond); }
+  .mini { padding: 5px; border-radius: 13px; background: #e8d9bd; box-shadow: 0 0 0 7px #ee5590, 0 6px 0 7px var(--chant); margin: 16px 7px 14px; }
+  .mini div { aspect-ratio: 1; min-width: 0; border-radius: 7px; background: var(--ivoire); font-size: 0.62rem; line-height: 1.1; padding: 3px; overflow: hidden; color: var(--encre-jeu); display: grid; place-items: center; text-align: center; }
+  .mini div.c { background: radial-gradient(circle closest-side, var(--jeton) 0 84%, var(--jeton-fonce) 86% 96%, transparent 98%), var(--ivoire); }
 </style>
 </head>
-<body>
+<body class="table-jeu">
   <main class="page">
     <header>
       <a class="retour" id="retour" href="index.html#parallele">← Accueil</a>
@@ -377,7 +406,7 @@
     const c = carte('Salle d’attente');
     c.appendChild(el('p', {}, 'Hôte : ' + etat.hote + ' · ' + (etat.vitesses[etat.vitesse] || {}).titre + ' · grille ' + etat.taille + '×' + etat.taille));
     const js = el('div', { className: 'joueurs' });
-    etat.joueurs.forEach((n) => js.appendChild(el('span', {}, n)));
+    etat.joueurs.forEach((n, k) => js.appendChild(el('span', { className: 'prenom j' + (k % 8 + 1) }, n)));
     c.appendChild(js);
     if (moi && !moi.inscrit) {
       const l = el('div', { className: 'ligne' });
@@ -501,7 +530,8 @@
     moi.grille.forEach((c, i) => {
       const st = statut[i];
       const etatCase = st ? (st.statut === 'provisoire' && t - st.t >= moi.annulation ? 'definitive' : st.statut) : '';
-      const d = el('button', { type: 'button', className: 'case ' + etatCase + (c.rare ? ' rare' : '') + (c.categorie === 'perso' ? ' perso' : '') + (valides.has(i) ? ' dans-ligne' : '') });
+      const d = el('button', { type: 'button', className: 'case ' + etatCase + (c.texte.length > 32 ? ' long' : '') + (c.rare ? ' rare' : '') + (c.categorie === 'perso' ? ' perso' : '') + (valides.has(i) ? ' dans-ligne' : '') });
+      if (st) d.appendChild(el('span', { className: 'jeton' + (t - st.t < 0.9 ? ' pose' : '') }));
       d.appendChild(document.createTextNode(c.texte));
       if (etatCase === 'provisoire') d.appendChild(el('span', { className: 'annuler' }, 'annuler · ' + Math.ceil(moi.annulation - (t - st.t)) + ' s'));
       d.setAttribute('aria-label', c.texte + (st ? ' (cochée)' : ''));
@@ -512,7 +542,12 @@
       });
       g.appendChild(d);
     });
-    ecran.appendChild(g);
+    const carton = el('div', { className: 'carton' });
+    const boules = el('div', { className: 'boules' });
+    boules.setAttribute('aria-hidden', 'true');
+    [...'BINGO'].forEach((x) => { const b = el('i'); b.dataset.lettre = x; boules.appendChild(b); });
+    carton.append(boules, g);
+    ecran.appendChild(carton);
     ecran.appendChild(el('p', { className: 'discret-info' }, 'Fin à ' + heure(etat.fin_a) + (etat.fin_calee ? ' (comme l’Enquête)' : '') + ' · ★ case rare'));
 
     if (moi.annonce) {

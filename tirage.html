@@ -11,6 +11,8 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo+Narrow:wght@700&family=League+Gothic&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="da/tirage.css">
+<!-- l’ombre des objets et la couleur ivoire viennent de la patte commune -->
+<link rel="stylesheet" href="da/patte.css">
 </head>
 <body>
 <main class="page">
@@ -57,6 +59,19 @@
     if (texte != null) e.textContent = texte;
     return e;
   }
+  // Le paquet cadeau : une boîte aux coins ronds, son couvercle et son nœud s'envolent à l'ouverture.
+  const CADEAU = '<svg viewBox="0 0 200 206" aria-hidden="true"><defs>' +
+    '<linearGradient id="cd-b" x2="0" y2="1"><stop stop-color="#ff6b5c"/><stop offset="1" stop-color="#c92f2c"/></linearGradient>' +
+    '<linearGradient id="cd-r" x2="1"><stop stop-color="#d99a1c"/><stop offset=".35" stop-color="#ffe08a"/><stop offset="1" stop-color="#e0a526"/></linearGradient>' +
+    '<radialGradient id="cd-o"><stop stop-color="#1c0803" stop-opacity=".65"/><stop offset="1" stop-color="#1c0803" stop-opacity="0"/></radialGradient></defs>' +
+    '<ellipse cx="100" cy="192" rx="98" ry="13" fill="url(#cd-o)"/>' +
+    '<g class="boite"><rect x="24" y="78" width="152" height="114" rx="14" fill="#8e1a20"/><rect x="24" y="78" width="152" height="107" rx="14" fill="url(#cd-b)"/>' +
+    '<g fill="#fbf3e2" opacity=".9"><circle cx="52" cy="116" r="6"/><circle cx="52" cy="160" r="6"/><circle cx="148" cy="116" r="6"/><circle cx="148" cy="160" r="6"/><circle cx="36" cy="138" r="5"/><circle cx="66" cy="138" r="5"/><circle cx="134" cy="138" r="5"/><circle cx="164" cy="138" r="5"/></g>' +
+    '<path d="M84 80h32v112H84z" fill="url(#cd-r)"/><path d="M24 92h152v9H24z" fill="#5e0d14" opacity=".45"/></g>' +
+    '<g class="couvercle"><rect x="12" y="58" width="176" height="38" rx="12" fill="#9c1f24"/><rect x="12" y="56" width="176" height="33" rx="12" fill="#ff7566"/><rect x="20" y="60" width="160" height="6" rx="3" fill="#fff" opacity=".4"/><path d="M82 56h36v40H82z" fill="url(#cd-r)"/>' +
+    '<path d="M96 52C70 60 34 56 34 34S66 8 98 46z" fill="#c58612"/><path d="M96 48C72 54 38 50 38 32S68 10 98 42z" fill="#ffd65e"/><path d="M104 52c26 8 62 4 62-18S134 8 102 46z" fill="#c58612"/><path d="M104 48c24 6 58 2 58-16S132 10 102 42z" fill="#ffd65e"/>' +
+    '<path d="M88 42C74 46 54 42 54 33s16-9 34 9zM112 42c14 4 34 0 34-9s-16-9-34 9z" fill="#a86a08"/><rect x="86" y="32" width="28" height="27" rx="10" fill="#e9b02c"/><rect x="90" y="35" width="20" height="8" rx="4" fill="#fff" opacity=".5"/></g></svg>';
+  function cadeau() { const c = el('div', { className: 'cadeau' }); c.innerHTML = CADEAU; return c; }
   function carte(titre) {
     const c = el('section', { className: 'carte' });
     if (titre) c.appendChild(el('h2', {}, titre));
@@ -326,7 +341,7 @@
     if (!moi.donne_a) {
       s.appendChild(el('div', { className: 'petit' }, 'Le tirage arrive…'));
     } else if (!secretOuvert) {
-      s.append(el('div', { className: 'gros' }, '🤫 Touche pour découvrir'), el('div', { className: 'petit' }, 'Vérifie que personne ne regarde ton écran.'));
+      s.append(cadeau(), el('div', { className: 'gros' }, '🤫 Touche pour découvrir'), el('div', { className: 'petit' }, 'Vérifie que personne ne regarde ton écran.'));
       // Première fois : la grande animation ; ensuite, la carte se retourne simplement.
       const ouvrir = () => { if (!infosDe(monNom).vu) decouvrir(); else { secretOuvert = true; dessiner(); } };
       s.addEventListener('click', ouvrir);
@@ -358,6 +373,7 @@
 
     function final() {
       etape.textContent = '';
+      etape.classList.add('etiquette');
       etape.append(el('div', { className: 'legende' }, 'Tu offres ton récipient à'));
       etape.append(el('div', { className: 'roulette trouve' }, cible));
       etape.append(Metiers.badge(r));
@@ -374,10 +390,10 @@
 
     (async () => {
       // 1. Le cadeau tremble
-      const cadeau = el('div', { className: 'cadeau' }, '🎁');
-      etape.append(cadeau, el('div', { className: 'legende' }, 'Ton tirage arrive…'));
+      const paquet = cadeau();
+      etape.append(paquet, el('div', { className: 'legende' }, 'Ton tirage arrive…'));
       await attendre(1600);
-      cadeau.classList.add('ouvre');
+      paquet.classList.add('ouvre');
       vibrer(80);
       await attendre(550);
       // 2. La roulette des prénoms ralentit jusqu'au receveur
@@ -648,7 +664,7 @@
     deux.append(Metiers.mini(infosDe(msg.de)), el('span', { className: 'fleche' }, '🎁 →'), Metiers.mini(infosDe(msg.a)));
     b.appendChild(deux);
     b.appendChild(el('div', { className: 'qui' }, msg.rang + ' / ' + msg.total + ' · touche pour continuer'));
-    s.appendChild(b);
+    s.append(cadeau(), b);
     document.body.appendChild(s);
     Fete.confettis({ duree: 2500, densite: 90 });
     try { if (navigator.vibrate) navigator.vibrate(150); } catch (e) { /* tant pis */ }
