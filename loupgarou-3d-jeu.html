@@ -22,7 +22,7 @@
 
   #overlay { position: fixed; inset: 0; pointer-events: none; font-family: 'Outfit', system-ui, sans-serif; }
   #vignette { position: fixed; inset: 0; pointer-events: none; transition: background 1.2s; }
-  body.nuit #vignette { background: radial-gradient(ellipse at center, rgba(0,0,0,0) 45%, rgba(0,4,20,0.55) 100%); }
+  body.nuit #vignette { background: radial-gradient(ellipse at center, rgba(0,0,0,0) 62%, rgba(6,12,40,0.45) 100%); }
 
   /* --- Liste des joueurs --- */
   #joueurs { position: absolute; top: 18px; left: 18px; display: flex; flex-direction: column; gap: 6px; max-height: 70vh; overflow: hidden; }
@@ -348,8 +348,9 @@ import { suivreZoneLibre } from './da/cadrage.js';
 import { creerSalon } from './commun/salon.js';
 import {
   FOND_NUIT, preparerAmbianceVeillee, creerTableVeillee, creerDecorVeillee, creerTabouretVeillee,
-  creerBougie, allumerBougie, creerTombe, dessinerEtiquetteVeillee, quandPolicesVeillee,
+  creerBougie, allumerBougie, creerTombe, quandPolicesVeillee, POLICE_TEXTE,
 } from './da/themes/veillee.js';
+import { IVOIRE, prenom as dessinerPrenom } from './da/patte.js';
 
 // Version légère (interrupteur de l'accueil) : même place, moins de détails.
 const LEGER = modeLeger();
@@ -535,7 +536,6 @@ function redimensionner() {
 window.addEventListener('resize', redimensionner);
 window.addEventListener('orientationchange', redimensionner);
 
-scene.add(new THREE.AmbientLight(0x1a2030, 1.0));
 preparerAmbianceVeillee(renderer, scene, { leger: LEGER });
 
 const { groupe: table, lanterne } = creerTableVeillee(R_TABLE, { rayonFeutre: R_FEUTRE, leger: LEGER });
@@ -548,10 +548,12 @@ const decor = creerDecorVeillee(scene, { nom: 'Avis du village', solY: -1.2, leg
 // celle du joueur désigné et s'empile devant lui)
 // =====================================================================
 const jetons = [];
-const GEO_JETON = new THREE.CylinderGeometry(0.075, 0.075, 0.028, 24);
+const GEO_JETON = new THREE.CylinderGeometry(0.075, 0.075, 0.028, 28);
+const GEO_JETON_BORD = new THREE.TorusGeometry(0.076, 0.014, 10, 32).rotateX(Math.PI / 2);
+const MAT_JETON_BORD = new THREE.MeshStandardMaterial({ color: IVOIRE, roughness: 0.5 });
 const matsJeton = {};
 function matJeton(i) {
-  if (!matsJeton[i]) matsJeton[i] = new THREE.MeshStandardMaterial({ color: COULEURS[i % COULEURS.length], roughness: 0.4, metalness: 0.2, emissive: COULEURS[i % COULEURS.length], emissiveIntensity: 0.15 });
+  if (!matsJeton[i]) matsJeton[i] = new THREE.MeshStandardMaterial({ color: COULEURS[i % COULEURS.length], roughness: 0.4, emissive: COULEURS[i % COULEURS.length], emissiveIntensity: 0.15 });
   return matsJeton[i];
 }
 function viderJetons() {
@@ -575,6 +577,7 @@ function animerVotes(annonce, instantane) {
     const pile = pileDevant(j);
     parCible[j].forEach((votant, h) => {
       const jeton = new THREE.Mesh(GEO_JETON, matJeton(votant));
+      jeton.add(new THREE.Mesh(GEO_JETON_BORD, MAT_JETON_BORD));
       jeton.castShadow = true;
       const arrivee = new THREE.Vector3(pile.x + (h % 2 ? 0.01 : -0.01), 0.016 + h * 0.03, pile.z);
       const sv = sieges[votant];
@@ -602,13 +605,14 @@ function animerVotes(annonce, instantane) {
 // =====================================================================
 // ÉTIQUETTES ET ICÔNES (sprites face caméra)
 // =====================================================================
-function creerEtiquette(texte) {
+function creerEtiquette(texte, couleur) {
   const c = document.createElement('canvas');
   c.width = 512; c.height = 128;
-  dessinerEtiquetteVeillee(c.getContext('2d'), texte, { actif: false, absent: false });
+  dessinerPrenom(c.getContext('2d'), texte, { couleur, police: POLICE_TEXTE });
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
-  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false }));
+  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false, fog: false, toneMapped: false }));
+  sprite.userData.couleur = couleur;
   sprite.renderOrder = 10;
   sprite.scale.set(0.9, 0.225, 1);
   return sprite;
@@ -618,7 +622,7 @@ function majEtiquette(sprite, texte, actif, absent) {
   if (sprite.userData.cle === cle) return;
   sprite.userData.cle = cle;
   sprite.userData.dernier = [texte, actif, absent];
-  dessinerEtiquetteVeillee(sprite.material.map.image.getContext('2d'), texte, { actif, absent });
+  dessinerPrenom(sprite.material.map.image.getContext('2d'), texte, { actif, absent, couleur: sprite.userData.couleur, police: POLICE_TEXTE });
   sprite.material.map.needsUpdate = true;
 }
 function redessinerEtiquettes() {
@@ -636,7 +640,7 @@ function creerIcone(taille) {
   c.width = c.height = 128;
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
-  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, depthTest: false }));
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, depthTest: false, fog: false, toneMapped: false }));
   sp.scale.set(taille, taille, 1);
   sp.renderOrder = 12;
   sp.userData.symbole = undefined;
@@ -705,7 +709,7 @@ function conter(texte) {
 // =====================================================================
 // SIÈGES : bougie, étiquette, icône, tabouret, halo, pierre tombale
 // =====================================================================
-const COULEURS = [0x4a7ec2, 0xc25a4a, 0x5aa86a, 0xb58ac2, 0xc2a44a, 0x4ab0b5, 0xd9823a, 0xd46a9e, 0x8a9a4a, 0x6a6ad4, 0xc27a9a, 0x4ac28a, 0xb0b0b0, 0xd4b46a, 0x7a4ac2, 0x3a9ad4, 0xe0a0c0, 0x9ad43a, 0xc26a3a, 0x5ad4c2];
+const COULEURS = [0x2f7fe0, 0xe2483a, 0x2fae5c, 0xa45ce0, 0xf0b81e, 0x18b3b8, 0xf47c20, 0xee5fa2, 0x8a9a4a, 0x6a6ad4, 0xc27a9a, 0x4ac28a, 0xb0b0b0, 0xd4b46a, 0x7a4ac2, 0x3a9ad4, 0xe0a0c0, 0x9ad43a, 0xc26a3a, 0x5ad4c2];
 const sieges = [];
 
 function dirSiege(i, n) {
@@ -724,16 +728,10 @@ function creerSieges(noms) {
     const dir = dirSiege(i, n);
     const groupe = new THREE.Group();
     const base = dir.clone().multiplyScalar(R_SIEGE);
-    const bougie = creerBougie();
+    const bougie = creerBougie(COULEURS[i % COULEURS.length]);
     bougie.position.set(base.x, 0.01, base.z);
     bougie.scale.setScalar(echelle);
-    // Pastille de couleur du joueur sous la bougie.
-    const pastille = new THREE.Mesh(new THREE.CircleGeometry(0.11, 24), new THREE.MeshStandardMaterial({ color: COULEURS[i % COULEURS.length], roughness: 0.6 }));
-    pastille.rotation.x = -Math.PI / 2;
-    pastille.position.set(base.x, 0.012, base.z);
-    pastille.scale.setScalar(echelle);
-
-    const etiquette = creerEtiquette(noms[i]);
+    const etiquette = creerEtiquette(noms[i], COULEURS[i % COULEURS.length]);
     etiquette.position.set(base.x, 0.6, base.z);
     etiquette.scale.set(0.9 * echelle, 0.225 * echelle, 1);
 
@@ -746,7 +744,7 @@ function creerSieges(noms) {
       color: 0xe0413a, transparent: true, opacity: 0.16, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
     halo.position.set(base.x, 1.3, base.z);
     halo.visible = false;
-    groupe.add(pastille, bougie, etiquette, icone, chaise, halo);
+    groupe.add(bougie, etiquette, icone, chaise, halo);
     scene.add(groupe);
     lisserScene(groupe);
     sieges.push({ index: i, nom: noms[i], groupe, bougie, etiquette, icone, halo, dir, base, echelle, tombe: null, roleTombe: null });
