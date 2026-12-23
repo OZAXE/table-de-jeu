@@ -50,6 +50,7 @@ export function creerSalon(scene, { demi = 5.95, dessous = -0.55, leger = false 
     }, 512, 512),
   }));
   tapis.rotation.x = -Math.PI / 2; tapis.position.y = SOL + 0.01; tapis.receiveShadow = true;
+  parquet.renderOrder = tapis.renderOrder = 2; // dessinés après la table : ce qu'elle cache n'est pas calculé
   decor.add(parquet, tapis);
 
   // --- Table basse en pin, plateau débordant, quatre pieds carrés ---
