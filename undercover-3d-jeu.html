@@ -236,7 +236,7 @@
     <h3>Un tour</h3>
     <ul>
       <li><span class="accent">Indices</span> : chacun son tour, donne un indice sur ton mot (un mot ou une courte phrase), puis touche « J'ai donné mon indice ». Assez clair pour tes alliés, assez flou pour Mr White.</li>
-      <li><span class="accent">Débat et vote</span> : discutez à voix haute, et chacun vote pour éliminer quelqu'un. Ton vote reste secret jusqu'au dépouillement, et tu peux le changer tant que tout le monde n'a pas voté.</li>
+      <li><span class="accent">Débat et vote</span> : discutez à voix haute, et chacun vote pour éliminer quelqu'un. Ton vote reste secret jusqu'au dépouillement, et tu peux le changer. Quand tout le monde a voté, il reste 5 secondes pour changer d'avis ; « +1 min » rallonge le débat, deux fois au plus.</li>
       <li>Le plus désigné est éliminé et <span class="accent">son rôle est révélé</span>. Un éliminé peut encore débattre, mais ne vote plus.</li>
       <li><span class="accent">Égalité</span> : les ex aequo redonnent un indice, puis on revote entre eux. Nouvelle égalité : le sort tranche.</li>
       <li>Mr White ne commence jamais un tour.</li>
@@ -1225,11 +1225,29 @@ function panneauIndices(etat) {
   }
 }
 
+// Fin du vote : compte à rebours, joueur en veille qu'on attend, minute de plus.
+function blocScrutin(etat, vivant) {
+  const d = document.createElement('div');
+  const sc = etat.scrutin;
+  if (!sc) return d;   // serveur pas encore à jour
+  if (sc.cloture === 'vote') d.appendChild(aide('⏳ Tout le monde a voté : dernières secondes pour changer d’avis.'));
+  else if (sc.cloture === 'absent') {
+    const noms = etat.joueurs.filter((n, i) => etat.partis[i] && etat.vivants[i] && !etat.a_vote[i]);
+    d.appendChild(aide('📵 On attend encore ' + noms.join(', ') + ' : son téléphone est peut-être en veille.'));
+  } else if (sc.pause) d.appendChild(aide('🗣️ Une minute de plus. Dès que quelqu’un revote, le compte à rebours repart.'));
+  if (vivant && sc.prolongations > 0 && etat.phase !== 'election') {
+    const r = rangee();
+    r.appendChild(bouton('+1 min de débat', 'sombre petit', () => agir({ type: 'uc_prolonger' })));
+    d.appendChild(r);
+  }
+  return d;
+}
+
 function panneauVote(etat) {
   const candidats = (etat.departage || etat.joueurs.map((n, i) => i).filter(i => etat.vivants[i])).filter(i => i !== MOI);
   const p = ouvrirPanneau(etat.departage ? '⚖️ Revote : qui part ?' : '🗳️ Qui est l’infiltré ?');
   p.appendChild(blocMot(true));
-  p.appendChild(aide('Débattez à voix haute. Touche un joueur ou un bouton : ton vote reste secret jusqu’au dépouillement, et tu peux le changer tant que tout le monde n’a pas voté.'));
+  p.appendChild(aide('Débattez à voix haute. Touche un joueur ou un bouton : ton vote reste secret jusqu’au dépouillement, et tu peux le changer.'));
   const r = rangee();
   const map = new Map();
   candidats.forEach(i => {
@@ -1243,6 +1261,7 @@ function panneauVote(etat) {
   const manquent = votants.filter(i => !etat.a_vote[i] && !etat.partis[i]).map(i => i === MOI ? 'toi' : etat.joueurs[i]);
   p.appendChild(aide((monVote !== null ? 'Ton vote : ' + etat.joueurs[monVote] + '. ' : '') + faits + '/' + votants.length + ' ont voté'
     + (manquent.length ? ' · on attend ' + manquent.join(', ') : '') + '.'));
+  p.appendChild(blocScrutin(etat, true));
   armerCibles(map);
 }
 
