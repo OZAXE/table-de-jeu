@@ -218,7 +218,7 @@
 
     <h3>Ton tour</h3>
     <ul>
-      <li><span class="accent">Pas de peuple actif ?</span> Choisis une combinaison dans la file de 6. La première est gratuite ; chaque combinaison sautée coûte 1 pièce, posée dessus (celui qui la prendra la ramasse).</li>
+      <li><span class="accent">Pas de peuple actif ?</span> Choisis une combinaison dans la file de 6. La première est gratuite ; chaque combinaison sautée coûte 1 pièce, posée dessus (celui qui la prendra la ramasse). Chacun commence avec 5 pièces, un peu plus pour ceux qui jouent les premiers : jouer tard est un avantage.</li>
       <li><span class="accent">Étendre</span> : touche une région en surbrillance pour la conquérir (touche-la deux fois pour aller vite). Tes pions sur la carte reviennent en main, sauf 1 par région. Avant ta première conquête, tu peux abandonner une région pour récupérer ses pions.</li>
       <li><span class="accent">Déclin</span> (en début de tour) : ton peuple ne garde qu'1 pion par région et perd ses pouvoirs, mais rapporte encore 1 pièce par région. Ton ancien peuple en déclin disparaît. Le tour s'arrête là.</li>
       <li><span class="accent">Redéploiement</span> : répartis tes pions entre tes régions (au moins 1 par région), puis valide. Tu marques tes pièces.</li>
@@ -1112,6 +1112,20 @@ function appliquerEtat(msg) {
   majJoueurs();
   majBandeau();
   rafraichir();
+  const aMoi = (e) => e && e.phase === 'jeu' && e.joueur === MOI;
+  if (aMoi(msg) && !(aMoi(ancien) && ancien.manche === msg.manche)) signalerMonTour();
+}
+
+// Son et vibration tout de suite ; la grande annonce attend la fin de celle qui
+// est à l'écran (les gorgées que l'on vient de prendre doivent rester lisibles).
+function signalerMonTour() {
+  Soiree.sonnerTour();
+  const { joueur, manche } = etat;
+  setTimeout(() => {
+    if (etat && etat.phase === 'jeu' && etat.joueur === joueur && etat.manche === manche && joueur === MOI) {
+      annoncer('À TOI !', 'Tour ' + manche + ' sur ' + etat.tours_max, couleur(MOI), 1500);
+    }
+  }, Math.max(0, finAnnonce - Date.now()));
 }
 
 // =====================================================================
@@ -1578,6 +1592,7 @@ function panneauFin() {
 // ANIMATIONS ET ANNONCES
 // =====================================================================
 let annonceCourante = null;
+let finAnnonce = 0;
 function annoncer(gros, petit, c, duree = 1800) {
   if (annonceCourante) annonceCourante.remove();
   const d = document.createElement('div');
@@ -1588,6 +1603,7 @@ function annoncer(gros, petit, c, duree = 1800) {
   if (petit) { const s = document.createElement('div'); s.className = 'petit'; s.textContent = petit; d.appendChild(s); }
   document.body.appendChild(d);
   annonceCourante = d;
+  finAnnonce = Date.now() + duree;
   setTimeout(() => { d.classList.add('sort'); setTimeout(() => d.remove(), 400); }, duree);
 }
 

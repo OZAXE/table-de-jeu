@@ -46,6 +46,9 @@ Le serveur multijoueur est le dépôt `kinito-serveur` (son README décrit tous 
   passent devant les animations des pions (temps compté).
 
 ## La soirée (commun/soiree.js)
+
+Signal « à toi » : `Soiree.sonnerTour()` joue deux notes et fait vibrer (Picopoly, Royaumes). Un navigateur refuse le son
+tant que l'écran n'a pas été touché, et Safari n'a pas de vibreur : toujours l'accompagner d'une annonce à l'écran.
 Chargé par l'accueil et par chaque page de jeu : prénom saisi une seule fois (`shield.nom`),
 code de soirée commun à tous les jeux (`shield.soiree`). Quand le serveur annonce `salon_jeu`,
 chaque page ouvre le nouveau jeu.

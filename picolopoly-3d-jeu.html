@@ -290,7 +290,7 @@
 <div id="overlay">
   <div id="joueurs"></div>
   <div id="bandeau">
-    <div id="chrono" class="cache">⏱ 60:00</div><div id="cagnotte-hud" class="cache" title="Cagnotte du Parc Blossac"></div><div id="difficulte-hud" class="cache" title="Difficulté de la partie"></div>
+    <div id="chrono" class="cache">⏱</div><div id="cagnotte-hud" class="cache" title="Cagnotte du Parc Blossac"></div><div id="difficulte-hud" class="cache" title="Difficulté de la partie"></div>
     <div id="message">Picopoly</div>
     <div id="rappel"></div>
   </div>
@@ -307,7 +307,7 @@
 <div id="modale-regles" class="cache">
   <div class="modale">
     <h2>🍻 Règles de Picopoly</h2>
-    <p>Le Monopoly classique, dans les bars de Poitiers : on achète, on construit, on fait payer les loyers. Chaque interaction se paie aussi <span class="accent">en gorgées</span>. La partie dure <span class="accent">une heure</span> : au bout du chrono, le plus gros patrimoine gagne (argent + propriétés + constructions). Une faillite élimine, et se boit cul sec.</p>
+    <p>Le Monopoly classique, dans les bars de Poitiers : on achète, on construit, on fait payer les loyers. Chaque interaction se paie aussi <span class="accent">en gorgées</span>. La partie dure <span class="accent">30, 45 ou 60 minutes</span>, au choix du créateur du salon : au bout du chrono, le plus gros patrimoine gagne (argent + propriétés + constructions). Une faillite élimine, et se boit cul sec.</p>
 
     <h3>Un tour</h3>
     <p>Lance les deux dés et avance. Un double : tu relances ; trois doubles d'affilée : prison. Après ton premier passage au Départ, un <span class="accent">dé rapide</span> s'ajoute :</p>
@@ -516,7 +516,8 @@ const PP_ROULETTE_GAINS_COMBI = { cheval: 17, transversale: 11, carre: 8, sixain
 const ppNumerosCombi = pari => pari.slice(1).split('-').map(Number);
 
 // Rythme
-const PP_DUREE_PARTIE = 3600;
+const PP_DUREES = [30, 45, 60];    // minutes, au choix du créateur
+const PP_DUREE_DEFAUT = 60;
 const PP_DELAI_CHOIX = 30;
 const PP_DELAI_TOUR = 90;
 const PP_DELAI_ABSENT = 3;
@@ -768,7 +769,8 @@ function ppPatrimoine(etat, i) {
 
 // --- Initialisation ---
 
-function ppInitialiser(noms, maintenant, difficulte) {
+function ppInitialiser(noms, maintenant, difficulte, duree) {
+  if (!PP_DUREES.includes(duree)) duree = PP_DUREE_DEFAUT;
   if (typeof difficulte !== 'string' || !Object.prototype.hasOwnProperty.call(PP_DIFFICULTES, difficulte)) {
     difficulte = PP_DIFFICULTE_DEFAUT;
   }
@@ -806,13 +808,14 @@ function ppInitialiser(noms, maintenant, difficulte) {
     suite: [],
     paquets: { chance, caisse },   // SECRET : jamais diffusé
     debut: maintenant,
-    fin_prevue: maintenant + PP_DUREE_PARTIE,
+    fin_prevue: maintenant + duree * 60,
     echeance: null,
     version: 0,
     message: 'La partie commence : à ' + noms[0] + ' de lancer les dés.',
     classement: null,
     cagnotte: 0,
     difficulte,
+    duree,
   };
   ppArmer(etat, maintenant);
   return etat;
@@ -866,6 +869,7 @@ function ppEtatPublic(etat, maintenant) {
     classement: etat.classement,
     cagnotte: etat.cagnotte,
     difficulte: etat.difficulte,
+    duree: etat.duree,
   };
 }
 
@@ -1863,12 +1867,12 @@ const serveur = {
   minuteur: null,
   horloge() { return Date.now() / 1000; },
 
-  demarrer(noms, difficulte) {
+  demarrer(noms, difficulte, duree) {
     if (noms.length < PP_JOUEURS_MIN || noms.length > PP_JOUEURS_MAX) {
       this.envoyer(0, { type: 'erreur', message: 'Picopoly se joue de 2 à 8.' });
       return;
     }
-    this.etat = ppInitialiser(noms, this.horloge(), difficulte);
+    this.etat = ppInitialiser(noms, this.horloge(), difficulte, duree);
     this.diffuser({ type: 'pp_demarree', joueurs: noms.slice(), plateau: PP_CASES });
     this.publier([]);
   },
@@ -3179,7 +3183,15 @@ function appliquerEtat(e) {
   // La difficulté proposée à la relance part de celle de la partie (après un
   // rechargement, difficulteChoisie était revenue à « normal »).
   if (!avant || avant.difficulte !== e.difficulte) difficulteChoisie = difficulteCourante();
+  if ((!avant || avant.duree !== e.duree) && PP_DUREES.includes(e.duree)) dureeChoisie = e.duree;
   majPanneau();
+  const aMoi = x => x && x.phase !== 'fin' && x.courant === MOI && !x.faillite[MOI];
+  if (aMoi(e) && !aMoi(avant)) {
+    Soiree.sonnerTour();
+    messageCentral('À TOI !', e.en_prison[MOI] ? 'Tu es en prison' : 'Lance les dés', COULEURS_JOUEURS[MOI % COULEURS_JOUEURS.length], 1.5);
+  } else if (e.attente && e.attente.joueur === MOI && e.courant !== MOI && !(avant && avant.attente && avant.attente.joueur === MOI)) {
+    Soiree.sonnerTour();     // la table attend ma réponse pendant le tour d'un autre
+  }
   if (ficheOuverte !== null) afficherFiche(ficheOuverte);
 }
 
@@ -3910,8 +3922,8 @@ function panneauFin(e) {
   const r = rangee();
   // La relance pouvait seulement rejouer la même difficulté : le créateur
   // la choisit ici, comme en salle d'attente.
-  if (salon.createur) p.appendChild(rangeeDifficulte(() => panneauFin(e)));
-  if (salon.createur) r.appendChild(bouton('Relancer une partie', '', () => envoyer({ type: 'pp_demarrer', difficulte: difficulteChoisie })));
+  if (salon.createur) p.append(rangeeDifficulte(() => panneauFin(e)), rangeeDuree(() => panneauFin(e)));
+  if (salon.createur) r.appendChild(bouton('Relancer une partie', '', () => envoyer({ type: 'pp_demarrer', difficulte: difficulteChoisie, duree: dureeChoisie })));
   else p.appendChild(aide('Le créateur du salon peut relancer une partie.'));
   r.appendChild(bouton('Quitter', 'clair', salon.quitter));
   r.appendChild(bouton('🎲 Tous les jeux', 'clair', () => { salon.oublier(); location.href = 'index.html'; }));
@@ -4241,6 +4253,7 @@ function botChoix(index, e, a) {
 const NOMS_BOTS = ['Fury', 'Romanoff', 'Barton', 'Coulson', 'Hill', 'Banner', 'Wilson'];
 
 let difficulteChoisie = 'normal';
+let dureeChoisie = PP_DUREE_DEFAUT;     // minutes
 
 const LIBELLES_DIFFICULTE = {
   facile: { nom: 'Facile', icone: '🙂', resume: '~30 gorgées par personne et par heure : loyers légers, le proprio et les constructions font un peu boire' },
@@ -4263,6 +4276,17 @@ function rangeeDifficulte(redessiner) {
   });
   bloc.appendChild(r);
   return bloc;
+}
+
+function rangeeDuree(redessiner) {
+  const r = rangee();
+  r.style.alignItems = 'center';
+  const lib = aide('Durée :');
+  lib.style.margin = '0';
+  r.appendChild(lib);
+  PP_DUREES.forEach(d => r.appendChild(bouton('⏱ ' + d + ' min', d === dureeChoisie ? 'petit' : 'clair petit',
+    () => { dureeChoisie = d; redessiner(); })));
+  return r;
 }
 
 // Jeu qui tourne à la table, d'après le serveur (ton_index). undefined : pas
@@ -4335,9 +4359,9 @@ const salon = creerSalon({
       + 'Quitter quand même ? Pour revenir, rouvre Picopoly depuis l’accueil.', 'Quitter', 'Rester'),
   attente: {
     invitation: 'De 2 à 8 joueurs. Pour inviter du monde : le QR de la soirée est sur l’accueil.',
-    reglages: (p, n, redessiner) => p.appendChild(rangeeDifficulte(redessiner)),
+    reglages: (p, n, redessiner) => p.append(rangeeDifficulte(redessiner), rangeeDuree(redessiner)),
     bouton: 'Démarrer la partie',
-    demarrer: () => ({ type: 'pp_demarrer', difficulte: difficulteChoisie }),
+    demarrer: () => ({ type: 'pp_demarrer', difficulte: difficulteChoisie, duree: dureeChoisie }),
     trop: (n) => 'Vous êtes ' + n + ' : Picopoly se joue à ' + PP_JOUEURS_MAX + ' au plus.',
     invite: 'En attente du créateur du salon...',
   },
