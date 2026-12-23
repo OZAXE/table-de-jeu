@@ -1669,8 +1669,8 @@ function panneauSpectateur(etat) {
   }
   const p = ouvrirPanneau('', true);
   p.appendChild(aide(etat.spectateurs.includes(MOI)
-    ? '👀 Nombre impair : en dernier arrivé, tu regardes cette partie.'
-    : '👀 La partie a commencé sans toi : tu la regardes, et tu joues à la suivante.'));
+    ? '👀 Tu attends au bord du terrain : tu entres dès qu’un autre joueur arrive (un par équipe), ou à la place d’un absent.'
+    : '👀 Les équipes sont complètes : tu regardes, et tu joues à la partie suivante.'));
 }
 
 function joueursProchainePartie(etat) {
@@ -1735,7 +1735,7 @@ const salon = creerSalon({
     invite: 'En attente du créateur du salon (il lance le coup d’envoi)...',
   },
   deconnecte: 'Ta place est gardée ; en attendant, la table avance sans toi. Reconnecte-toi pour la reprendre.',
-  qrEnPartie: 'Partie en cours : celui qui rejoint regarde et entre à la partie suivante. Pour quelqu’un qui s’est fait couper, ce lien lui rend sa place.',
+  qrEnPartie: 'Partie en cours : celui qui rejoint entre au tir suivant : à la place d’un absent, ou à deux, un par équipe. Pour quelqu’un qui s’est fait couper, ce lien lui rend sa place.',
 });
 
 // =====================================================================
