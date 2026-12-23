@@ -23,7 +23,7 @@ html, body { background: var(--fond) !important; }
 #overlay, button, input, .modale, #panneau { font-family: var(--police) !important; }
 
 #vignette {
-  background: radial-gradient(ellipse at 50% 45%, rgba(0,0,0,0) 48%, rgba(10, 5, 2, 0.78) 100%) !important;
+  background: radial-gradient(ellipse at 50% 45%, rgba(0,0,0,0) 62%, rgba(8,10,14,0.45) 100%) !important;
 }
 /* Voile sombre derrière le haut de l'écran : titre, compteur et joueurs
    restent lisibles quel que soit le décor qui passe derrière. */

@@ -1,331 +1,331 @@
 // =====================================================================
-// Thème « Interrogatoire » (Undercover) : la salle d'interrogatoire d'un
-// QG d'espions. Murs vert administratif, grand miroir sans tain, tableau
-// de liège avec photos, coupures de presse et fil rouge, classeurs
-// métalliques, horloge, caméra au voyant rouge, panneau de sortie. Une
-// seule lampe industrielle au-dessus de la table métallique, cône de
-// lumière dans la pénombre ; dossiers « CONFIDENTIEL » et magnétophone au
-// centre (Undercover n'a pas de pile : le centre de la table est libre).
+// Thème « Interrogatoire » (Undercover) : le bureau d'un service secret.
+// Parquet en chevrons, tapis moutarde, murs bleu pétrole, classeurs aux
+// tiroirs qui débordent, coffre-fort, globe, imperméable et chapeau au
+// portemanteau, tableau de liège au fil rouge, trois horloges. Au centre de
+// la table (Undercover n'a pas de pile) : deux dossiers lisibles, une loupe
+// et un magnétophone.
 //
-// Version légère : pas de reflets calculés, pas de cône de lumière, pas de
-// clignotement, moins d'objets.
+// La lumière vient de da/patte.js (eclairer) ; ici, aucune lampe réelle.
+// Version légère : pas de reflets, voyants fixes, moins d'objets.
 // =====================================================================
 import * as THREE from 'three';
-import {
-  aleatoire, texture, mat, lueur, grain, ambiance, ombreAuSol, dessinerEtiquetteTheme, quandPolices,
-} from './outils.js';
+import { boite, ombreContact } from '../patte.js';
+import { fusionner, mobile } from '../../commun/fusion3d.js';
+import { tableRonde, dessinTapis } from './table.js';
+import { aleatoire, texture, mat, lueur, veinage, grain, ambiance, quandPolices } from './outils.js';
 
-export const FOND = 0x0b0d0c;
+export const FOND = 0x12292c;
 export const POLICE_TITRE = "'Special Elite', 'Courier New', monospace";
 export const POLICE_TEXTE = "'IBM Plex Sans', 'Segoe UI', system-ui, sans-serif";
 export const quandPolicesInterrogatoire = (fn) => quandPolices(['48px "Special Elite"', '600 48px "IBM Plex Sans"'], fn);
 
+// Une lampe de bureau chaude dans une pièce bleu pétrole (réglages pour eclairer()).
+export const LUMIERE = { chaud: 0xffe0b0, ambiance: 0xa4bcc2, rebond: 0x6a4a2c, force: 0.95, fond: 1.25 };
+
+const V = (x, y) => new THREE.Vector2(x, y);
+
 export function preparerAmbianceInterrogatoire(renderer, scene, { leger = false } = {}) {
-  ambiance(renderer, scene, { fond: FOND, ciel: 0x2a3430, sol: 0x0a0a08, intensite: 0.45, leger });
+  ambiance(renderer, scene, { fond: FOND, intensite: 0, leger });
 }
 
-// --- Table métallique ronde : acier brossé, bord caoutchouc, pied central ---
+// --- Table de réunion en noyer, sous-main en cuir prune, pied tourné ---
 export function creerTableInterrogatoire(rayon, { rayonFeutre = rayon - 0.28, leger = false } = {}) {
-  const groupe = new THREE.Group();
-  const brosse = texture((ctx, L) => {
-    ctx.fillStyle = '#7d8584'; ctx.fillRect(0, 0, L, L);
-    const r = aleatoire(4);
-    for (let k = 0; k < 900; k++) { ctx.fillStyle = `rgba(${r() < 0.5 ? '255,255,255' : '0,0,0'},${r() * 0.05})`; ctx.fillRect(0, r() * L, L, 1); }
-    // Rayures et traces de tasses
-    ctx.strokeStyle = 'rgba(30,30,30,0.18)'; ctx.lineWidth = 1;
-    for (let k = 0; k < 30; k++) { ctx.beginPath(); const x = r() * L, y = r() * L; ctx.moveTo(x, y); ctx.lineTo(x + (r() - 0.5) * 80, y + (r() - 0.5) * 20); ctx.stroke(); }
-    for (let k = 0; k < 4; k++) { ctx.strokeStyle = 'rgba(60,40,20,0.15)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(r() * L, r() * L, 18, 0, Math.PI * 1.7); ctx.stroke(); }
-  }, 512);
-  const plateau = new THREE.Mesh(new THREE.CylinderGeometry(rayon, rayon, 0.07, 96), mat(0xffffff, { map: brosse, metalness: 0.75, roughness: 0.38 }));
-  plateau.position.y = -0.035;
-  plateau.receiveShadow = true;
-  // Zone de jeu légèrement plus sombre (un sous-main en linoléum).
-  const sousMain = new THREE.Mesh(new THREE.CylinderGeometry(rayonFeutre, rayonFeutre, 0.01, 96),
-    mat(0xffffff, { map: texture(grain('#2f3a36', { intensite: 0.06, graine: 6 }), 256), roughness: 0.85 }));
-  sousMain.position.y = 0.005;
-  sousMain.receiveShadow = true;
-  const bord = new THREE.Mesh(new THREE.TorusGeometry(rayon - 0.03, 0.05, 10, 128), mat(0x15181a, { roughness: 0.7 }));
-  bord.rotation.x = Math.PI / 2;
-  bord.position.y = 0.0;
-  const acier = mat(0x5a6262, { metalness: 0.8, roughness: 0.4 });
-  const pied = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 1.15, 16), acier);
-  pied.position.y = -0.62;
-  const socle = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.75, 0.06, 32), acier);
-  socle.position.y = -1.17;
-  groupe.add(plateau, sousMain, bord, pied, socle, ombreAuSol(rayon * 1.35, -1.2));
-  return { groupe, feutre: sousMain };
+  const t = tableRonde(rayon, {
+    rayonFeutre, leger,
+    plateau: mat(0xffffff, { map: texture(veinage('#a5683a', 14), 512), roughness: 0.4 }),
+    chant: mat(0x7a4424, { roughness: 0.35 }),
+    tapis: dessinTapis('#6a2a56', 'rgba(236,196,104,0.85)'),
+  });
+  const pied = new THREE.Mesh(new THREE.LatheGeometry([V(0, 0), V(0.75, 0), V(0.74, 0.06), V(0.3, 0.16), V(0.16, 0.4), V(0.2, 0.75), V(0.5, 1.05), V(0, 1.06)], 32), mat(0x6a3a1e, { roughness: 0.4 }));
+  pied.position.y = -1.2;
+  t.groupe.add(pied);
+  return t;
 }
 
-// --- Chaise d'interrogatoire : acier gris, assise en contreplaqué ---
-let MAT_CH = null, MAT_BOIS = null;
+// --- Chaise de bureau : cuir moutarde rembourré, pieds en noyer ---
+let modele = null;   // une chaise cousue en deux ou trois objets, recopiée à chaque place
 export function creerChaiseInterrogatoire(dir, rayon = 2.42, solY = -1.2) {
-  if (!MAT_CH) { MAT_CH = mat(0x6a7272, { metalness: 0.75, roughness: 0.4 }); MAT_BOIS = mat(0x6b5a44, { roughness: 0.7 }); }
-  const c = new THREE.Group();
-  const h = 0.72;
-  const assise = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.04, 0.46), MAT_BOIS);
-  assise.position.y = h;
-  const dossier = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.26, 0.03), MAT_BOIS);
-  dossier.position.set(0, h + 0.46, 0.24);
-  c.add(assise, dossier);
-  for (const [x, z] of [[-0.22, -0.2], [0.22, -0.2], [-0.22, 0.22], [0.22, 0.22]]) {
-    const p = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, h, 8), MAT_CH);
-    p.position.set(x, h / 2, z);
-    c.add(p);
-  }
-  for (const x of [-0.22, 0.22]) {
-    const m = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.6, 8), MAT_CH);
-    m.position.set(x, h + 0.3, 0.23);
-    c.add(m);
-  }
+  if (!modele) modele = construireChaise();
+  const c = modele.clone();
   c.position.set(dir.x * rayon, solY, dir.z * rayon);
   c.rotation.y = Math.atan2(dir.x, dir.z);
   return c;
 }
-
-// --- Étiquettes : étiquette de dossier, lettres de machine à écrire ---
-export function dessinerEtiquetteInterrogatoire(ctx, texte, etat) {
-  dessinerEtiquetteTheme(ctx, texte, etat, {
-    police: POLICE_TEXTE, graisse: 700, rayon: 0.1,
-    fond: ['#ead8b0', '#d6bf8e'], fondActif: ['#f472b6', '#be185d'],
-    bord: 'rgba(90,70,40,0.75)', bordActif: '#ffe4f1', texte: '#2a2014', texteActif: '#ffffff',
-  });
+function construireChaise() {
+  const CH = {
+    cuir: mat(0xe0922b, { roughness: 0.5 }), bois: mat(0x6a3a1e, { roughness: 0.4 }),
+    gAssise: boite(0.58, 0.14, 0.52, 0.07), gDossier: boite(0.56, 0.4, 0.12, 0.06),
+    gPied: new THREE.CylinderGeometry(0.036, 0.024, 0.7, 12), gMontant: new THREE.CylinderGeometry(0.028, 0.028, 0.42, 10),
+  };
+  const c = new THREE.Group(), h = 0.72;
+  const assise = new THREE.Mesh(CH.gAssise, CH.cuir); assise.position.y = h;
+  const dossier = new THREE.Mesh(CH.gDossier, CH.cuir); dossier.position.set(0, h + 0.5, 0.27); dossier.rotation.x = 0.1;
+  c.add(assise, dossier);
+  for (const x of [-0.23, 0.23]) {
+    for (const z of [-0.19, 0.21]) { const p = new THREE.Mesh(CH.gPied, CH.bois); p.position.set(x, 0.35, z); c.add(p); }
+    const m = new THREE.Mesh(CH.gMontant, CH.bois); m.position.set(x * 0.8, h + 0.2, 0.25); c.add(m);
+  }
+  fusionner(THREE, c);
+  return c;
 }
 
-// Tampon « CONFIDENTIEL » sur papier kraft.
-function dossierTex(titre, graine) {
-  return texture((ctx, L, H) => {
-    grain('#c9a46a', { intensite: 0.06, graine, nb: 1500 })(ctx, L, H);
-    ctx.fillStyle = '#b38e55'; ctx.fillRect(L * 0.62, 0, L * 0.3, H * 0.08);
-    ctx.save(); ctx.translate(L / 2, H / 2); ctx.rotate(-0.25);
-    ctx.strokeStyle = 'rgba(170,20,30,0.8)'; ctx.lineWidth = 6; ctx.strokeRect(-L * 0.38, -H * 0.1, L * 0.76, H * 0.2);
-    ctx.fillStyle = 'rgba(170,20,30,0.85)'; ctx.font = `700 ${Math.round(H * 0.11)}px ${POLICE_TITRE}`;
-    ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(titre, 0, 4, L * 0.72);
-    ctx.restore();
-  }, 256, 340);
+// Couverture de dossier : papier kraft clair, titre à la machine, photo, tampon rouge.
+function couverture(ctx, L, H, titre, tampon) {
+  grain('#ecc982', { intensite: 0.04, graine: 12, nb: 1500 })(ctx, L, H);
+  ctx.strokeStyle = 'rgba(120,80,30,0.5)'; ctx.lineWidth = 6; ctx.strokeRect(10, 10, L - 20, H - 20);
+  // Photo d'identité au trombone.
+  ctx.fillStyle = '#fbf6ea'; ctx.fillRect(34, 40, 138, 172);
+  ctx.fillStyle = '#4f7d82'; ctx.fillRect(44, 50, 118, 134);
+  ctx.fillStyle = '#1c2f33';
+  ctx.beginPath(); ctx.arc(103, 112, 29, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(103, 184, 52, 42, 0, Math.PI, 0); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(103, 94, 50, 9, 0, 0, Math.PI * 2); ctx.fill(); ctx.fillRect(75, 64, 56, 30);
+  ctx.strokeStyle = '#8a9296'; ctx.lineWidth = 6; ctx.beginPath(); ctx.roundRect(92, 24, 22, 54, 11); ctx.stroke();
+  ctx.fillStyle = '#2b2118'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+  ctx.font = `62px ${POLICE_TITRE}`; ctx.fillText(titre, 196, 84, L - 220);
+  ctx.fillStyle = 'rgba(43,33,24,0.55)';
+  [0.9, 0.75, 0.85].forEach((k, i) => ctx.fillRect(196, 134 + i * 30, (L - 230) * k, 10));
+  ctx.save(); ctx.translate(L * 0.55, H * 0.79); ctx.rotate(-0.07);
+  ctx.strokeStyle = '#c4242c'; ctx.lineWidth = 9; ctx.beginPath(); ctx.roundRect(-L * 0.36, -40, L * 0.72, 80, 10); ctx.stroke();
+  ctx.fillStyle = '#c4242c'; ctx.textAlign = 'center'; ctx.font = `700 60px ${POLICE_TITRE}`; ctx.fillText(tampon, 0, 6, L * 0.66);
+  ctx.restore();
 }
 
 // --- Le décor ---
 export function creerDecorInterrogatoire(scene, { nom = '', solY = -1.2, leger = false } = {}) {
   const decor = new THREE.Group();
-  const r = aleatoire(91);
-  const Z_MUR = -6.2;
+  const Z_MUR = -5.6;
+  const poser = (geo, m, x, y, z, ry = 0) => {
+    const o = new THREE.Mesh(geo, m); o.position.set(x, solY + y, z); o.rotation.y = ry; decor.add(o); return o;
+  };
+  const laiton = mat(0xe0b050, { metalness: 0.6, roughness: 0.3 });
+  const noyer = mat(0x7a4424, { roughness: 0.4 });
 
-  // Sol : linoléum à damier usé.
+  // Sol : parquet en chevrons, grand tapis rond moutarde sous la table.
   const sol = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), mat(0xffffff, {
-    roughness: 0.6,
+    roughness: 0.5,
     map: texture((ctx, L) => {
-      const n = 8, p = L / n;
-      for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) { ctx.fillStyle = (i + j) % 2 ? '#2a2d2b' : '#3e423f'; ctx.fillRect(i * p, j * p, p, p); }
-      const rr = aleatoire(3);
-      for (let k = 0; k < 2500; k++) { ctx.fillStyle = `rgba(${rr() < 0.5 ? '255,255,255' : '0,0,0'},${rr() * 0.06})`; ctx.fillRect(rr() * L, rr() * L, 2, 2); }
-    }, 256, 256, [10, 10]),
+      const r = aleatoire(5), l = L / 4, h = L / 8;
+      const tons = ['#a86c3c', '#9a6034', '#b57844', '#a1663a'];
+      ctx.fillStyle = '#6a3c1e'; ctx.fillRect(0, 0, L, L);
+      for (let c = 0; c < 4; c++) for (let k = -3; k < 9; k++) {
+        const s = c % 2 ? 1 : -1, x = c * l, y = k * h;
+        ctx.fillStyle = tons[((k + 8) % 8 + c * 3) % 4];
+        ctx.beginPath(); ctx.moveTo(x + 1, y + (s > 0 ? 0 : l)); ctx.lineTo(x + l - 1, y + (s > 0 ? l : 0));
+        ctx.lineTo(x + l - 1, y + (s > 0 ? l : 0) + h - 3); ctx.lineTo(x + 1, y + (s > 0 ? 0 : l) + h - 3); ctx.closePath(); ctx.fill();
+      }
+      for (let k = 0; k < 900; k++) { ctx.fillStyle = `rgba(50,25,8,${r() * 0.07})`; ctx.fillRect(r() * L, r() * L, 3, 3); }
+    }, 512, 512, [14, 14]),
   }));
-  sol.rotation.x = -Math.PI / 2;
-  sol.position.y = solY;
-  decor.add(sol);
+  sol.rotation.x = -Math.PI / 2; sol.position.y = solY; sol.receiveShadow = true;
+  const tapis = new THREE.Mesh(new THREE.CircleGeometry(3.35, 72), mat(0xffffff, {
+    roughness: 1,
+    map: texture((ctx, L) => {
+      grain('#cf7f33', { intensite: 0.06, graine: 8, nb: 5000 })(ctx, L, L);
+      const cercle = (k, c, w) => { ctx.strokeStyle = c; ctx.lineWidth = w; ctx.beginPath(); ctx.arc(L / 2, L / 2, L * k, 0, Math.PI * 2); ctx.stroke(); };
+      cercle(0.485, '#17464b', L * 0.035); cercle(0.44, '#f0dcae', L * 0.008);
+    }, 512),
+  }));
+  tapis.rotation.x = -Math.PI / 2; tapis.position.y = solY + 0.004; tapis.receiveShadow = true;
+  decor.add(sol, tapis);
 
-  // Murs vert administratif, soubassement plus sombre.
+  // Murs bleu pétrole, lambris de noyer en bas, baguette de laiton.
   const murTex = texture((ctx, L, H) => {
-    grain('#3c4a43', { intensite: 0.05, graine: 7, nb: 4000 })(ctx, L, H);
-    ctx.fillStyle = '#26302b'; ctx.fillRect(0, H * 0.7, L, H * 0.3);
-    ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.fillRect(0, H * 0.7, L, 4);
-    const rr = aleatoire(8);
-    for (let k = 0; k < 10; k++) { ctx.fillStyle = `rgba(0,0,0,${rr() * 0.12})`; ctx.fillRect(rr() * L, rr() * H * 0.7, 2, 30 + rr() * 80); }
-  }, 512, 512, [4, 1]);
-  const mur = new THREE.Mesh(new THREE.PlaneGeometry(26, 7.5), mat(0xffffff, { map: murTex, roughness: 0.9 }));
-  mur.position.set(0, solY + 3.75, Z_MUR);
-  decor.add(mur);
-  for (const cote of [-1, 1]) {
-    const lat = new THREE.Mesh(new THREE.PlaneGeometry(16, 7.5), mat(0xffffff, { map: murTex, roughness: 0.9 }));
-    lat.rotation.y = -cote * Math.PI / 2;
-    lat.position.set(cote * 9, solY + 3.75, -1);
-    decor.add(lat);
-  }
+    grain('#2f7478', { intensite: 0.04, graine: 7, nb: 3000 })(ctx, L, H);
+    ctx.fillStyle = '#7d4826'; ctx.fillRect(0, H * 0.72, L, H * 0.28);
+    ctx.fillStyle = '#e0b050'; ctx.fillRect(0, H * 0.72 - 4, L, 6);
+    for (let x = 14; x < L; x += 128) {
+      ctx.fillStyle = '#935a32'; ctx.beginPath(); ctx.roundRect(x, H * 0.76, 100, H * 0.2, 8); ctx.fill();
+      ctx.strokeStyle = 'rgba(60,28,10,0.6)'; ctx.lineWidth = 4; ctx.stroke();
+    }
+  }, 512, 512, [5, 1]);
+  const matMur = mat(0xffffff, { map: murTex, roughness: 0.8 });
+  poser(new THREE.PlaneGeometry(26, 7), matMur, 0, 3.5, Z_MUR);
+  for (const c of [-1, 1]) poser(new THREE.PlaneGeometry(16, 7), matMur, c * 9, 3.5, -1, -c * Math.PI / 2);
 
-  // Grand miroir sans tain, cadre aluminium.
-  const alu = mat(0x9aa2a6, { metalness: 0.85, roughness: 0.3 });
-  const cadreMiroir = new THREE.Mesh(new THREE.BoxGeometry(5.2, 2.3, 0.1), alu);
-  cadreMiroir.position.set(-0.6, solY + 2.6, Z_MUR + 0.05);
-  const miroir = new THREE.Mesh(new THREE.PlaneGeometry(5.0, 2.1),
-    leger ? mat(0x141a1c, { roughness: 0.25, metalness: 0.5 }) : mat(0x2a3236, { roughness: 0.08, metalness: 1.0 }));
-  miroir.position.set(-0.6, solY + 2.6, Z_MUR + 0.11);
-  // Une silhouette devine-t-on derrière le miroir ?
-  const silhouette = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 1.4), new THREE.MeshBasicMaterial({
-    transparent: true, depthWrite: false,
+  // Classeurs : tiroirs ronds, poignées de laiton ; l'un d'eux déborde de dossiers.
+  const geoCorps = boite(0.82, 1.5, 0.72, 0.05), geoTiroir = boite(0.7, 0.4, 0.06, 0.03), geoPoignee = boite(0.24, 0.05, 0.06, 0.024);
+  const couleurs = [['#d8553a', '#e8694c'], ['#e9dcc0', '#f7ecd4'], ['#2d8a86', '#3aa39d']];
+  couleurs.forEach(([fonce, clair], i) => {
+    const x = -2.75 + i * 0.88, z = Z_MUR + 0.75, m = mat(fonce, { roughness: 0.4 }), mt = mat(clair, { roughness: 0.4 });
+    poser(geoCorps, m, x, 0.75, z).castShadow = !leger;
+    for (let k = 0; k < 3; k++) {
+      const ouvert = i === 1 && k === 2, dz = ouvert ? 0.36 : 0;
+      poser(geoTiroir, mt, x, 0.28 + k * 0.47, z + 0.37 + dz);
+      poser(geoPoignee, laiton, x, 0.3 + k * 0.47, z + 0.42 + dz);
+      if (!ouvert) continue;
+      poser(boite(0.64, 0.3, 0.38, 0.03), m, x, 1.2, z + 0.5);
+      ['#ecc982', '#f47c20', '#ecc982', '#ee5fa2'].forEach((c, n) => poser(boite(0.56, 0.36, 0.03, 0.012), mat(c, { roughness: 0.8 }), x + (n % 2 ? 0.03 : -0.02), 1.32, z + 0.4 + n * 0.08));
+    }
+  });
+  // Dossiers et lampe verte posés sur les classeurs.
+  poser(boite(0.5, 0.1, 0.38, 0.03), mat(0xecc982, { roughness: 0.8 }), -2.75, 1.56, Z_MUR + 0.8, 0.2);
+  const lampe = new THREE.Group();
+  const pl = new THREE.Mesh(new THREE.LatheGeometry([V(0, 0), V(0.14, 0), V(0.13, 0.03), V(0.025, 0.06), V(0.02, 0.34), V(0, 0.34)], 24), laiton);
+  const ab = new THREE.Mesh(new THREE.CapsuleGeometry(0.1, 0.28, 6, 16), mat(0x1f9a5c, { roughness: 0.2, emissive: 0x1f9a5c, emissiveIntensity: 0.35 }));
+  ab.rotation.z = Math.PI / 2; ab.position.y = 0.38;
+  lampe.add(pl, ab); lampe.position.set(-1.0, solY + 1.5, Z_MUR + 0.8);
+  decor.add(lampe);
+
+  // Coffre-fort et sa molette.
+  poser(boite(1.0, 1.0, 0.85, 0.08), mat(0x2b4a5c, { roughness: 0.35, metalness: 0.2 }), 0.35, 0.52, Z_MUR + 0.8).castShadow = !leger;
+  poser(boite(0.8, 0.8, 0.08, 0.05), mat(0x3b6379, { roughness: 0.35, metalness: 0.2 }), 0.35, 0.52, Z_MUR + 1.23);
+  const molette = poser(new THREE.CylinderGeometry(0.15, 0.17, 0.08, 28), laiton, 0.25, 0.56, Z_MUR + 1.3); molette.rotation.x = Math.PI / 2;
+  const volant = poser(new THREE.TorusGeometry(0.1, 0.024, 8, 24), laiton, 0.58, 0.56, Z_MUR + 1.31); volant.rotation.z = 0.4;
+
+  // Globe terrestre sur pied.
+  const globe = new THREE.Group();
+  const piedG = new THREE.Mesh(new THREE.LatheGeometry([V(0, 0), V(0.27, 0), V(0.25, 0.05), V(0.06, 0.12), V(0.05, 0.5), V(0.12, 0.56), V(0, 0.57)], 28), noyer);
+  const terre = new THREE.Mesh(new THREE.SphereGeometry(0.36, 32, 24), mat(0xffffff, {
+    roughness: 0.35,
     map: texture((ctx, L, H) => {
-      ctx.fillStyle = 'rgba(0,0,0,0.35)';
-      ctx.beginPath(); ctx.arc(L / 2, H * 0.28, L * 0.2, 0, Math.PI * 2); ctx.fill();
-      ctx.fillRect(L * 0.2, H * 0.1, L * 0.6, H * 0.06);
-      ctx.beginPath(); ctx.ellipse(L / 2, H, L * 0.45, H * 0.5, 0, Math.PI, 0); ctx.fill();
-    }, 128, 200),
+      const r = aleatoire(23);
+      ctx.fillStyle = '#3f9fb0'; ctx.fillRect(0, 0, L, H);
+      ctx.fillStyle = '#efd08a';
+      for (let k = 0; k < 16; k++) { ctx.beginPath(); ctx.ellipse(r() * L, H * (0.2 + r() * 0.6), 16 + r() * 34, 10 + r() * 22, r() * 3, 0, Math.PI * 2); ctx.fill(); }
+      ctx.strokeStyle = 'rgba(255,255,255,0.3)'; ctx.lineWidth = 2;
+      for (let k = 1; k < 6; k++) { ctx.beginPath(); ctx.moveTo(0, k * H / 6); ctx.lineTo(L, k * H / 6); ctx.stroke(); }
+    }, 512, 256),
   }));
-  silhouette.position.set(0.9, solY + 2.4, Z_MUR + 0.12);
-  decor.add(cadreMiroir, miroir, silhouette);
+  terre.position.y = 0.96;
+  const meridien = new THREE.Mesh(new THREE.TorusGeometry(0.4, 0.022, 8, 40), laiton); meridien.position.y = 0.96; meridien.rotation.z = 0.4;
+  globe.add(piedG, terre, meridien); globe.position.set(1.55, solY, Z_MUR + 1.15);
+  terre.castShadow = !leger;
+  decor.add(globe);
 
-  // Tableau de liège : photos, coupures, fil rouge (avec le nom du jeu).
-  const liegeCanvas = document.createElement('canvas');
-  liegeCanvas.width = 768; liegeCanvas.height = 512;
-  const liegeTex = new THREE.CanvasTexture(liegeCanvas);
-  liegeTex.colorSpace = THREE.SRGBColorSpace;
+  // Portemanteau : imperméable et chapeau. Quelqu'un est déjà là.
+  const vestiaire = new THREE.Group();
+  const mat1 = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.04, 2.1, 12), noyer); mat1.position.y = 1.05;
+  const socle = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.3, 0.07, 28), noyer); socle.position.y = 0.035;
+  const manteau = new THREE.Mesh(new THREE.LatheGeometry([V(0.36, 0.42), V(0.33, 0.8), V(0.24, 1.15), V(0.3, 1.45), V(0.2, 1.64), V(0.06, 1.72)], 28), mat(0xd6b07a, { roughness: 0.8, side: THREE.DoubleSide }));
+  manteau.scale.z = 0.6;
+  const ceinture = new THREE.Mesh(new THREE.TorusGeometry(0.25, 0.035, 8, 28), mat(0x8a5a30)); ceinture.scale.y = 0.6; ceinture.rotation.x = Math.PI / 2; ceinture.position.y = 1.14;
+  const chapeau = new THREE.Mesh(new THREE.LatheGeometry([V(0.3, 0), V(0.31, 0.02), V(0.18, 0.04), V(0.17, 0.17), V(0.1, 0.21), V(0, 0.18)], 32), mat(0x3a2c26, { roughness: 0.7, side: THREE.DoubleSide }));
+  const ruban = new THREE.Mesh(new THREE.CylinderGeometry(0.178, 0.184, 0.05, 32, 1, true), mat(0xee5fa2, { roughness: 0.6 })); ruban.position.y = 0.065;
+  const coiffe = new THREE.Group(); coiffe.add(chapeau, ruban); coiffe.position.y = 2.02; coiffe.rotation.z = -0.12;
+  vestiaire.add(mat1, socle, manteau, ceinture, coiffe); vestiaire.position.set(2.6, solY, Z_MUR + 1.1);
+  manteau.castShadow = !leger;
+  decor.add(vestiaire);
+
+  // Tableau de liège : photos, fil rouge, coupure au nom du jeu.
+  const cLiege = document.createElement('canvas'); cLiege.width = 768; cLiege.height = 440;
+  const tLiege = new THREE.CanvasTexture(cLiege); tLiege.colorSpace = THREE.SRGBColorSpace;
   const dessinerLiege = () => {
-    const ctx = liegeCanvas.getContext('2d'), L = 768, H = 512, rr = aleatoire(17);
-    grain('#9a7448', { intensite: 0.12, graine: 9, nb: 9000 })(ctx, L, H);
-    const points = [];
-    const photo = (x, y, w, h, rot, texteP) => {
+    const ctx = cLiege.getContext('2d');
+    grain('#c99a5e', { intensite: 0.08, graine: 9, nb: 6000 })(ctx, 768, 440);
+    const punaises = [];
+    [[110, 130, -0.08, 'SUSPECT 1'], [310, 120, 0.06, 'MR WHITE ?'], [650, 130, -0.04, 'CIVIL ?'], [200, 320, 0.08, '???']].forEach(([x, y, rot, txt]) => {
       ctx.save(); ctx.translate(x, y); ctx.rotate(rot);
-      ctx.fillStyle = '#f2ede2'; ctx.fillRect(-w / 2, -h / 2, w, h);
-      ctx.fillStyle = '#2e3236'; ctx.fillRect(-w / 2 + 8, -h / 2 + 8, w - 16, h - 34);
-      ctx.fillStyle = 'rgba(200,200,200,0.5)'; ctx.beginPath(); ctx.arc(0, -h / 2 + 8 + (h - 34) * 0.38, w * 0.15, 0, Math.PI * 2); ctx.fill();
-      ctx.beginPath(); ctx.ellipse(0, -h / 2 + h - 34, w * 0.3, h * 0.2, 0, Math.PI, 0); ctx.fill();
-      ctx.fillStyle = '#2a2014'; ctx.font = `20px ${POLICE_TITRE}`; ctx.textAlign = 'center'; ctx.fillText(texteP, 0, h / 2 - 9);
-      ctx.restore();
-      points.push([x, y - h / 2 + 6]);
-    };
-    photo(110, 140, 120, 150, -0.08, 'SUSPECT 1');
-    photo(330, 120, 120, 150, 0.06, 'MR WHITE ?');
-    photo(560, 150, 120, 150, -0.04, 'SUSPECT 3');
-    photo(220, 360, 120, 150, 0.1, 'CIVIL ?');
-    photo(470, 380, 120, 150, -0.07, '???');
-    // Coupure de presse avec le nom du jeu
-    ctx.save(); ctx.translate(660, 380); ctx.rotate(0.05);
-    ctx.fillStyle = '#e9e3d2'; ctx.fillRect(-90, -70, 180, 140);
-    ctx.fillStyle = '#1a1a1a'; ctx.font = `30px ${POLICE_TITRE}`; ctx.textAlign = 'center'; ctx.fillText(nom, 0, -34, 170);
-    ctx.fillStyle = 'rgba(30,30,30,0.5)'; for (let k = 0; k < 6; k++) ctx.fillRect(-78, -14 + k * 14, 156 - rr() * 40, 6);
-    ctx.restore();
-    points.push([660, 316]);
-    // Fil rouge entre les punaises
-    ctx.strokeStyle = '#c4101c'; ctx.lineWidth = 3;
-    ctx.beginPath();
-    [[0, 1], [1, 2], [1, 3], [3, 4], [2, 5], [4, 5]].forEach(([a, b]) => { ctx.moveTo(...points[a]); ctx.lineTo(...points[b]); });
-    ctx.stroke();
-    points.forEach(([x, y]) => { ctx.fillStyle = '#e0202c'; ctx.beginPath(); ctx.arc(x, y, 7, 0, Math.PI * 2); ctx.fill(); });
-    liegeTex.needsUpdate = true;
+      ctx.fillStyle = '#fbf6ea'; ctx.fillRect(-64, -80, 128, 160);
+      ctx.fillStyle = '#4f7d82'; ctx.fillRect(-54, -70, 108, 110);
+      ctx.fillStyle = '#1c2f33'; ctx.beginPath(); ctx.arc(0, -24, 22, 0, Math.PI * 2); ctx.fill(); ctx.beginPath(); ctx.ellipse(0, 40, 42, 36, 0, Math.PI, 0); ctx.fill();
+      ctx.fillStyle = '#2b2118'; ctx.font = `21px ${POLICE_TITRE}`; ctx.textAlign = 'center'; ctx.fillText(txt, 0, 64, 116);
+      ctx.restore(); punaises.push([x, y - 72]);
+    });
+    ctx.save(); ctx.translate(500, 320); ctx.rotate(-0.03);
+    ctx.fillStyle = '#fbf6ea'; ctx.fillRect(-160, -60, 320, 130);
+    ctx.fillStyle = '#2b2118'; ctx.font = `50px ${POLICE_TITRE}`; ctx.textAlign = 'center'; ctx.fillText(nom, 0, 0, 290);
+    ctx.fillStyle = 'rgba(43,33,24,0.45)'; for (let k = 0; k < 3; k++) ctx.fillRect(-136, 20 + k * 15, 272 - k * 40, 7);
+    ctx.restore(); punaises.push([500, 268]);
+    ctx.strokeStyle = '#d8232e'; ctx.lineWidth = 5; ctx.beginPath();
+    [[0, 1], [1, 4], [4, 2], [3, 1]].forEach(([a, b]) => { ctx.moveTo(...punaises[a]); ctx.lineTo(...punaises[b]); }); ctx.stroke();
+    punaises.forEach(([x, y]) => { ctx.fillStyle = '#d8232e'; ctx.beginPath(); ctx.arc(x, y, 10, 0, Math.PI * 2); ctx.fill(); });
+    tLiege.needsUpdate = true;
   };
   dessinerLiege();
-  quandPolicesInterrogatoire(dessinerLiege);
-  const liege = new THREE.Mesh(new THREE.BoxGeometry(3.0, 2.0, 0.06), [alu, alu, alu, alu, mat(0xffffff, { map: liegeTex, roughness: 0.9 }), alu]);
-  liege.position.set(4.6, solY + 2.6, Z_MUR + 0.06);
-  decor.add(liege);
+  poser(boite(3.4, 2.0, 0.1, 0.05), noyer, -1.5, 3.1, Z_MUR + 0.06);
+  poser(new THREE.PlaneGeometry(3.2, 1.8), mat(0xffffff, { map: tLiege, roughness: 0.9 }), -1.5, 3.1, Z_MUR + 0.12);
 
-  // Classeurs métalliques.
-  const classeurMat = mat(0x56605c, { metalness: 0.55, roughness: 0.5 });
-  const poignee = mat(0xb0b6b8, { metalness: 0.9, roughness: 0.25 });
-  for (const [x, z, rot] of [[-4.6, Z_MUR + 0.45, 0], [-3.8, Z_MUR + 0.45, 0]]) {
-    const cl = new THREE.Mesh(new THREE.BoxGeometry(0.75, 1.9, 0.75), classeurMat);
-    cl.position.set(x, solY + 0.95, z); cl.rotation.y = rot;
-    decor.add(cl);
-    for (let k = 0; k < 4; k++) {
-      const pg = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.04, 0.04), poignee);
-      pg.position.set(x, solY + 0.3 + k * 0.45, z + 0.39);
-      decor.add(pg);
-    }
-  }
-  // Un dossier qui dépasse d'un tiroir
-  const dossierSol = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.03, 0.38), mat(0xffffff, { map: dossierTex('TOP SECRET', 3) }));
-  dossierSol.position.set(-3.5, solY + 0.02, Z_MUR + 1.5); dossierSol.rotation.y = 0.6;
-  decor.add(dossierSol);
-
-  // Horloge murale et panneau de sortie.
-  const horlogeCanvas = document.createElement('canvas');
-  horlogeCanvas.width = horlogeCanvas.height = 128;
-  const horlogeTex = new THREE.CanvasTexture(horlogeCanvas);
-  horlogeTex.colorSpace = THREE.SRGBColorSpace;
-  const horloge = new THREE.Mesh(new THREE.CircleGeometry(0.32, 32), new THREE.MeshStandardMaterial({ map: horlogeTex, roughness: 0.6 }));
-  horloge.position.set(2.2, solY + 4.4, Z_MUR + 0.04);
-  decor.add(horloge);
-  const dessinerHorloge = (t) => {
-    const ctx = horlogeCanvas.getContext('2d');
-    ctx.fillStyle = '#e9e6dc'; ctx.beginPath(); ctx.arc(64, 64, 62, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = '#222'; ctx.lineWidth = 6; ctx.stroke();
-    for (let k = 0; k < 12; k++) { const a = k / 12 * Math.PI * 2; ctx.fillStyle = '#222'; ctx.fillRect(64 + Math.cos(a) * 50 - 2, 64 + Math.sin(a) * 50 - 2, 4, 4); }
-    const aiguille = (a, l, w) => { ctx.strokeStyle = '#111'; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(64, 64); ctx.lineTo(64 + Math.cos(a) * l, 64 + Math.sin(a) * l); ctx.stroke(); };
-    aiguille(-Math.PI / 2 + 2.6, 28, 5); aiguille(-Math.PI / 2 + t * 0.1, 42, 3);
-    ctx.strokeStyle = '#c4101c'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(64, 64); ctx.lineTo(64 + Math.cos(-Math.PI / 2 + t * 6.28 / 60) * 48, 64 + Math.sin(-Math.PI / 2 + t * 6.28 / 60) * 48); ctx.stroke();
-    horlogeTex.needsUpdate = true;
-  };
-  dessinerHorloge(0);
-  const sortie = new THREE.Mesh(new THREE.PlaneGeometry(0.8, 0.28), new THREE.MeshBasicMaterial({
-    map: texture((ctx, L, H) => {
-      ctx.fillStyle = '#0f7a3a'; ctx.fillRect(0, 0, L, H);
-      ctx.fillStyle = '#e9ffe9'; ctx.font = '700 44px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('SORTIE', L / 2, H / 2 + 2);
-    }, 256, 90),
-  }));
-  sortie.position.set(-6.4, solY + 3.7, Z_MUR + 0.04);
-  decor.add(sortie);
+  // Trois horloges : ici, là-bas, et chez les autres.
+  [['PARIS', 10, 10], ['BERLIN', 10, 25], ['MOSCOU', 1, 50]].forEach(([ville, h, m], k) => {
+    poser(new THREE.PlaneGeometry(0.7, 0.9), new THREE.MeshStandardMaterial({
+      transparent: true, roughness: 0.5,
+      map: texture((ctx) => {
+        ctx.fillStyle = '#e0b050'; ctx.beginPath(); ctx.arc(64, 64, 62, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#fbf6ea'; ctx.beginPath(); ctx.arc(64, 64, 52, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#2b2118'; ctx.lineCap = 'round';
+        const aiguille = (a, l, w) => { ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(64, 64); ctx.lineTo(64 + Math.sin(a) * l, 64 - Math.cos(a) * l); ctx.stroke(); };
+        aiguille((h + m / 60) / 6 * Math.PI, 26, 8); aiguille(m / 30 * Math.PI, 40, 5);
+        ctx.fillStyle = '#fbf6ea'; ctx.font = '700 24px sans-serif'; ctx.textAlign = 'center'; ctx.fillText(ville, 64, 154, 124);
+      }, 128, 165),
+    }), 1.2 + k * 1.0, 3.3, Z_MUR + 0.05);
+  });
 
   // Caméra de surveillance dans le coin, voyant rouge.
   const camera = new THREE.Group();
-  const boitier = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.22, 0.22), mat(0xd8dcd8, { roughness: 0.5 }));
-  const objectif = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.08, 16), mat(0x111111, { metalness: 0.6, roughness: 0.2 }));
-  objectif.rotation.z = Math.PI / 2; objectif.position.x = 0.28;
-  const voyant = new THREE.Mesh(new THREE.SphereGeometry(0.025, 8, 6), lueur(0xff2030, 2.5));
-  voyant.position.set(0.2, 0.08, 0.1);
-  camera.add(boitier, objectif, voyant);
-  camera.position.set(-7.0, solY + 5.0, Z_MUR + 0.6);
-  camera.rotation.set(0, -0.7, -0.45);
+  const boitier = new THREE.Mesh(boite(0.56, 0.26, 0.26, 0.06), mat(0xe9dcc0, { roughness: 0.4 }));
+  const objectif = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.1, 18), mat(0x1a2426, { roughness: 0.2 })); objectif.rotation.z = Math.PI / 2; objectif.position.x = 0.31;
+  const voyant = new THREE.Mesh(new THREE.SphereGeometry(0.03, 10, 8), lueur(0xff2030, 1.6)); voyant.position.set(0.18, 0.08, 0.13);
+  camera.add(boitier, objectif, mobile(voyant));
+  camera.position.set(-5.2, solY + 4.6, Z_MUR + 0.6); camera.rotation.set(0, -0.7, -0.45);
   decor.add(camera);
 
-  // La lampe industrielle au-dessus de la table, et son cône de lumière.
-  const lampe = new THREE.Group();
-  const abatJour = new THREE.Mesh(new THREE.ConeGeometry(0.45, 0.32, 32, 1, true), new THREE.MeshStandardMaterial({ color: 0x2f4a3c, metalness: 0.5, roughness: 0.5, side: THREE.DoubleSide }));
-  const ampoule = new THREE.Mesh(new THREE.SphereGeometry(0.08, 12, 10), lueur(0xfff2d8, 2.6));
-  ampoule.position.y = -0.12;
-  const fil = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 2, 6), mat(0x111111));
-  fil.position.y = 1.15;
-  lampe.add(abatJour, ampoule, fil);
-  lampe.position.set(0, 3.0, -0.3);
-  decor.add(lampe);
-  if (!leger) {
-    const cone = new THREE.Mesh(new THREE.ConeGeometry(2.3, 3.0, 40, 1, true), new THREE.MeshBasicMaterial({
-      color: 0xfff2d8, transparent: true, opacity: 0.05, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
-    }));
-    cone.position.set(0, 1.45, -0.3);
-    decor.add(cone);
-  }
-  const lumiere = new THREE.PointLight(0xfff2d8, 2.0, 7.5, 1.7);
-  lumiere.position.set(0, 2.75, -0.3);
-  decor.add(lumiere);
+  // Suspension d'époque au-dessus de la table (sa lumière : eclairer()).
+  const suspension = new THREE.Group();
+  const abat = new THREE.Mesh(new THREE.LatheGeometry([V(0.5, 0), V(0.51, 0.03), V(0.42, 0.16), V(0.16, 0.28), V(0.06, 0.38), V(0, 0.39)], 40), mat(0x1f6b70, { roughness: 0.35, side: THREE.DoubleSide }));
+  const ampoule = new THREE.Mesh(new THREE.SphereGeometry(0.11, 16, 12), lueur(0xffe6b8, 1.6)); ampoule.position.y = 0.02;
+  const fil = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 3, 6), mat(0x1a2426)); fil.position.y = 1.8;
+  suspension.add(abat, ampoule, fil); suspension.position.set(0, 4.5, -1.6);
+  decor.add(suspension);
 
+  // Ce qui ne bouge pas est cousu ensemble : beaucoup moins d'objets à dessiner.
+  fusionner(THREE, decor);
   scene.add(decor);
 
-  // Sur la table, au centre : une pile de dossiers, un magnétophone, un cendrier.
+  // Au centre de la table : deux dossiers qui se lisent, une loupe, un magnétophone.
   const centre = new THREE.Group();
-  [['CONFIDENTIEL', -0.05, 0.2], ['UNDERCOVER', 0.1, -0.35], ['DOSSIER 7', -0.2, 0.9]].forEach(([t, y, rot], k) => {
-    if (leger && k === 2) return;
-    const d = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.02, 0.38), mat(0xffffff, { map: dossierTex(t, 20 + k), roughness: 0.85 }));
-    d.position.set(-0.15 + k * 0.05, 0.02 + k * 0.022, 0.05 + y);
-    d.rotation.y = rot;
-    centre.add(d);
-  });
+  const kraft = mat(0xd9ae62, { roughness: 0.8 }), papier = mat(0xfbf6ea, { roughness: 0.85 });
+  const textes = [];
+  const dossier = (titre, tampon, x, z, rot) => {
+    const g = new THREE.Group(), L = 0.66, P = 0.5;
+    const dos = new THREE.Mesh(boite(L, 0.016, P, 0.008), kraft); dos.position.y = 0.008;
+    const onglet = new THREE.Mesh(boite(0.2, 0.014, 0.1, 0.007), kraft); onglet.position.set(0.18, 0.008, -P / 2 - 0.02);
+    const feuilles = new THREE.Mesh(boite(L - 0.03, 0.022, P - 0.03, 0.006), papier); feuilles.position.set(0.012, 0.024, 0.008);
+    const c = document.createElement('canvas'); c.width = 512; c.height = 388;
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
+    const dessiner = () => { couverture(c.getContext('2d'), 512, 388, titre, tampon); t.needsUpdate = true; };
+    dessiner(); textes.push(dessiner);
+    const plat = new THREE.Mesh(boite(L, 0.012, P, 0.006), kraft); plat.position.y = 0.041;
+    const dessus = new THREE.Mesh(new THREE.PlaneGeometry(L - 0.012, P - 0.012), mat(0xffffff, { map: t, roughness: 0.75 }));
+    dessus.rotation.x = -Math.PI / 2; dessus.position.y = 0.0485;
+    const ombre = ombreContact(0.5, 0.45); ombre.scale.y = 0.8;
+    plat.castShadow = !leger; dessus.receiveShadow = true;
+    g.add(ombre, dos, onglet, feuilles, plat, dessus);
+    g.position.set(x, 0.013, z); g.rotation.y = rot;
+    centre.add(g);
+  };
+  dossier('SUSPECTS', 'TOP SECRET', -0.33, 0.1, 0.14);
+  dossier('AGENT ?', 'INFILTRÉ', 0.37, -0.02, -0.12);
+  quandPolicesInterrogatoire(() => { dessinerLiege(); textes.forEach(f => f()); });
+
+  const loupe = new THREE.Group();
+  const cercle = new THREE.Mesh(new THREE.TorusGeometry(0.105, 0.016, 10, 36), laiton);
+  const verre = new THREE.Mesh(new THREE.CircleGeometry(0.1, 32), mat(0xdff4f6, { transparent: true, opacity: 0.28, roughness: 0.05 }));
+  const manche = new THREE.Mesh(new THREE.CapsuleGeometry(0.02, 0.16, 4, 12), noyer); manche.position.y = -0.21;
+  loupe.add(cercle, verre, manche);
+  loupe.rotation.set(-Math.PI / 2, 0, 0.7); loupe.position.set(0.02, 0.08, 0.32);
+  centre.add(loupe);
+
   const magneto = new THREE.Group();
-  const corps = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.08, 0.22), mat(0x2b2d2e, { roughness: 0.5 }));
-  corps.position.y = 0.04;
-  const bobine = mat(0xc8c8c8, { metalness: 0.6, roughness: 0.3 });
-  for (const x of [-0.08, 0.08]) {
-    const b = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.02, 16), bobine);
-    b.position.set(x, 0.09, -0.02);
-    magneto.add(b);
+  const corps = new THREE.Mesh(boite(0.44, 0.1, 0.28, 0.035), mat(0xd8553a, { roughness: 0.4 })); corps.position.y = 0.05; corps.castShadow = !leger;
+  magneto.add(corps);
+  for (const x of [-0.1, 0.1]) {
+    const b = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.075, 0.022, 28), mat(0xf7ecd4, { roughness: 0.4 })); b.position.set(x, 0.112, -0.03);
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, 0.03, 16), mat(0x3a2c26)); m.position.set(x, 0.115, -0.03);
+    magneto.add(b, m);
   }
-  const voyantMagneto = new THREE.Mesh(new THREE.SphereGeometry(0.012, 8, 6), lueur(0xff2030, 2.5));
-  voyantMagneto.position.set(0.13, 0.085, 0.08);
-  magneto.add(corps, voyantMagneto);
-  magneto.position.set(0.38, 0.01, -0.25);
-  magneto.rotation.y = -0.4;
+  const voyantMagneto = new THREE.Mesh(new THREE.SphereGeometry(0.014, 10, 8), lueur(0xff2030, 1.6)); voyantMagneto.position.set(0.16, 0.105, 0.09);
+  magneto.add(mobile(voyantMagneto));
+  magneto.position.set(0.02, 0.013, -0.45); magneto.rotation.y = -0.15;
   centre.add(magneto);
-  const cendrier = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.08, 0.04, 20), mat(0x8a9a9a, { metalness: 0.7, roughness: 0.3 }));
-  cendrier.position.set(0.25, 0.03, 0.4);
-  centre.add(cendrier);
+  fusionner(THREE, centre);
   scene.add(centre);
 
-  let derniereSeconde = -1;
   function animer(t) {
     if (leger) return;
-    const allume = Math.floor(t * 1.2) % 2 === 0;
-    voyant.visible = allume;
+    voyant.visible = Math.floor(t * 1.2) % 2 === 0;
     voyantMagneto.visible = Math.floor(t * 2) % 2 === 0;
-    const s = Math.floor(t);
-    if (s !== derniereSeconde) { derniereSeconde = s; dessinerHorloge(t); }
-    lumiere.intensity = 2.0 * (1 + Math.sin(t * 31) * 0.01);
   }
-  return { decor, animer, lumiere, centre };
+  return { decor, animer, centre };
 }
