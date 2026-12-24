@@ -795,15 +795,15 @@
       const eclair = document.getElementById('eclair');
       eclair.classList.remove('flash'); void eclair.offsetWidth; eclair.classList.add('flash');
     }
-    // Sans mise en commun, le coupable gagne presque toujours : autant le dire d'entrée.
-    const parlez = carte('🗣️ Parlez-vous');
-    parlez.classList.add('parlez-vous');
-    parlez.appendChild(el('p', {}, 'Seul, personne n’a assez d’indices pour trouver. Entre deux jeux, comparez ce que vous avez écarté… sans oublier que le coupable écoute, et peut mentir.'));
     if (moi.inscrit) {
       const z = el('div', { className: 'zone-role' }, 'Maintiens le doigt appuyé ici pour voir ton rôle, à l’abri des regards.');
       brancherRole(z);
       ecran.appendChild(z);
     }
+    // Sans mise en commun, le coupable gagne presque toujours : autant le dire d'entrée.
+    const parlez = carte('🗣️ Parlez-vous');
+    parlez.classList.add('parlez-vous');
+    parlez.appendChild(el('p', {}, 'Seul, personne n’a assez d’indices pour trouver. Entre deux jeux, comparez ce que vous avez écarté… sans oublier que le coupable écoute, et peut mentir.'));
   }
 
   // ---------------- Règles du jeu ----------------
