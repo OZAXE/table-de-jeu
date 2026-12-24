@@ -492,6 +492,24 @@
   let texteAbsents = '';         // dernière liste de Soiree.suivreAbsents, gardée quand la salle d'attente se redessine
   let questionPosee = false;     // « Remplacer la partie ? » déjà à l'écran
   let jeuConnu = null;           // le jeu de la table quand on est venu par « Changer de jeu »
+  // Parti choisir un autre jeu sans que personne le lance : sa partie continue sans lui. On le lui
+  // rappelle une fois, un peu plus tard (sinon chacun attend dans une salle différente).
+  let rappel = null;
+  function rappelerPartie(jeuPage) {
+    clearTimeout(rappel);
+    rappel = setTimeout(async () => {
+      const s = ici();
+      if (!s || depart) return;
+      try {
+        const info = await Soiree.info(s.table, s.serveur);
+        if (depart || !info.existe || info.fini || info.jeu !== jeuConnu || info.jeu === jeuPage) return;
+        afficherBandeau('La partie de ' + JEUX[info.jeu].titre + ' continue à ta table.', [
+          ['Y retourner', () => { location.href = Soiree.lienJeu(info.jeu, s.table); }],
+          ['Rester ici', cacherBandeau, true],
+        ]);
+      } catch (e) { /* serveur injoignable : rien à dire */ }
+    }, 20000);
+  }
 
   const Soiree = {
     JEUX,
@@ -714,7 +732,7 @@
         if (arrivee) jeuConnu = info.jeu;
         if (depart) return;           // déjà en route vers le nouveau jeu
         if (info.existe && info.jeu && info.jeu !== jeuPage && JEUX[info.jeu]) {
-          if (info.jeu === jeuConnu) { cacherBandeau(); return; }
+          if (info.jeu === jeuConnu) { cacherBandeau(); if (!info.fini) rappelerPartie(jeuPage); return; }
           const j = JEUX[info.jeu];
           const ou = Soiree.numeroTable(s.table) > 1 ? ' (table ' + Soiree.numeroTable(s.table) + ')' : '';
           afficherBandeau(j.icone + ' Ta table joue à ' + j.titre + ou + '.', [
