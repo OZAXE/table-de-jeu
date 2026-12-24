@@ -4,6 +4,8 @@
 // à chaque image : c'est net sur tous les téléphones (les emojis changent d'un modèle à l'autre)
 // et bien plus léger que de tout redessiner.
 
+import { vuEntete, vuEnvol } from './direct.js';
+
 export const IVOIRE = '#fbf3e2', ENCRE = '#1b1613', ORANGE = '#ff5433', OR = '#f0b81e';
 const TITRE = '"League Gothic", "Arial Narrow", Impact, sans-serif';
 const FIN = 2;   // finesse des images (écrans haute densité)
@@ -79,6 +81,7 @@ export function decor(nom, peindre) {
 
 // --- Les textes : mêmes lettres et mêmes couleurs que le reste des jeux.
 export function entete(ctx, l, titre, detail, reste, total) {
+  vuEntete(detail);   // les autres joueurs voient ce score en direct
   const presse = reste <= 5;
   ctx.fillStyle = 'rgba(22,17,14,0.94)'; ctx.fillRect(0, 0, l, 46);
   ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
@@ -118,6 +121,7 @@ export function etiquette(ctx, texte, x, y, { taille = 32, fond = IVOIRE, encre 
 }
 // Un gain ou une perte qui s'envole : +3, -5.
 export function envol(ctx, texte, x, y, bon) {
+  vuEnvol(texte, bon);
   ctx.font = '400 38px ' + TITRE; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   ctx.lineWidth = 7; ctx.lineJoin = 'round'; ctx.strokeStyle = 'rgba(27,22,19,0.9)'; ctx.strokeText(texte, x, y);
   ctx.fillStyle = bon ? '#ffe08a' : '#ff8a70'; ctx.fillText(texte, x, y);
