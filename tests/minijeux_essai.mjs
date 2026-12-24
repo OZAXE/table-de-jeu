@@ -112,4 +112,25 @@ let rythme = [];
   console.log('Sol glissant : rien', moyenne(inactif), 'au mieux', Math.max(...inactif));
   assert(Math.max(...inactif) < 350);
 }
+
+// --- Les mini-jeux à jouer ensemble, sans direct : ils se finissent seuls et ne rien faire ne paie pas.
+{
+  const { service } = await import('../commun/minijeux/barman_bavard.js');
+  const { phases } = await import('../commun/minijeux/tir_corde.js');
+  for (const g of GRAINES) for (const j of [0, 1, 7]) {
+    const s = service(g, j);
+    assert(new Set(s.etagere.map(b => b.forme + b.teinte + b.signe)).size === 9 && s.recette.length === 15);
+    assert(s.recette.every((b, k) => b >= 0 && b < 9 && b !== s.recette[k - 1]));
+  }
+  const p = phases(5, 27);
+  assert(p[0].tirer && p[p.length - 1].fin === 27 && p.every((x, k) => !k || (x.debut === p[k - 1].fin && x.tirer !== p[k - 1].tirer)));
+  assert(await partie('barman_bavard', 50, 3, rien()) === 0);
+  assert(await partie('tir_corde', 28, 3, rien()) === 0);
+  assert(await partie('patron', 36, 3, rien()) === 0);
+  // Appuyer sans jamais lâcher se fait prendre.
+  let appuye = false;
+  const tetu = await partie('patron', 36, 3, (t, tx, taper) => { if (!appuye || tx.some(x => x.t === 'Garde le doigt appuyé')) { appuye = true; taper(200, 600); } });
+  console.log('Le Patron : voleur qui ne lâche jamais', tetu);
+  assert(tetu < 100);
+}
 console.log('OK');
