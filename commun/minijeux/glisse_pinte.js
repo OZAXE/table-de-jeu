@@ -1,7 +1,26 @@
 // Glisse-Pinte : lance la pinte vers le haut du comptoir d'un coup de doigt ;
 // elle doit s'arrêter dans la zone dorée. 3 lancers, chacun sur 100.
 // Tombée au bout du comptoir : 0.
-import { aleatoire, creerToile, boucle, bandeau, texteCentre, point } from './outils.js';
+import { aleatoire, creerToile, boucle, point } from './outils.js';
+import { decor, entete, etiquette, lampe, ombre, poser } from './dessin.js';
+import { pintePleine } from './dessin1.js';
+
+// Demi-largeur du comptoir à la hauteur `u` (0 : devant nous, 1 : au bout).
+const demi = (l, h, u) => Math.min(l * 0.42, h * 0.24) * (1 - 0.42 * u);
+const Y_BAS = 70, Y_HAUT = 100;
+const comptoir = decor('glisse', (ctx, l, h) => {
+  ctx.fillStyle = '#23655a'; ctx.fillRect(0, 0, l, h);
+  for (let j = 0; j * 46 < h; j++) for (let k = 0; k * 46 < l; k++) if ((j + k) % 2) { ctx.fillStyle = '#2b7668'; ctx.fillRect(k * 46, j * 46, 46, 46); }
+  const x = l / 2, y0 = h + 4, y1 = Y_HAUT - 14, a = demi(l, h, -0.13), b = demi(l, h, 1);
+  const forme = (m, dy = 0) => { ctx.beginPath(); ctx.moveTo(x - a - m, y0 + dy); ctx.lineTo(x - b - m * 0.6, y1 - m * 0.4 + dy); ctx.lineTo(x + b + m * 0.6, y1 - m * 0.4 + dy); ctx.lineTo(x + a + m, y0 + dy); ctx.closePath(); };
+  forme(30, 10); ctx.fillStyle = 'rgba(8,24,20,0.45)'; ctx.fill();
+  forme(15); ctx.fillStyle = '#7a3d18'; ctx.fill(); forme(12); ctx.fillStyle = '#e0a324'; ctx.fill(); forme(5); ctx.fillStyle = '#8a4a1e'; ctx.fill();
+  forme(0); ctx.fillStyle = '#c27a3e'; ctx.fill();
+  ctx.save(); forme(0); ctx.clip(); ctx.strokeStyle = 'rgba(90,40,12,0.28)'; ctx.lineWidth = 2;
+  for (let k = -5; k <= 5; k++) { ctx.beginPath(); ctx.moveTo(x + a * k / 5, y0); ctx.lineTo(x + b * k / 5, y1); ctx.stroke(); }
+  ctx.restore();
+  lampe(ctx, l, h, { x: 0.42, y: 0.4, force: 0.4 });
+});
 
 const LANCERS = 3;
 const FROTTEMENT = 1.25;   // décélération, en longueurs de comptoir par seconde²
@@ -14,7 +33,7 @@ export function jouer({ hote, graine, duree, rapporter }) {
   const { canvas, ctx } = toile;
   const notes = [];
   let lancer = 0, pos = 0, vitesse = 0, etape = 'pret', debutEtape = 0, maintenant = 0, fini = false;
-  let tenue = null;   // { y0, t0, suivi: [{y, t}] }
+  let tenue = null, ratee = false;   // { y0, t0, suivi: [{y, t}] }
 
   const finir = () => {
     if (fini) return;
@@ -34,7 +53,7 @@ export function jouer({ hote, graine, duree, rapporter }) {
   // Géométrie du comptoir : du bas (départ) vers le haut.
   const geo = () => {
     const { l, h } = toile;
-    const yBas = h - 70, yHaut = 90;
+    const yBas = h - Y_BAS, yHaut = Y_HAUT;
     return { l, h, yBas, yHaut, longueur: yBas - yHaut, x: l / 2 };
   };
   const bas = (e) => {
@@ -61,7 +80,8 @@ export function jouer({ hote, graine, duree, rapporter }) {
     tenue = null;
     const { longueur } = geo();
     vitesse = Math.min(3.2, Math.max(0, v / longueur));   // en longueurs/s
-    if (vitesse > 0.15) { etape = 'glisse'; pos = 0; }
+    ratee = vitesse <= 0.15;
+    if (!ratee) { etape = 'glisse'; pos = 0; }
   };
   canvas.addEventListener('pointerdown', bas);
   canvas.addEventListener('pointermove', bouge);
@@ -79,35 +99,28 @@ export function jouer({ hote, graine, duree, rapporter }) {
     if (etape === 'note' && t - debutEtape >= 1.3) { etape = 'pret'; pos = 0; }
     if (t >= duree) finir();
 
-    const { l, h, yBas, yHaut, longueur, x } = geo();
-    ctx.fillStyle = '#1a0c0e'; ctx.fillRect(0, 0, l, h);
-    // Le comptoir, en perspective légère
-    const larg = Math.min(l * 0.5, 190);
-    ctx.fillStyle = '#5a2a16';
-    ctx.beginPath(); ctx.moveTo(x - larg / 2, yBas + 30); ctx.lineTo(x + larg / 2, yBas + 30); ctx.lineTo(x + larg * 0.32, yHaut - 20); ctx.lineTo(x - larg * 0.32, yHaut - 20); ctx.closePath(); ctx.fill();
-    ctx.strokeStyle = '#d9a640'; ctx.lineWidth = 3; ctx.stroke();
-    // Zone dorée
-    const z = zones[Math.min(lancer, LANCERS - 1)];
-    const yz = yBas - z * longueur;
-    ctx.fillStyle = 'rgba(255,194,58,0.35)';
-    ctx.fillRect(x - larg * 0.4, yz - LARGEUR_ZONE / 2 * longueur, larg * 0.8, LARGEUR_ZONE * longueur);
-    ctx.strokeStyle = '#ffc23a'; ctx.lineWidth = 2;
-    ctx.strokeRect(x - larg * 0.4, yz - LARGEUR_ZONE / 2 * longueur, larg * 0.8, LARGEUR_ZONE * longueur);
-    // Bout du comptoir
-    ctx.fillStyle = '#ff3c6a'; ctx.fillRect(x - larg * 0.32, yHaut - 24, larg * 0.64, 4);
-    bandeau(ctx, l, 'Glisse-Pinte · lancer ' + Math.min(lancer + 1, LANCERS) + ' / ' + LANCERS, duree - t, duree);
-    // La pinte
-    const yp = yBas - Math.min(1.05, pos) * longueur;
-    const echelle = 1 - Math.min(1, pos) * 0.35;
-    const pl = 34 * echelle, ph = 50 * echelle;
-    ctx.fillStyle = '#e8a528'; ctx.fillRect(x - pl / 2, yp - ph, pl, ph);
-    ctx.fillStyle = '#fff6e0'; ctx.fillRect(x - pl / 2, yp - ph - 8 * echelle, pl, 9 * echelle);
-    ctx.strokeStyle = 'rgba(230,245,255,0.8)'; ctx.lineWidth = 2; ctx.strokeRect(x - pl / 2, yp - ph - 8 * echelle, pl, ph + 8 * echelle);
-    if (etape === 'pret') texteCentre(ctx, 'Glisse la pinte vers le haut ↑', l / 2, h - 28, 18, '#e0c8b4', 600);
+    const { l, h, yBas, longueur, x } = geo();
+    comptoir(ctx, l, h);
+    // La zone dorée : une plaque de laiton incrustée dans le bois.
+    const z = zones[Math.min(etape === 'note' || etape === 'fin' ? lancer - 1 : lancer, LANCERS - 1)];
+    const za = z - LARGEUR_ZONE / 2, zb = z + LARGEUR_ZONE / 2, ya = yBas - za * longueur, yb = yBas - zb * longueur;
+    const plaque = (m) => { ctx.beginPath(); ctx.moveTo(x - demi(l, h, za) + 10 - m, ya + m); ctx.lineTo(x - demi(l, h, zb) + 10 - m, yb - m); ctx.lineTo(x + demi(l, h, zb) - 10 + m, yb - m); ctx.lineTo(x + demi(l, h, za) - 10 + m, ya + m); ctx.closePath(); };
+    plaque(3); ctx.fillStyle = '#7a4806'; ctx.fill(); plaque(0);
+    const g = ctx.createLinearGradient(x - 120, yb, x + 120, ya); g.addColorStop(0, '#fff0b8'); g.addColorStop(0.5, '#f0b81e'); g.addColorStop(1, '#c98810'); ctx.fillStyle = g; ctx.fill();
+    // La pinte : son pied marque sa position ; au bout, elle bascule dans le vide.
+    const u = Math.min(1.02, pos), yp = yBas - u * longueur, taille = (1 - Math.min(1, u) * 0.38) * Math.min(1, h / 700);
+    const vide = pos > 1.02 ? Math.min(1, (t - debutEtape) * 2.4) : 0;
+    if (etape === 'glisse' && vitesse > 0.1) {
+      ctx.fillStyle = 'rgba(255,240,200,0.3)'; const long = Math.min(pos, vitesse * 0.22) * longueur;
+      ctx.beginPath(); ctx.moveTo(x - 22 * taille, yp); ctx.lineTo(x + 22 * taille, yp); ctx.lineTo(x, yp + long); ctx.closePath(); ctx.fill();
+    }
+    if (!vide) ombre(ctx, x + 8 * taille, yp + 1, 48 * taille, 14 * taille, 0.6);
+    if (vide < 1) poser(ctx, pintePleine(70), x, yp - 50 * taille - vide * 30, { echelle: taille * (1 - vide * 0.6), angle: vide * 1.6, opacite: 1 - vide });
+    entete(ctx, l, 'Glisse-Pinte', 'Lancer ' + Math.min(notes.length + (etape === 'note' ? 0 : 1), LANCERS) + ' / ' + LANCERS, duree - t, duree);
+    if (etape === 'pret') etiquette(ctx, ratee ? 'Plus fort !' : 'Lance la pinte vers le haut', l / 2, h * 0.68, { sous: 'elle doit s’arrêter sur la plaque dorée' });
     else if (etape === 'note' || etape === 'fin') {
-      const n = notes[notes.length - 1];
-      texteCentre(ctx, n === 0 && pos > 1 ? 'Tombée ! 0' : n + ' / 100', l / 2, h * 0.5, 34, n >= 70 ? '#ffc23a' : '#ff8a8a');
-      if (fini) texteCentre(ctx, 'Total ' + notes.reduce((a, b) => a + b, 0), l / 2, h * 0.5 + 44, 22, '#fff4e6', 700);
+      const n = notes[notes.length - 1] || 0, total = notes.reduce((a, b) => a + b, 0);
+      etiquette(ctx, vide ? 'Tombée : 0' : n + ' / 100', l / 2, h * 0.68, { taille: 46, fond: n >= 70 ? '#f0b81e' : undefined, sous: fini ? 'Total : ' + total + ' / 300' : '' });
     }
   });
   return { arreter() {

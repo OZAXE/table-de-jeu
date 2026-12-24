@@ -397,6 +397,7 @@ export function creerSalon(o) {
     get joueurs() { return joueurs; },
     set joueurs(liste) { joueurs = liste; },
     envoyer: lien.envoyer,
+    envoyerSiLibre: lien.envoyerSiLibre,
     // Redemande l'état complet de la partie au serveur.
     demanderEtat() { return lien.envoyer({ type: 'resync' }); },
     // Message « ton_index » : le jeton reçu garde notre place sur ce téléphone.

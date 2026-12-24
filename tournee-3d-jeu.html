@@ -89,6 +89,38 @@
   #calque-minijeu .consignes .decompte { font-size: 64px; font-weight: 900; color: #fff; }
   #calque-minijeu .consignes .note-equipes { font-size: 14px; }
   #calque-minijeu .jeu { position: absolute; inset: 0; }
+  /* Les autres en direct (commun/minijeux/direct.js) : la bande pousse le mini-jeu vers le bas, jamais par-dessus. */
+  .bande-direct { display: flex; justify-content: center; height: 48px; box-sizing: border-box; padding: 3px 4px 0;
+    background: #16110e; color: #fbf3e2; overflow: hidden; }
+  #calque-minijeu > .bande-direct { position: absolute; left: 0; right: 0; top: 0; z-index: 2; height: calc(48px + env(safe-area-inset-top, 0px));
+    padding-top: calc(3px + env(safe-area-inset-top, 0px)); pointer-events: none; }
+  #calque-minijeu > .bande-direct ~ .jeu { top: calc(48px + env(safe-area-inset-top, 0px)); }
+  #panneau .bande-direct { border-radius: 8px; margin: 4px 0 8px; }
+  .bande-direct .pote { flex: 1 1 0; min-width: 0; max-width: 118px; height: 44px; position: relative; display: flex;
+    justify-content: center; align-items: center; gap: 4px; padding-bottom: 15px; box-sizing: border-box; }
+  .bande-direct svg { flex: none; width: 29px; height: 29px; overflow: visible; }
+  .bande-direct svg g { display: none; fill: none; stroke: #1b1613; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+  .bande-direct svg .calme circle, .bande-direct svg .plein { fill: #1b1613; stroke: none; }
+  .bande-direct .pote:not(.joie, .aie, .dodo) .calme, .bande-direct .joie:not(.dodo) .joie, .bande-direct .aie:not(.dodo) .aie, .bande-direct .dodo .dodo { display: block; }
+  .bande-direct .couronne { display: none; fill: #f0b81e; stroke: #7a4806; stroke-width: 1.2; }
+  .bande-direct .mene .couronne { display: block; }
+  .bande-direct b { font: 400 23px/1 "League Gothic", "Arial Narrow", Impact, sans-serif; white-space: nowrap; }
+  .bande-direct b.long { font-size: 17px; }
+  .bande-direct b:empty { display: none; }
+  .bande-direct .aie b { color: #ff8a70; }
+  .bande-direct .fini b { color: #ffe08a; }
+  .bande-direct .fini b::after { content: ' ✓'; font: 700 12px sans-serif; color: #7fdc9a; }
+  .bande-direct span { position: absolute; left: 0; right: 0; bottom: 1px; text-align: center; font: 700 12px/14px "Archivo Narrow", sans-serif; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 0 2px; }
+  .bande-direct .dodo { opacity: 0.5; }
+  .bande-direct .eq0 span { color: #8fc4ff; }
+  .bande-direct .eq1 span { color: #ff9d92; }
+  .bande-direct .autre-camp::before { content: ''; position: absolute; left: -1px; top: 3px; bottom: 3px; width: 2px; background: rgba(251, 243, 226, 0.5); }
+  .bande-direct.serree { padding-left: 1px; padding-right: 1px; }
+  .bande-direct.serree .pote { gap: 2px; }
+  .bande-direct.serree svg { width: 24px; height: 24px; }
+  .bande-direct.serree b { font-size: 20px; }
+  .bande-direct.serree b.long { font-size: 15px; }
+  .bande-direct.serree .fini b::after { content: ''; }
   /* --- Bilans --- */
   .bilan { margin: 6px auto 10px; border-collapse: collapse; font-size: 15px; min-width: 280px; }
   .bilan td, .bilan th { padding: 4px 8px; color: var(--texte); text-align: left; border-bottom: 1px solid var(--bord); }
@@ -328,6 +360,7 @@ import { modeLeger, optionsRendu, reglerRendu, surveillerFluidite } from './da/q
 import { EN_FETE, animerFetes, decorerFetes, neige } from './da/fetes3d.js';
 import { suivreZoneLibre } from './da/cadrage.js';
 import { creerSalon } from './commun/salon.js';
+import { creerDirect } from './commun/minijeux/direct.js';
 import { creerMonde } from './commun/mondes3d.js';
 import { fusionner } from './commun/fusion3d.js';
 import {
@@ -1148,6 +1181,8 @@ let etatCourant = null;
 let monScore = null;          // score envoyé au mini-jeu en cours
 let cleMinijeu = '';          // tour + graine du mini-jeu ouvert sur ce téléphone
 let partieMinijeu = null;     // le mini-jeu en cours ({ arreter })
+let direct = null;            // les autres en direct pendant le mini-jeu ou le duel
+let directEnAvance = null;    // reçu avant l'état qui ouvre la manche
 let scoreEnAttente = null;    // { cle, msg } : score envoyé dont le serveur n'a pas accusé réception
 let clePanneau = '';
 let echeanceLocale = null;
@@ -1188,7 +1223,12 @@ function clientRecevoir(msg) {
       if (enPartie) elRappel.textContent = msg.nom + ' a quitté la table.';
       else salon.panneauAttente();
       break;
+    case 'tr_direct':
+      if (direct && direct.cle === msg.cle) direct.recevoir(msg.j);
+      else directEnAvance = { cle: msg.cle, j: directEnAvance && directEnAvance.cle === msg.cle ? { ...directEnAvance.j, ...msg.j } : msg.j };
+      break;
     case 'tr_demarree':
+      if (direct) direct.renvoyer();   // retour après une coupure
       quandLibre(() => demarrerScene(msg.joueurs));
       break;
     case 'tr_etat':
@@ -1298,6 +1338,7 @@ function appliquerEtat(etat) {
   }
   if (etat.phase !== 'des') objetEnCours = null;
   if (etat.phase === 'boutique' && nouvellePhase && etat.boutiques && etat.boutiques[MOI]) annoncer('🛒 ' + etat.boutiques[MOI].nom, 'Un petit achat ?', '#ff9ad0', 1.8);
+  suivreDirect(etat);
   if (epreuve(etat)) ouvrirMinijeu(etat);
   else fermerMinijeu();
   if (etat.phase === 'duel_fin' && nouvellePhase) annoncerDuel(etat);
@@ -1349,6 +1390,23 @@ function epreuve(etat) {
   }
   return null;
 }
+// Le direct de la manche en cours : un par mini-jeu (ou duel), même pour qui regarde.
+function suivreDirect(etat) {
+  const duel = etat.phase === 'duel' && etat.duel, m = duel ? etat.duel.jeu : etat.phase === 'minijeu' ? etat.minijeu : null;
+  if (direct && (!m || direct.cle !== m.graine)) { direct.fermer(); direct = null; }
+  if (!m) return;
+  if (!direct) {
+    const participe = i => (duel ? etat.duel.joueurs.includes(i) : !etat.partis[i]);
+    direct = creerDirect({
+      cle: m.graine, jeu: m.id, sens: m.sens, moi: MOI, equipes: m.equipes,
+      joueurs: etat.joueurs.map((nom, i) => ({ i, nom, couleur: couleurCss(i) })).filter(j => participe(j.i)),
+      envoyer: (msg) => salon.envoyerSiLibre(msg),
+    });
+    if (directEnAvance && directEnAvance.cle === m.graine) direct.recevoir(directEnAvance.j);
+    directEnAvance = null;
+  }
+  direct.suivre(etat.partis, i => !!(duel ? etat.duel.faits[etat.duel.joueurs.indexOf(i)] : etat.a_joue[i]));
+}
 function ouvrirMinijeu(etat) {
   const ep = epreuve(etat), m = ep.m;
   const cle = etat.tour + '|' + m.graine;
@@ -1370,6 +1428,7 @@ function ouvrirMinijeu(etat) {
   if (duree < 3) return;
   elCalque.innerHTML = '';
   elCalque.classList.add('ouvert');
+  direct.afficher(elCalque);
   const c = document.createElement('div');
   c.className = 'consignes';
   c.innerHTML = '<h2></h2><p></p><div class="decompte"></div>';
@@ -1429,12 +1488,13 @@ async function lancerModule(m, cle, duree) {
     return;
   }
   if (cleMinijeu !== cle) return;
-  elCalque.innerHTML = '';
+  elCalque.querySelectorAll('.consignes').forEach(c => c.remove());   // la bande des joueurs reste
   const hote = document.createElement('div');
   hote.className = 'jeu';
   elCalque.appendChild(hote);
   let rapporte = false;
-  partieMinijeu = module.jouer({ hote, graine: m.graine, duree, deja: Math.max(0, m.duree - duree), court: etatCourant.phase === 'duel', rapporter: (score, extra) => {
+  if (direct) direct.ecouter();
+  partieMinijeu = module.jouer({ hote, graine: m.graine, duree, deja: Math.max(0, m.duree - duree), court: etatCourant.phase === 'duel', direct: direct && direct.pourLeJeu, rapporter: (score, extra) => {
     if (rapporte) return;
     rapporte = true;
     envoyerScore(cle, score, extra && extra.gorgees);
@@ -1449,11 +1509,13 @@ function envoyerScore(cle, score, gorgees) {
   const msg = { type: ep.type, score: monScore };
   if (gorgees > 0) msg.gorgees = Math.round(gorgees);
   scoreEnAttente = { cle, msg };
+  if (direct) direct.terminer(monScore);
   envoyerIntention(MOI, msg);
   rafraichirPanneau(true);
 }
 function fermerMinijeu() {
   if (partieMinijeu) { const p = partieMinijeu; partieMinijeu = null; try { p.arreter(); } catch (e) { /* déjà fini */ } }
+  if (direct) direct.taire();
   elCalque.classList.remove('ouvert');
   elCalque.innerHTML = '';
 }
@@ -1769,6 +1831,7 @@ function panneauDuel(etat) {
   if (r) p.appendChild(aide(r.gagnant === null ? 'Match nul : rien ne se passe.'
     : '🍺 ' + prenom(r.perdant) + ' boit ' + r.boit + ' et donne ' + (r.capsules ? 'une capsule' : r.pieces + ' pièces') + '.'));
   else if (!d.joueurs.includes(MOI)) p.appendChild(aide('Le perdant boit. Encourage-les !'));
+  if (!r && direct) direct.afficher(p, { avecMoi: true });
 }
 
 function panneauBoutique(etat) {
@@ -1843,6 +1906,7 @@ function panneauMinijeu(etat) {
   else if (!elCalque.classList.contains('ouvert')) {
     p.appendChild(aide('Le mini-jeu a commencé sans toi.'));
   }
+  if (direct) direct.afficher(p, { avecMoi: true });
   const c = document.createElement('div');
   c.className = 'compte';
   p.appendChild(c);
@@ -1971,6 +2035,7 @@ function panneauSpectateur(etat) {
   p.appendChild(aide(etat.joueurs.length < JOUEURS_MAX
     ? 'Tu entres au prochain tour, avec autant de pièces et de capsules que le dernier de la table.'
     : 'La table est complète : tu suis la partie en direct, et tu t’assois à la suivante.'));
+  if (direct) direct.afficher(p, { avecMoi: true });
   const r = rangee();
   r.appendChild(bouton('Quitter le salon', 'sombre', salon.quitter));
   p.appendChild(r);

@@ -1,9 +1,23 @@
-// Bonneteau : une capsule d'or sous un des trois verres retournés. Les verres
+// Bonneteau : une capsule d'or sous un des trois gobelets retournés. Les gobelets
 // se mélangent, de plus en plus vite. Touche le bon ! 5 manches.
+// Quand deux gobelets s'échangent, l'un passe devant et l'autre derrière : on peut les suivre de l'oeil.
 // Score = bonnes réponses × 10 (le mélange est le même pour tout le monde).
-import { aleatoire, creerToile, boucle, bandeau, texteCentre, point, fond, pave, emoji } from './outils.js';
+import { aleatoire, creerToile, boucle, point } from './outils.js';
+import { capsule, decor, entete, etiquette, gobelet, lampe, ombre, poser, rond } from './dessin.js';
 
 const MANCHES = 5;
+
+// Une table de jeu vue d'un peu haut : tapis vert, liseré ivoire, chant de bois épais.
+const table = decor('bonneteau', (ctx, l, h) => {
+  ctx.fillStyle = '#3a1712'; ctx.fillRect(0, 0, l, h);
+  const cx = l / 2, cy = h * 0.52, rx = Math.max(l * 0.62, 300), ry = h * 0.37;
+  const ovale = (kx, ky, dy, c) => { ctx.beginPath(); ctx.ellipse(cx, cy + dy, rx + kx, ry + ky, 0, 0, 7); ctx.fillStyle = c; ctx.fill(); };
+  ombre(ctx, cx, cy + 46, rx * 1.3, ry * 1.2, 0.7);
+  ovale(26, 26, 22, '#4a200c'); ovale(26, 26, 0, '#b8692f'); ovale(17, 17, -2, '#d58a48'); ovale(6, 6, 0, '#6b3214');
+  ovale(0, 0, 0, '#2f8a55');
+  ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(251,243,226,0.75)'; ctx.beginPath(); ctx.ellipse(cx, cy, rx - 26, ry - 26, 0, 0, 7); ctx.stroke();
+  lampe(ctx, l, h, { x: 0.4, y: 0.4, force: 0.36 });
+});
 
 export function jouer({ hote, graine, duree, rapporter }) {
   const rng = aleatoire(graine);
@@ -15,7 +29,8 @@ export function jouer({ hote, graine, duree, rapporter }) {
   const toile = creerToile(hote);
   const { canvas, ctx } = toile;
   let m = 0, etape = 'montre', debut = 0.3, bons = 0, choisi = -1, maintenant = 0, fini = false;
-  // place[k] = position (0..2) du verre k ; capsule sous le verre `depart`.
+  const trouvees = [];
+  // place[k] = position (0..2) du gobelet k ; capsule sous le gobelet `depart`.
   let place = [0, 1, 2], fait = 0;
 
   const finir = () => { if (fini) return; fini = true; etape = 'fin'; rapporter(bons * 10); };
@@ -28,6 +43,7 @@ export function jouer({ hote, graine, duree, rapporter }) {
     const pos = [0, 1, 2].find(q => Math.abs(p.x - xPos(q)) < 50 && Math.abs(p.y - yVerres()) < 80);
     if (pos === undefined) return;
     choisi = place.indexOf(pos);
+    trouvees.push(choisi === manches[m].depart);
     if (choisi === manches[m].depart) bons++;
     etape = 'revele'; debut = maintenant;
   };
@@ -40,6 +56,7 @@ export function jouer({ hote, graine, duree, rapporter }) {
     const M = manches[Math.min(m, MANCHES - 1)];
     // Positions animées pendant le mélange.
     let anim = place.map(p => xPos(p)), leve = 0;
+    const profondeur = [0, 0, 0];   // 1 : passe devant, -1 : passe derrière
     if (etape === 'montre') { leve = Math.min(1, (t - debut) / 0.3) * (t - debut < 1.2 ? 1 : Math.max(0, 1 - (t - debut - 1.2) / 0.3)); if (t - debut > 1.6) { etape = 'melange'; debut = t; } }
     if (etape === 'melange') {
       const k = Math.floor((t - debut) / M.pas);
@@ -48,26 +65,38 @@ export function jouer({ hote, graine, duree, rapporter }) {
       anim = place.map(p => xPos(p));
       if (k >= M.echanges.length) etape = 'choix';
       else {
-        // Les verres en positions a et b s'échangent.
-        const u = (t - debut) / M.pas - k, [a, b] = M.echanges[k];
-        place.forEach((p, v) => { if (p === a || p === b) anim[v] = xPos(p) + (xPos(p === a ? b : a) - xPos(p)) * u; });
+        // Les gobelets en positions a et b s'échangent.
+        const u = (t - debut) / M.pas - k, w = u * u * (3 - 2 * u), [a, b] = M.echanges[k];
+        place.forEach((p, v) => { if (p === a || p === b) anim[v] = xPos(p) + (xPos(p === a ? b : a) - xPos(p)) * w; profondeur[v] = Math.sin(u * Math.PI) * (p === a ? 1 : -1); });
       }
     }
     if (etape === 'revele') { leve = 1; if (t - debut > 1.3) { m++; if (m >= MANCHES) finir(); else { etape = 'montre'; debut = t; place = [0, 1, 2]; fait = 0; } } }
 
-    fond(ctx, l, h, '#2a1a2a', '#0e080e');
-    bandeau(ctx, l, 'Bonneteau · manche ' + Math.min(m + 1, MANCHES) + ' / ' + MANCHES + ' · ' + bons + ' ✓', duree - t, duree);
-    pave(ctx, 0, yVerres() + 50, l, 14, 0, '#6b4423');
-    const y = yVerres();
-    for (let v = 0; v < 3; v++) {
-      const montre = etape === 'montre' || etape === 'revele';
-      if (montre && v === M.depart) emoji(ctx, '🪙', anim[v], y + 32, 34);
-      const dy = montre && (etape === 'montre' || v === choisi || v === M.depart) ? -leve * 60 : 0;
-      ctx.save(); ctx.translate(anim[v], y + dy); ctx.rotate(Math.PI); emoji(ctx, '🥃', 0, 0, 90); ctx.restore();
+    table(ctx, l, h);
+    entete(ctx, l, 'Bonneteau', 'Manche ' + Math.min(m + 1, MANCHES) + ' / ' + MANCHES, duree - t, duree);
+    const y = yVerres(), g = Math.min(96, l * 0.235);
+    const montre = etape === 'montre' || etape === 'revele';
+    // Du plus loin au plus proche : celui qui passe devant est dessiné en dernier.
+    const ordre = [0, 1, 2].sort((a, b) => profondeur[a] - profondeur[b]);
+    for (const v of ordre) {
+      const dy = montre && (etape === 'montre' || v === choisi || v === M.depart) ? -leve * g * 0.95 : 0;
+      const p = profondeur[v], pied = y + g * 0.55 + p * g * 0.42;
+      ombre(ctx, anim[v] + 8, pied - 2, g * 0.8, g * 0.27, dy ? 0.32 : 0.6);
+      if (montre && v === M.depart) poser(ctx, capsule(), anim[v], pied - g * 0.14, { echelle: g / 96 });
+      poser(ctx, gobelet(g), anim[v], pied - g * 0.58 + dy, { echelle: 1 + p * 0.09, angle: etape === 'melange' ? p * 0.05 : 0 });
     }
-    const titre = { montre: 'Regarde bien la capsule…', melange: 'Ça mélange !', choix: 'Où est la capsule ?', revele: choisi === M.depart ? 'Bien vu ! 🎯' : 'Raté !' }[etape];
-    if (titre) texteCentre(ctx, titre, l / 2, h * 0.22, 28, etape === 'revele' ? (choisi === M.depart ? '#9cff4a' : '#ff8a8a') : '#fff4e6');
-    if (fini) texteCentre(ctx, bons + ' / ' + MANCHES + ' trouvées', l / 2, h * 0.22, 36, '#ffc23a');
+    // Les manches : une pastille par manche, dorée si elle est trouvée.
+    for (let k = 0; k < MANCHES; k++) {
+      const px = l / 2 + (k - 2) * 30, py = h * 0.78;
+      rond(ctx, px, py + 1.5, 10, 'rgba(18,6,2,0.45)');
+      rond(ctx, px, py, 10, '#fbf3e2');
+      rond(ctx, px, py, 7.5, k < trouvees.length ? (trouvees[k] ? '#f0b81e' : '#cf3f2c') : '#24563a');
+    }
+    const yt = Math.max(96, h * 0.2);
+    if (fini) etiquette(ctx, bons + ' / ' + MANCHES + ' trouvées', l / 2, yt, { taille: 42 });
+    else if (etape === 'montre') etiquette(ctx, 'Regarde bien la capsule', l / 2, yt);
+    else if (etape === 'choix') etiquette(ctx, 'Où est la capsule ?', l / 2, yt, { taille: 36, fond: '#f0b81e' });
+    else if (etape === 'revele') etiquette(ctx, choisi === M.depart ? 'Bien vu !' : 'Raté !', l / 2, yt, { taille: 40, fond: choisi === M.depart ? '#f0b81e' : '#ff5433' });
   });
   return { arreter() { arreterBoucle(); canvas.removeEventListener('pointerdown', toucher); toile.liberer(); finir(); } };
 }

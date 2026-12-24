@@ -1,6 +1,11 @@
-// Remplis la pinte : appuie pour tirer la bière, relâche pile sur le trait.
+// Remplis la pinte : appuie pour tirer la bière, relâche quand la mousse touche le trait.
 // 3 pintes, chacune sur 100 (écart au trait), 0 si ça déborde.
-import { aleatoire, creerToile, boucle, bandeau, texteCentre } from './outils.js';
+import { aleatoire, creerToile, boucle } from './outils.js';
+import { decor, entete, etiquette, ombre, poser, rond } from './dessin.js';
+import { BEC, FOND_VERRE, mur, pinte as dessinerPinte, tireuse, tuyau } from './dessin1.js';
+
+const COMPTOIR = 0.24;
+const bar = decor('remplis', (ctx, l, h) => mur(ctx, l, h, '#a8322c', h * COMPTOIR));
 
 export function jouer({ hote, graine, duree, court = false, rapporter }) {
   const PINTES = court ? 1 : 3;
@@ -43,35 +48,34 @@ export function jouer({ hote, graine, duree, court = false, rapporter }) {
     if (etape === 'note' && t - debutEtape >= 1.3) { etape = 'pret'; niveau = 0; mousse = 0; }
     if (t >= duree) finir();
 
-    ctx.fillStyle = '#2a1216'; ctx.fillRect(0, 0, l, h);
-    bandeau(ctx, l, 'Remplis la pinte · ' + Math.min(pinte + 1, PINTES) + ' / ' + PINTES, duree - t, duree);
-    // Le verre
-    const vh = Math.min(h * 0.55, 330), vl = vh * 0.55;
-    const x0 = l / 2 - vl / 2, y0 = h * 0.2 + 20;
-    const p = Math.min(pinte, PINTES - 1);
-    const niv = etape === 'pret' ? 0 : Math.min(1.06, niveau);
-    ctx.save();
-    ctx.beginPath();
-    ctx.moveTo(x0, y0); ctx.lineTo(x0 + vl, y0); ctx.lineTo(x0 + vl * 0.9, y0 + vh); ctx.lineTo(x0 + vl * 0.1, y0 + vh); ctx.closePath();
-    ctx.fillStyle = 'rgba(220,240,255,0.08)'; ctx.fill();
-    ctx.clip();
-    const hb = vh * Math.min(1, niv);
-    const g = ctx.createLinearGradient(0, y0 + vh - hb, 0, y0 + vh);
-    g.addColorStop(0, '#f2b134'); g.addColorStop(1, '#c4700e');
-    ctx.fillStyle = g; ctx.fillRect(x0, y0 + vh - hb, vl, hb);
-    if (niv > 0.02) { ctx.fillStyle = '#fff6e0'; ctx.fillRect(x0, y0 + vh - hb - vh * mousse, vl, vh * mousse); }
-    ctx.restore();
-    ctx.strokeStyle = 'rgba(230,245,255,0.7)'; ctx.lineWidth = 4;
-    ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x0 + vl * 0.1, y0 + vh); ctx.lineTo(x0 + vl * 0.9, y0 + vh); ctx.lineTo(x0 + vl, y0); ctx.stroke();
-    // Le trait
-    const yc = y0 + vh * (1 - cibles[p]);
-    ctx.strokeStyle = '#ff3c6a'; ctx.lineWidth = 3; ctx.setLineDash([10, 6]);
-    ctx.beginPath(); ctx.moveTo(x0 - 26, yc); ctx.lineTo(x0 + vl + 26, yc); ctx.stroke(); ctx.setLineDash([]);
-    if (niv > 1) texteCentre(ctx, 'Ça déborde !', l / 2, y0 - 10, 26, '#ff8a8a');
-    const yb = y0 + vh + 40;
-    if (etape === 'pret') texteCentre(ctx, 'Appuie et garde le doigt', l / 2, yb, 20, '#e0c8b4', 600);
-    else if (etape === 'tire') texteCentre(ctx, 'Relâche sur le trait !', l / 2, yb, 20, '#ffc23a', 700);
-    else texteCentre(ctx, notes[notes.length - 1] + ' / 100' + (fini ? '  ·  total ' + notes.reduce((a, b) => a + b, 0) : ''), l / 2, yb, 26, '#ffc23a');
+    bar(ctx, l, h);
+    const p = Math.min(pinte, PINTES - 1), niv = etape === 'pret' ? 0 : Math.min(1, niveau);
+    const pied = h * (1 - COMPTOIR) + 26, vh = Math.min(h * 0.4, 300), vl = vh * 0.66;
+    const utile = vh * (1 - FOND_VERRE), fondVerre = pied - vh * FOND_VERRE, coule = etape === 'tire' && appui;
+    const yBec = pied - vh - 16;
+    // La tireuse descend juste au-dessus du verre ; la bière coule jusqu'au niveau.
+    tuyau(ctx, l / 2, yBec - BEC + 1);
+    poser(ctx, tireuse(coule), l / 2, yBec - BEC + 95);
+    ombre(ctx, l / 2 + 10, pied - 2, vl * 0.8, 20, 0.55);
+    if (coule) {
+      const bas = fondVerre - utile * niv, lg = 11 + Math.sin(t * 40);
+      ctx.fillStyle = '#f0a01c'; ctx.fillRect(l / 2 - lg / 2, yBec, lg, bas - yBec + 4); ctx.fillStyle = '#ffd97a'; ctx.fillRect(l / 2 - lg / 2 + 1.5, yBec, 3, bas - yBec + 4);
+    }
+    dessinerPinte(ctx, l / 2, pied, vl, vh, { niveau: niv, mousse: mousse * 1.6, bulles: t });
+    if (niveau > 1 && etape !== 'pret') {
+      ctx.fillStyle = '#fffaf0';   // la mousse déborde des deux côtés
+      for (const s of [-1, 1]) { ctx.beginPath(); ctx.ellipse(l / 2 + s * vl * 0.49, pied - vh * 0.8, 11, vh * 0.23, 0, 0, 7); ctx.fill(); }
+      for (let k = 0; k < 6; k++) rond(ctx, l / 2 + (k - 2.5) * vl * 0.19, pied - vh - 2, vl * 0.12, '#fffaf0');
+    }
+    // Le trait à viser, avec sa flèche.
+    const yc = fondVerre - utile * cibles[p], g = l / 2 - vl / 2 - 10;
+    for (const [c, ep] of [['#1b1613', 8], ['#ffffff', 4]]) { ctx.strokeStyle = c; ctx.lineWidth = ep; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(g, yc); ctx.lineTo(l / 2 + vl / 2 + 8, yc); ctx.stroke(); }
+    ctx.beginPath(); ctx.moveTo(g + 6, yc); ctx.lineTo(g - 20, yc - 13); ctx.lineTo(g - 20, yc + 13); ctx.closePath(); ctx.fillStyle = '#f0b81e'; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = '#1b1613'; ctx.stroke();
+    entete(ctx, l, 'Remplis la pinte', PINTES > 1 ? Math.min(pinte + (etape === 'note' ? 0 : 1), PINTES) + ' / ' + PINTES : '', duree - t, duree);
+    const yb = h - h * COMPTOIR * 0.4, somme = notes.reduce((a, b) => a + b, 0), derniere = notes[notes.length - 1];
+    if (etape === 'pret') etiquette(ctx, 'Appuie et garde le doigt', l / 2, yb, { sous: 'la mousse doit toucher le trait' });
+    else if (etape === 'tire') etiquette(ctx, 'Relâche sur le trait', l / 2, yb, { fond: '#f0b81e' });
+    else etiquette(ctx, niveau > 1 ? 'Ça déborde : 0' : (derniere || 0) + ' / 100', l / 2, yb, { taille: 40, fond: derniere >= 70 ? '#f0b81e' : undefined, sous: fini && PINTES > 1 ? 'Total : ' + somme + ' / 300' : '' });
   });
   return { arreter() {
     arreterBoucle();
