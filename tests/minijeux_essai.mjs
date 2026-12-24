@@ -3,10 +3,16 @@
 // Usage : node tests/minijeux_essai.mjs
 import assert from 'node:assert/strict';
 
+// Les objets sont des dessins, pas du texte : on lit leur nom (« boisson vin ») là où ils sont posés.
+const noms = new WeakMap(), ranger = Map.prototype.set;
+Map.prototype.set = function (c, v) { if (v && v.toile && v.nom) noms.set(v.toile, v.nom); return ranger.call(this, c, v); };
+let ici = [0, 0], pasImage = 1000 / 60;
+
 let horloge = 0, images = [], ecouteurs = {}, textes = [];
 const L = 390, H = 844;
 const ctx = new Proxy({}, {
   get: (o, k) => k in o ? o[k] : k === 'measureText' ? () => ({ width: 100 }) : k === 'createLinearGradient' || k === 'createRadialGradient' ? () => ({ addColorStop() {} })
+    : k === 'translate' ? (x, y) => { ici = [x, y]; } : k === 'drawImage' ? t => { if (noms.has(t)) textes.push({ t: noms.get(t), x: ici[0], y: ici[1] }); }
     : k === 'fillText' ? (t, x, y) => textes.push({ t, x, y }) : k === 'canvas' ? { clientWidth: L } : () => {},
   set: (o, k, v) => { o[k] = v; return true; },
 });
@@ -27,7 +33,7 @@ async function partie(id, duree, graine, joueur, deja = 0) {
   const jeu = jouer({ hote: { appendChild() {}, getBoundingClientRect: rect }, graine, duree, deja, rapporter: s => { score = s; } });
   const taper = (x, y) => ecouteurs.pointerdown({ preventDefault() {}, clientX: x, clientY: y });
   while (score === null && horloge < (duree + 2) * 1000) {
-    horloge += 1000 / 60;
+    horloge += pasImage;
     textes = [];
     images.splice(0).forEach(f => f(horloge));
     joueur(horloge / 1000, textes, taper);
@@ -46,7 +52,7 @@ const chercheur = (rythme, erreurs) => () => {
   return (t, tx, taper) => {
     const k = tx.findIndex(x => x.t === 'Le client veut :');
     if (t < prochain || k < 0) return;
-    const cible = tx[k + 1].t, grille = tx.slice(k + 2);
+    const cible = tx[k + 1].t, grille = tx.slice(k + 2).filter(x => x.t.startsWith('boisson '));
     if (!grille.length) return;
     const bon = ratees >= erreurs, z = grille.find(x => (x.t === cible) === bon);
     taper(z.x, z.y);
@@ -132,6 +138,39 @@ let rythme = [];
   const tetu = await partie('patron', 36, 3, (t, tx, taper) => { if (!appuye || tx.some(x => x.t === 'Garde le doigt appuyé')) { appuye = true; taper(200, 600); } });
   console.log('Le Patron : voleur qui ne lâche jamais', tetu);
   assert(tetu < 100);
+}
+
+// --- Le Bon Compte : deux verres du même comptoir ne se recouvrent jamais, même sur un petit écran.
+{
+  let serre = 999;
+  const regard = () => (t, tx) => {
+    const v = tx.filter(x => x.t.startsWith('boisson ') && x.y > 250);
+    if (t < 10) v.forEach((a, i) => v.slice(i + 1).forEach(b => { if (Math.abs(a.y - b.y) < 5) serre = Math.min(serre, Math.abs(a.x - b.x) / L); }));
+  };
+  await jouerTout('bon_compte', 26, regard);
+  console.log('Bon Compte : écart minimal entre deux verres', Math.round(serre * 360), 'px sur 360');
+  assert(serre * 360 > 50 && serre < 1);
+}
+
+// --- Tire-Bouchon : tourner débouche ; frotter de gauche à droite à travers la bouteille, ou faire des allers-retours, non.
+const doigt = (ou) => () => (t, tx, taper) => { const [x, y] = ou(t); taper(L / 2 + x, H / 2 + y); };
+{
+  const tour = await jouerTout('tire_bouchon', 30, doigt(t => [120 * Math.cos(t * 12), 120 * Math.sin(t * 12)]));
+  const frotte = await jouerTout('tire_bouchon', 30, doigt(t => [150 * Math.sin(t * 25), 10]));
+  const retour = await jouerTout('tire_bouchon', 30, doigt(t => [120 * Math.cos(Math.sin(t * 12)), 120 * Math.sin(Math.sin(t * 12))]));
+  console.log('Tire-Bouchon : en tournant', moyenne(tour), '· en frottant', moyenne(frotte), '· en allers-retours', moyenne(retour));
+  assert(Math.max(...tour) < 15000 && Math.min(...frotte, ...retour) >= 45000);
+}
+
+// --- Attrape-Glaçons : un téléphone lent (10 images par seconde) attrape autant qu'un rapide.
+{
+  const fixe = () => (t, tx, taper) => taper(L / 2, H - 80);
+  const rapide = await jouerTout('attrape_glacons', 20, fixe);
+  pasImage = 100;
+  const lent = await jouerTout('attrape_glacons', 20, fixe);
+  pasImage = 1000 / 60;
+  console.log('Attrape-Glaçons : 60 images/s', moyenne(rapide), '· 10 images/s', moyenne(lent));
+  assert(Math.abs(moyenne(rapide) - moyenne(lent)) < 1);
 }
 console.log('OK');
 

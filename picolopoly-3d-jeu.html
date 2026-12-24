@@ -4013,8 +4013,8 @@ function panneauFin(e) {
   const r = rangee();
   // La relance pouvait seulement rejouer la même difficulté : le créateur
   // la choisit ici, comme en salle d'attente.
-  if (salon.createur) p.append(rangeeDifficulte(() => panneauFin(e)), rangeeDuree(() => panneauFin(e)));
-  if (salon.createur) r.appendChild(bouton('Relancer une partie', '', () => envoyer({ type: 'pp_demarrer', difficulte: difficulteChoisie, duree: dureeChoisie })));
+  if (salon.peutRelancer(e.partis)) p.append(rangeeDifficulte(() => panneauFin(e)), rangeeDuree(() => panneauFin(e)));
+  if (salon.peutRelancer(e.partis)) r.appendChild(bouton('Relancer une partie', '', () => envoyer({ type: 'pp_demarrer', difficulte: difficulteChoisie, duree: dureeChoisie })));
   else p.appendChild(aide('Le créateur du salon peut relancer une partie.'));
   r.appendChild(bouton('Quitter', 'clair', salon.quitter));
   r.appendChild(bouton('🎲 Tous les jeux', 'clair', () => { salon.oublier(); location.href = 'index.html'; }));

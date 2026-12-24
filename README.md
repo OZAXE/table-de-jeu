@@ -40,7 +40,7 @@ Le serveur multijoueur est le dépôt `kinito-serveur` (son README décrit tous 
 - Voir les autres pendant un mini-jeu ou un duel de La Tournée : `commun/minijeux/direct.js` (bande des joueurs en haut, 48 px retirés au mini-jeu).
   Le score est lu dans le `detail` passé à `entete` : garder « N points » ou « N / M », et n'y mettre aucune réponse. Un jeu à plusieurs reçoit `direct` dans `jouer`.
 - Mini-jeux de La Tournée : `node tests/minijeux_essai.mjs` les fait jouer par des joueurs simulés (ne rien faire ou taper partout ne doit pas payer).
-  Leurs dessins (objets, décors, étiquettes) sont dans `commun/minijeux/dessin.js`, l'équivalent 2D de `da/patte.js` : chaque objet y est peint une fois puis recopié. `dessin1.js` : la pinte vue de côté, le mur du bar, la tireuse, le tonneau.
+  Leurs dessins (objets, décors, étiquettes) sont dans `commun/minijeux/dessin.js`, l'équivalent 2D de `da/patte.js` : chaque objet y est peint une fois puis recopié. `dessin1.js` : la pinte vue de côté, le mur du bar, la tireuse, le tonneau. `dessin2.js` et `dessin3.js` : les objets des autres jeux.
 - Décors 3D partagés dans `commun/` (`decors3d.js`, `manoir3d.js`). La Tournée pose chaque plateau dans un monde 3D
   (`commun/mondes3d.js` : port ensoleillé, ville de nuit, caves volcaniques) qui remplace la table pendant la partie.
   Une fois construit, le monde est regroupé en quelques dizaines d'ordres de dessin (`commun/fusion3d.js`) : tout objet
@@ -55,7 +55,7 @@ Signal « à toi » : `Soiree.sonnerTour()` joue deux notes et fait vibrer (Pico
 tant que l'écran n'a pas été touché, et Safari n'a pas de vibreur : toujours l'accompagner d'une annonce à l'écran.
 Chargé par l'accueil et par chaque page de jeu : prénom saisi une seule fois (`shield.nom`),
 code de soirée commun à tous les jeux (`shield.soiree`). Quand le serveur annonce `salon_jeu`,
-chaque page ouvre le nouveau jeu.
+chaque page ouvre le nouveau jeu. Un téléphone coupé à ce moment-là l'apprend à son retour (`suivreGroupe`, dans `soiree.js`).
 Une page de jeu doit appeler `Soiree.memoriser`, `Soiree.traiterMessage`,
 `Soiree.verifierJeuEnCours` et passer son bouton de lancement par `Soiree.lancer`
 (`commun/salon.js` s'en charge ; « Rejouer » reste à la page).
@@ -67,7 +67,8 @@ vérification échoue (réseau), il envoie sans ce drapeau et le serveur refuse 
 Chaque page doit donc transmettre les options de `Soiree.lancer` à son message de démarrage.
 
 « Changer de jeu » (`commun/changer.js`, posé par `soiree.js` sous ou à côté de « Règles ») : la liste des jeux qui vont au nombre
-de présents (`jeux` de `/soiree/{code}`). Choisir ouvre la salle d'attente du jeu (`&changer=1` : pas de « Ta table joue à… »).
+de présents (`jeux` de `/soiree/{code}`). Choisir ouvre la salle d'attente du jeu (`&changer=1` : pas de « Ta table joue à… »,
+mais au bout de 20 s, si personne n'a rien lancé, un rappel que la partie continue, avec « Y retourner »).
 « Faire voter la table » dans la même feuille : trois jeux tirés par le serveur (`vote.py`), un vote par téléphone, la salle d'attente du gagnant
 s'ouvre chez tous. La page donne son envoi par `Soiree.envoyerTable`.
 `Soiree.suivreAbsents(element)` : dans la salle d'attente, qui est dans la soirée sans être à table.
@@ -84,6 +85,8 @@ Panneau et textes communs à BeerBattle et Cal 12 ; les règles sont dans `paris
 ## Le salon, commun aux jeux 3D (`commun/salon.js` et `commun/lien.js`)
 - `commun/lien.js` : la connexion seule (battement, reconnexion, resynchronisation), sans affichage.
   Test instantané : `node tests/lien_essai.mjs`, à lancer après toute modification.
+  Une connexion bloquée est relancée après 20 s ; après l'abandon, le retour du réseau ou de l'écran relance tout seul.
+  Remplacé par un autre onglet (4002) ou table complète (4005) : la page le dit et n'insiste pas.
 - `commun/salon.js` : écran d'accueil, code de salon, salle d'attente, place gardée, « Déconnecté »,
   QR des règles. Une page appelle `creerSalon({...})` (options expliquées en tête du fichier) puis
   `salon.demarrer()`. Une correction s'y fait UNE fois pour tous les jeux.
