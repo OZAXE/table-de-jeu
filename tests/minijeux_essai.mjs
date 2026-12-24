@@ -134,3 +134,29 @@ let rythme = [];
   assert(tetu < 100);
 }
 console.log('OK');
+
+// --- Le direct : ce que les autres lisent, et un réseau bouché qui ne retient ni n'empile rien.
+{
+  const { creerDirect, ecrireScore, lireScore, vuEntete } = await import('../commun/minijeux/direct.js');
+  for (const [texte, attendu] of [['12 points', { v: 12 }], ['-3 points', { v: -3 }], ['1 tape', { v: 1 }], ['Manche 2 / 5', { n: 2, m: 5 }],
+    ["L'Addition · 5 ✓ · 2 ✗", { v: 3 }], ['Cacahuètes · 4 pts · lancer 2/6', { v: 4 }], ['Paires · 3 / 8 · 1 erreur', { n: 3, m: 8 }],
+    ['Saute-Tabouret · 7 · ❤️', { v: 7 }], ['Le Bon Compte', null], ['', null], [undefined, null]]) assert.deepEqual(lireScore(texte), attendu, String(texte));
+  assert.deepEqual([ecrireScore({ v: 32400 }, 'petit', 'paires'), ecrireScore({ v: 312 }, 'petit', 'degaine'), ecrireScore({ v: 2 }, 'petit', 'bon_compte'), ecrireScore({ n: 2, m: 5 }, 'grand')],
+    ['32,4 s', '312 ms', 'écart 2', '2/5']);
+  const partis = [], vus = [];
+  let libre = false;
+  const d = creerDirect({ cle: 1, moi: 0, sens: 'grand', joueurs: [], envoyer: m => { if (libre) partis.push(JSON.parse(JSON.stringify(m))); return libre; } });
+  const attendre = ms => new Promise(r => setTimeout(r, ms));
+  d.ecouter();
+  d.pourLeJeu.sur((i, o) => vus.push([i, o.n]));
+  for (let k = 0; k <= 50; k++) vuEntete(k + ' points');
+  d.pourLeJeu.envoyer({ n: 1 }); d.pourLeJeu.envoyer({ n: 2 }, true);
+  await attendre(150); libre = true; await attendre(600);
+  assert.deepEqual(partis, [{ type: 'tr_direct', cle: 1, b: { v: 50 }, o: { n: 2 } }], 'seul le dernier état part');
+  d.recevoir({ 1: { o: { n: 7 } }, 0: { o: { n: 9 } } }); d.recevoir({ 1: { b: { v: 1 }, o: { n: 7 } } });
+  assert.deepEqual(vus, [[1, 7]], 'prévenu une fois, jamais de mes propres messages');
+  d.terminer(50); vuEntete('60 points'); await attendre(350);
+  assert.equal(partis.length, 1, 'plus rien après le score');
+  d.fermer();
+  console.log('Direct : OK');
+}

@@ -44,6 +44,13 @@ export function creerLien(o) {
     try { ws.send(texte); return true; } catch (e) { return false; /* elle se fermera */ }
   }
 
+  // Pour ce qui peut se perdre (le direct des mini-jeux) : rien ne part si le réseau n'a pas
+  // encore avalé les messages précédents, pour ne pas faire la queue devant une vraie action.
+  function envoyerSiLibre(msg) {
+    if (!estOuvert() || ws.bufferedAmount > 1000) return false;
+    return envoyerTexte(JSON.stringify(msg));
+  }
+
   function annulerEssai() {
     clearTimeout(minuteur);
     minuteur = null;
@@ -118,6 +125,7 @@ export function creerLien(o) {
     connecter,
     reprendre,
     envoyer(msg) { return envoyerTexte(JSON.stringify(msg)); },
+    envoyerSiLibre,
     // Ne plus se reconnecter tout seul, sans fermer la connexion.
     arreter() { actif = false; annulerEssai(); },
     fermer() {
