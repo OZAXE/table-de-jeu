@@ -1118,9 +1118,10 @@ function ecranFin() {
     });
     vue.append(albums);
   }
+  const { mode, vitesse, source } = etat;      // lus maintenant : Soiree.lancer interroge d'abord le serveur, qui a pu oublier la partie
   vue.append(el('div', { class: 'commandes' },
-    el('button', { class: 'principal', text: 'Rejouer', onclick: () => Soiree.lancer(JEU, o => envoyer({ type: 'td_demarrer', mode: etat.mode,
-      vitesse: etat.vitesse, source: etat.source, etapes: reglages.etapes, ...o })) }),
+    el('button', { class: 'principal', text: 'Rejouer', onclick: () => Soiree.lancer(JEU, o => envoyer({ type: 'td_demarrer', mode,
+      vitesse, source, etapes: reglages.etapes, ...o })) }),
     el('button', { text: 'Tous les jeux', onclick: () => { location.href = 'index.html'; } })));
 }
 
