@@ -1299,7 +1299,12 @@ function appliquerEtat(etat) {
   placerGobelet(etat.joueur_courant);
   // Pendant MON annonce, un état (arrivée d'un joueur...) ne doit pas faire
   // disparaître mes dés : « Regarder les dés » montrerait un gobelet vide.
-  if (!(etat.phase === 'annonce' && etat.joueur_courant === MOI)) montrerDes(false);
+  if (!(etat.phase === 'annonce' && etat.joueur_courant === MOI)) {
+    montrerDes(false);
+    // Mon tour a passé pendant que je regardais les dés : sans bouton pour en sortir,
+    // la caméra restait dans le gobelet.
+    if (regardeDedans) vueTable();
+  }
   if (etat.phase !== 'resultat') resultatCompte = null;
 
   if (etat.message) elMessage.textContent = etat.message;
