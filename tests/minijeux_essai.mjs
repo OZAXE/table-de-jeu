@@ -6,8 +6,8 @@ import assert from 'node:assert/strict';
 let horloge = 0, images = [], ecouteurs = {}, textes = [];
 const L = 390, H = 844;
 const ctx = new Proxy({}, {
-  get: (o, k) => k in o ? o[k] : k === 'createLinearGradient' ? () => ({ addColorStop() {} })
-    : k === 'fillText' ? (t, x, y) => textes.push({ t, x, y }) : () => {},
+  get: (o, k) => k in o ? o[k] : k === 'measureText' ? () => ({ width: 100 }) : k === 'createLinearGradient' || k === 'createRadialGradient' ? () => ({ addColorStop() {} })
+    : k === 'fillText' ? (t, x, y) => textes.push({ t, x, y }) : k === 'canvas' ? { clientWidth: L } : () => {},
   set: (o, k, v) => { o[k] = v; return true; },
 });
 const rect = () => ({ left: 0, top: 0, width: L, height: H });
@@ -104,5 +104,12 @@ let rythme = [];
   console.log('Bon Tempo : maximum', moyenne(maxi), '· en rythme', moyenne(bon), '· en martelant', moyenne(martele));
   assert(moyenne(bon) > 0.9 * moyenne(maxi));
   assert(Math.max(...martele) < 0.1 * moyenne(maxi));
+}
+
+// --- Sol glissant : sans bouger, le plateau tombe avant la fin ; le score tient sous le plafond du serveur (600).
+{
+  const inactif = await jouerTout('sol_glissant', 25, rien);
+  console.log('Sol glissant : rien', moyenne(inactif), 'au mieux', Math.max(...inactif));
+  assert(Math.max(...inactif) < 350);
 }
 console.log('OK');
