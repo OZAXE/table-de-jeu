@@ -70,6 +70,18 @@
       else localStorage.setItem(cle, JSON.stringify(valeur));
     } catch (e) { /* tant pis */ }
   }
+  // Une question au serveur, 8 s au plus : sur un Wi-Fi sans Internet, la réponse n'arrive jamais
+  // et « Démarrer » ou « Rejoindre » ne faisaient plus rien. Refus du serveur (trop de demandes) : erreur aussi.
+  async function lireVite(adresse) {
+    const abandon = new AbortController();
+    const delai = setTimeout(() => abandon.abort(), 8000);
+    try {
+      const rep = await fetch(adresse, { signal: abandon.signal });
+      if (!rep.ok) throw new Error('réponse ' + rep.status);
+      return await rep.json();
+    } finally { clearTimeout(delai); }
+  }
+
   // Le prénom voyage dans l'adresse de connexion : une barre « / » ou un prénom fait
   // seulement de points n'y passe pas. On coupe par caractères entiers : un emoji
   // coupé en deux rendait l'adresse illisible.
@@ -319,7 +331,20 @@
   // reconnecte à un salon vide : la page gardait l'ancien plateau, figé, sans
   // rien dire. « ton_index » donne le jeu de la table (null : plus aucun).
   let partieVue = false, partiePerdue = null;
+  // Le jeu de la table au dernier message. S'il change sans que « salon_jeu » soit arrivé
+  // (téléphone coupé à ce moment-là), on suit quand même le groupe : la page restait
+  // sinon sur l'ancienne partie, figée sur « Au tour de… », sans rien dire.
+  let jeuTable;
   function suivrePartie(msg, jeuPage) {
+    if ((msg.type === 'ton_index' || msg.type === 'salon_jeu') && msg.jeu !== undefined) {
+      const avant = jeuTable;
+      jeuTable = msg.jeu;
+      if (msg.type === 'ton_index' && avant !== undefined && msg.jeu && msg.jeu !== avant && msg.jeu !== jeuPage) {
+        clearTimeout(partiePerdue);
+        suivreGroupe(msg.jeu);
+        return;
+      }
+    }
     if ((msg.type === 'ton_index' || msg.type === 'salon_jeu') && msg.jeu) {
       partieVue = msg.jeu === jeuPage;
       clearTimeout(partiePerdue);
@@ -328,11 +353,20 @@
       // Un court délai : quand un autre jeu remplace celui-ci, le serveur
       // passe aussi par une table sans jeu, juste avant d'annoncer le nouveau.
       partiePerdue = setTimeout(() => {
-        const s = Soiree.actuelle();
+        const s = ici();
         afficherBandeau('La partie n’existe plus (le serveur a redémarré). Retour en salle d’attente…');
-        setTimeout(() => { location.href = Soiree.lienJeu(jeuPage, s && s.table); }, 3000);
+        partiePerdue = setTimeout(() => { location.href = Soiree.lienJeu(jeuPage, s && s.table); }, 3000);
       }, 1500);
     }
+  }
+
+  // Le groupe a changé de jeu : on ouvre sa page.
+  let depart = null;
+  function suivreGroupe(jeu, titre, page) {
+    if (depart) clearTimeout(depart);
+    const s = ici();
+    afficherBandeau('Le groupe passe à ' + (titre || (JEUX[jeu] || {}).titre || 'un autre jeu') + '…');
+    depart = setTimeout(() => { location.href = Soiree.lienJeu(page || jeu, s && s.table); }, 1200);
   }
 
   // Kinito, Buckshot, BeerBattle : un joueur qui ne fait rien pendant 90 s perd
@@ -450,8 +484,32 @@
   // pu rater l'annonce « salon_jeu » (connexion restée ouverte mais muette),
   // et la page croirait encore jouer à l'ancien jeu.
   let jeuDeLaPage = null;
+  // La table de cette page. Celle en mémoire du téléphone peut changer dans un autre onglet
+  // (autre table, soirée quittée) : une page de jeu ne s'y fie pas.
+  let tablePage = null;
+  const ici = () => (jeuDeLaPage && tablePage) || Soiree.actuelle();
+  let absentsLus = 0;            // dernière lecture de Soiree.suivreAbsents
   let texteAbsents = '';         // dernière liste de Soiree.suivreAbsents, gardée quand la salle d'attente se redessine
   let questionPosee = false;     // « Remplacer la partie ? » déjà à l'écran
+  let jeuConnu = null;           // le jeu de la table quand on est venu par « Changer de jeu »
+  // Parti choisir un autre jeu sans que personne le lance : sa partie continue sans lui. On le lui
+  // rappelle une fois, un peu plus tard (sinon chacun attend dans une salle différente).
+  let rappel = null;
+  function rappelerPartie(jeuPage) {
+    clearTimeout(rappel);
+    rappel = setTimeout(async () => {
+      const s = ici();
+      if (!s || depart) return;
+      try {
+        const info = await Soiree.info(s.table, s.serveur);
+        if (depart || !info.existe || info.fini || info.jeu !== jeuConnu || info.jeu === jeuPage) return;
+        afficherBandeau('La partie de ' + JEUX[info.jeu].titre + ' continue à ta table.', [
+          ['Y retourner', () => { location.href = Soiree.lienJeu(info.jeu, s.table); }],
+          ['Rester ici', cacherBandeau, true],
+        ]);
+      } catch (e) { /* serveur injoignable : rien à dire */ }
+    }, 20000);
+  }
 
   const Soiree = {
     JEUX,
@@ -484,12 +542,14 @@
     estTable(code) { return /^[A-Z]{4}(-[2-9])?$/.test(String(code || '')); },
     soireeDe(code) { return String(code || '').split('-')[0]; },
     numeroTable(code) { const n = String(code || '').split('-')[1]; return n ? Number(n) : 1; },
+    // Dans une page de jeu : la table où elle est connectée. Ailleurs : la soirée en cours.
+    ici,
     // Appelé à chaque connexion d'une page de jeu, et par l'accueil.
     memoriser(code, serveur) {
       code = String(code || '').toUpperCase();
       if (!Soiree.estTable(code)) return;
-      ecrire(CLE_SOIREE, { code: Soiree.soireeDe(code), table: code,
-        serveur: SERVEURS[serveur] ? serveur : 'render', vu: Date.now() });
+      tablePage = { code: Soiree.soireeDe(code), table: code, serveur: SERVEURS[serveur] ? serveur : 'render', vu: Date.now() };
+      ecrire(CLE_SOIREE, tablePage);
     },
     oublier() { ecrire(CLE_SOIREE, null); },
 
@@ -556,15 +616,13 @@
       try { fetch(Soiree.http(serveur) + '/', { cache: 'no-store' }).catch(() => {}); } catch (e) { /* tant pis */ }
     },
     async info(code, serveur) {
-      const rep = await fetch(Soiree.http(serveur) + '/salon/' + encodeURIComponent(code));
-      return rep.json();
+      return lireVite(Soiree.http(serveur) + '/salon/' + encodeURIComponent(code));
     },
     // nom : se compter présent dans la soirée (la liste « Dans la soirée » de l'accueil)
     // table : la sienne, pour qu'on puisse le rejoindre depuis la liste des présents
     async infoSoiree(code, serveur, nom, table) {
-      const rep = await fetch(Soiree.http(serveur) + '/soiree/' + encodeURIComponent(code) +
+      return lireVite(Soiree.http(serveur) + '/soiree/' + encodeURIComponent(code) +
         (nom ? '?nom=' + encodeURIComponent(nom) + (table ? '&table=' + encodeURIComponent(table) : '') : ''));
-      return rep.json();
     },
     // L'hôte d'un jeu en parallèle est-il parti de la soirée (ni table, ni page, ni accueil) ?
     async hoteAbsent(hote, code, serveur) {
@@ -580,13 +638,18 @@
     // Salle d'attente : qui est dans la soirée sans être assis à une table. L'élément se remplit
     // seul, et se met à jour tant qu'il est affiché.
     suivreAbsents(element) {
-      const s = Soiree.actuelle();
+      const s = ici();
       if (!s) return element;
       element.textContent = texteAbsents;
       element.style.display = texteAbsents ? '' : 'none';
       const lire = async () => {
         if (!element.isConnected) return;
+        // La salle d'attente se redessine à chaque arrivée : à vingt, ces lectures
+        // dépassaient ce que le serveur accepte d'un même Wi-Fi.
+        const attente = absentsLus + 4000 - Date.now();
+        if (attente > 0) { setTimeout(lire, attente); return; }
         if (!document.hidden) {
+          absentsLus = Date.now();
           try {
             const info = await Soiree.infoSoiree(s.code, s.serveur);
             const noms = Soiree.pasATable(info).map((x) => x.nom);
@@ -621,7 +684,7 @@
     traiterMessage(msg, jeuPage) {
       jeuDeLaPage = jeuPage;
       if (!msg || typeof msg.type !== 'string') return false;
-      const s = Soiree.actuelle();
+      const s = ici();
       if (msg.type === 'table_resultat') { animerResultat(msg); return true; }
       suivrePartie(msg, jeuPage);
       if (suivreInactif(msg)) return true;
@@ -633,10 +696,8 @@
         return true;
       }
       if (msg.type === 'salon_jeu') {
-        if (msg.jeu === jeuPage) { cacherBandeau(); return true; }
-        const titre = msg.titre || (JEUX[msg.jeu] || {}).titre || 'un autre jeu';
-        afficherBandeau('Le groupe passe à ' + titre + '…');
-        setTimeout(() => { location.href = Soiree.lienJeu(msg.page || msg.jeu, s && s.table); }, 1200);
+        if (msg.jeu === jeuPage) { clearTimeout(depart); cacherBandeau(); return true; }
+        suivreGroupe(msg.jeu, msg.titre, msg.page);
         return true;
       }
       if (msg.type === 'salon_retour') {
@@ -656,13 +717,22 @@
       Soiree.ongletsParalleles();
       Soiree.modeTest(jeuPage);
       chargerChanger();
-      const s = Soiree.actuelle();
+      const s = ici();
       if (!s) return;
+      // Venu par « Changer de jeu » : il sait très bien à quoi joue sa table, tant qu'elle n'en change pas.
+      // Le repère quitte l'adresse : il ne vaut que pour cette arrivée (ni retour arrière, ni rechargement).
+      const parametres = new URLSearchParams(location.search);
+      const arrivee = parametres.has('changer');
+      if (arrivee) {
+        parametres.delete('changer');
+        history.replaceState(null, '', location.pathname + '?' + parametres);
+      }
       try {
         const info = await Soiree.info(s.table, s.serveur);
+        if (arrivee) jeuConnu = info.jeu;
+        if (depart) return;           // déjà en route vers le nouveau jeu
         if (info.existe && info.jeu && info.jeu !== jeuPage && JEUX[info.jeu]) {
-          // Venu par « Changer de jeu » : il sait très bien à quoi joue sa table.
-          if (new URLSearchParams(location.search).has('changer')) { cacherBandeau(); return; }
+          if (info.jeu === jeuConnu) { cacherBandeau(); if (!info.fini) rappelerPartie(jeuPage); return; }
           const j = JEUX[info.jeu];
           const ou = Soiree.numeroTable(s.table) > 1 ? ' (table ' + Soiree.numeroTable(s.table) + ')' : '';
           afficherBandeau(j.icone + ' Ta table joue à ' + j.titre + ou + '.', [
@@ -681,7 +751,7 @@
     // refuse de remplacer une partie pas finie. Ainsi, une page qui rame et
     // n'arrive pas à vérifier ce qui tourne ne casse plus la partie des autres.
     async lancer(jeuPage, envoyer) {
-      const s = Soiree.actuelle();
+      const s = ici();
       let options = {};
       if (s) {
         try {
@@ -734,7 +804,7 @@
   const calques = {};
   function boutonParallele(cle) {
     const p = PARALLELES[cle];
-    if (document.getElementById('onglet-' + cle) || !Soiree.actuelle()) return;
+    if (document.getElementById('onglet-' + cle) || !ici()) return;
     const b = document.createElement('button');
     b.id = 'onglet-' + cle;
     b.type = 'button';
@@ -878,7 +948,7 @@
 
   let suiviParalleles = null;
   async function majOngletsParalleles() {
-    const s = Soiree.actuelle();
+    const s = ici();
     let couches = [], finies = {};
     if (s) {
       try {
@@ -1036,7 +1106,7 @@
   Soiree.modeTest = function (jeuPage) {
     if (window.top !== window || !estPseudoTest(Soiree.nom())) return;
     if (!JEUX[jeuPage]) return;
-    const s = Soiree.actuelle();
+    const s = ici();
     if (!s) return;
     if (test) return;       // déjà en place (reconnexion de la page)
     test = { jeu: jeuPage, table: s.table, serveur: s.serveur, ouvert: false, demandes: 0 };

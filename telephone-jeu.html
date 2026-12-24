@@ -324,6 +324,8 @@ function joue() { return etat && MOI !== null && MOI < etat.joueurs.length; }
 // Celui qui regarde vote aussi pendant la révélation (le serveur ne l'attend pas).
 function peutVoter() { return etat && MOI !== null; }
 function suisHote() { return etat && etat.hote === MOI; }
+// L'hôte ou le meneur ne touche plus à rien : au bout d'un moment, le serveur donne la main à tous.
+function jePrendsLeRelais() { return !!(etat && etat.relais && joue()); }
 function lireLocal(cle, defaut) { try { return JSON.parse(localStorage.getItem(cle)) ?? defaut; } catch (e) { return defaut; } }
 function ecrireLocal(cle, v) { try { localStorage.setItem(cle, JSON.stringify(v)); } catch (e) { /* tant pis */ } }
 
@@ -431,7 +433,7 @@ function zoneDessin() {
   const toile = el('canvas', { class: 'toile', 'aria-label': 'Zone de dessin' });
   const encre = el('span');
   travail.toile = toile;
-  let enCours = null;
+  let enCours = null, doigt = null;
 
   const point = ev => {
     const b = toile.getBoundingClientRect();
@@ -447,11 +449,13 @@ function zoneDessin() {
   toile.addEventListener('pointerdown', ev => {
     if (travail.envoye) return;
     ev.preventDefault();
+    if (enCours) return;      // un deuxième doigt (ou la paume) tirait un trait jusqu'à lui
     if (travail.traits.length >= r.traits_max || totalPoints(travail.traits) >= r.points_max) {
       toast('Plus d’encre : annule un trait ou valide ton dessin.');
       return;
     }
     toile.setPointerCapture(ev.pointerId);
+    doigt = ev.pointerId;
     enCours = { c: travail.gomme ? r.couleurs : travail.couleur, e: travail.epaisseur, pts: [point(ev)] };
     travail.traits.push(enCours);
     travail.efface = null;
@@ -459,7 +463,7 @@ function zoneDessin() {
     peindre(toile, travail.traits);
   });
   toile.addEventListener('pointermove', ev => {
-    if (!enCours) return;
+    if (!enCours || ev.pointerId !== doigt) return;
     ev.preventDefault();
     const evs = ev.getCoalescedEvents ? ev.getCoalescedEvents() : [ev];
     for (const e of (evs.length ? evs : [ev])) {
@@ -470,7 +474,7 @@ function zoneDessin() {
     }
     peindre(toile, travail.traits);
   });
-  const fin = () => { if (enCours) { enCours = null; majEncre(); } };
+  const fin = ev => { if (enCours && ev.pointerId === doigt) { enCours = null; majEncre(); } };
   toile.addEventListener('pointerup', fin);
   toile.addEventListener('pointercancel', fin);
   toile.addEventListener('lostpointercapture', fin);
@@ -649,10 +653,10 @@ function cleEcran() {
     const envoye = (travail && travail.etape === etat.etape && travail.envoye) || (joue() && etat.prets && etat.prets[MOI]);
     return `etape:${etat.etape}:${envoye ? 'attente:' + etat.prets.join() : 'travail:' + (tache && tache.etape) + (enVision() ? ':vision' : '')}:${joue()}`;
   }
-  if (p === 'pret') return 'pret:' + etat.hote;
+  if (p === 'pret') return 'pret:' + etat.hote + ':' + !!etat.relais;
   if (p === 'revelation' || p === 'resultat_album') {
     const r = etat.revelation;
-    return `${p}:${r.album}:${r.montre}:${r.auto}:${etat.hote}:${r.meneur}`;
+    return `${p}:${r.album}:${r.montre}:${r.auto}:${etat.hote}:${r.meneur}:${!!etat.relais}`;
   }
   if (p === 'vote_final') return `vote_final:${!!galerie}:${JSON.stringify(monVote)}:${etat.a_vote.join()}`;
   if (p === 'fin') return 'fin:' + !!galerie + ':' + etat.version;
@@ -883,8 +887,9 @@ function ecranPret() {
   const c = el('div', { class: 'carte attente' },
     el('div', { class: 'gros', text: '📚' }),
     el('h2', { text: 'Tous les albums sont prêts' }));
-  if (suisHote()) {
-    c.append(el('p', { class: 'doux', text: 'Rassemblez-vous : chacun fera défiler son album et le lira à voix haute.' }),
+  if (suisHote() || jePrendsLeRelais()) {
+    c.append(el('p', { class: 'doux', text: suisHote() ? 'Rassemblez-vous : chacun fera défiler son album et le lira à voix haute.'
+      : `${nomJ(etat.hote)} tarde : tu peux lancer la révélation à sa place.` }),
       el('div', { class: 'ligne' },
         el('button', { class: 'principal large', text: 'Lancer la révélation', onclick: () => envoyer({ type: 'td_reveler' }) })),
       el('div', { class: 'ligne' },
@@ -956,7 +961,7 @@ function ecranRevelation() {
   const pied = el('div', { class: 'pied' });
   // Chacun fait défiler son album ; l'hôte peut prendre le relais.
   const meneur = r.meneur === undefined ? etat.hote : r.meneur;
-  if (meneur === MOI || suisHote()) {
+  if (meneur === MOI || suisHote() || jePrendsLeRelais()) {
     const dernier = r.album + 1 >= r.nb_albums;
     const texte = phase === 'resultat_album' ? (dernier ? 'Vote final' : 'Album suivant')
       : r.montre < r.longueur ? 'Suivant' : 'Fin de l’album';
@@ -1113,9 +1118,10 @@ function ecranFin() {
     });
     vue.append(albums);
   }
+  const { mode, vitesse, source } = etat;      // lus maintenant : Soiree.lancer interroge d'abord le serveur, qui a pu oublier la partie
   vue.append(el('div', { class: 'commandes' },
-    el('button', { class: 'principal', text: 'Rejouer', onclick: () => Soiree.lancer(JEU, o => envoyer({ type: 'td_demarrer', mode: etat.mode,
-      vitesse: etat.vitesse, source: etat.source, etapes: reglages.etapes, ...o })) }),
+    el('button', { class: 'principal', text: 'Rejouer', onclick: () => Soiree.lancer(JEU, o => envoyer({ type: 'td_demarrer', mode,
+      vitesse, source, etapes: reglages.etapes, ...o })) }),
     el('button', { text: 'Tous les jeux', onclick: () => { location.href = 'index.html'; } })));
 }
 
@@ -1139,7 +1145,9 @@ const lien = creerLien({
     recevoir(msg);
   },
   perdu() { rappel.textContent = 'Connexion perdue, reconnexion…'; },
-  abandon: ecranDeconnecte,
+  abandon() { ecranDeconnecte(); },
+  remplace: ecranRemplace,
+  complet() { ecranDeconnecte('Table complète', 'Il n’y a plus de place à cette table. Attends que quelqu’un parte, ou ouvre une autre table depuis l’accueil.'); },
 });
 
 Soiree.envoyerTable = lien.envoyer;
@@ -1158,11 +1166,11 @@ function ecranRemplace() {
     el('p', { class: 'doux', text: 'Ta place a été reprise depuis un autre onglet ou téléphone, avec le même prénom.' }),
     el('button', { class: 'principal large', text: 'Reprendre ici', onclick: lien.reprendre })));
 }
-function ecranDeconnecte() {
+function ecranDeconnecte(titre = 'Connexion perdue', texte = 'Ta place est gardée ; en attendant, la partie avance sans toi.') {
   ecranCourant = 'deconnecte';
   vue.replaceChildren(el('div', { class: 'carte attente' },
-    el('div', { class: 'gros', text: '📡' }), el('h2', { text: 'Connexion perdue' }),
-    el('p', { class: 'doux', text: 'Ta place est gardée ; en attendant, la partie avance sans toi.' }),
+    el('div', { class: 'gros', text: '📡' }), el('h2', { text: titre }),
+    el('p', { class: 'doux', text: texte }),
     el('button', { class: 'principal large', text: 'Reconnecter', onclick: lien.reprendre })));
 }
 
