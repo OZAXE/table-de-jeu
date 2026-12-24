@@ -1360,6 +1360,13 @@ function choisirRegion(r) {
   // En redéploiement : toucher une de mes régions = +1 pion (si j'en ai en main)
   if (monTour() && etat.etape === 'redeploiement') {
     if (sousMode === 'sabotage') {
+      const reg = etat.regions[r];
+      const voisine = Object.keys(repart).some(k => cata.carte.regions[k].voisins.includes(r));
+      if (choixFin.sabotage !== r && (reg.j == null || reg.j === MOI || reg.pions < 1 || !voisine)) {
+        // Le serveur refuserait le tour entier : on garde le mode, il touche une autre région.
+        elRappel.textContent = 'Sabote une région adverse voisine des tiennes, avec au moins 1 pion.';
+        return;
+      }
       choixFin.sabotage = choixFin.sabotage === r ? null : r;
       sousMode = null;
       selection = r;
@@ -1459,8 +1466,9 @@ function panneauConquete() {
       const b = bouton('⚔ Conquérir · ' + pos.cout + ' pion' + (pos.cout > 1 ? 's' : ''), 'gros', () => agir({ type: 'sw_conquerir', region: selection }));
       b.disabled = !assez;
       r.appendChild(b);
-      if (!assez && !etat.tour.de_utilise && etat.main_dispo >= 1) {
-        const manque = pos.cout - etat.main_dispo;
+      const manque = pos.cout - etat.main_dispo;
+      // Au-delà de la plus haute face du dé, l'essai serait perdu d'avance (et finirait les conquêtes).
+      if (!assez && !etat.tour.de_utilise && etat.main_dispo >= 1 && manque <= Math.max(...cata.de)) {
         r.appendChild(bouton('🎲 Tenter le dé (il manque ' + manque + ')', '', () => agir({ type: 'sw_tenter', region: selection })));
       }
     }
@@ -1520,6 +1528,8 @@ function minimumRegion(r) {
 function repartirReste() {
   const miennes = Object.keys(repart).map(Number);
   if (!miennes.length) return;
+  // D'abord les régions restées vides alors qu'il leur faut un pion, sinon le serveur refuse tout.
+  miennes.forEach(r => { if (reserve > 0 && repart[r] < minimumRegion(r)) { repart[r]++; reserve--; } });
   let k = 0;
   while (reserve > 0) { repart[miennes[k % miennes.length]]++; reserve--; k++; }
 }
@@ -1634,7 +1644,7 @@ function panneauFin() {
   const g = res.gorgees.map(x => prenom(x.joueur) + (x.boit ? ' boit ' + x.boit : ' distribue ' + x.distribue)).join(' · ');
   if (g) p.appendChild(aide(g));
   const r = rangee();
-  if (salon.createur) {
+  if (salon.peutRelancer(etat.partis)) {
     r.appendChild(bouton('Rejouer', '', () => Soiree.lancer('conquete', o => envoyer({ ...messageDemarrer(), ...o }))));
   } else {
     p.appendChild(aide('Le créateur du salon peut relancer une partie.'));

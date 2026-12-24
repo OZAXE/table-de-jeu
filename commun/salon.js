@@ -385,6 +385,9 @@ export function creerSalon(o) {
   return {
     get code() { return code; },
     get createur() { return createur; },
+    // Fin de partie : le créateur relance. S'il est parti, c'est le premier joueur encore là,
+    // comme en salle d'attente (sinon plus personne n'aurait « Rejouer »).
+    peutRelancer(partis) { return createur || partis.indexOf(false) === o.moi(); },
     get joueurs() { return joueurs; },
     set joueurs(liste) { joueurs = liste; },
     envoyer: lien.envoyer,
