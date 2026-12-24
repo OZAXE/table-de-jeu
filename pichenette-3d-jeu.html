@@ -1294,9 +1294,21 @@ function clientRecevoir(msg) {
       break;
     case 'erreur':
       elRappel.textContent = msg.message;
-      if (enPartie && !fileActions.length) rafraichirPanneau(true);
+      if (enPartie) quandLibre(reprendreMesVisees);
       break;
   }
+}
+
+// Refus du serveur (un coéquipier a pris la même capsule juste avant) : on repart de ce
+// qu'il a gardé. Sinon l'écran affichait « Prêt » et une flèche qui ne partait jamais.
+function reprendreMesVisees() {
+  const etat = etatCourant;
+  if (etat && etat.phase === 'visee' && monEquipe() !== null) {
+    brouillons = (visees_equipe[MOI] || []).map(b => ({ ...b }));
+    pret = !!etat.prets[MOI];
+    dessinerVisees();
+  }
+  rafraichirPanneau(true);
 }
 
 function appliquerCatalogue(c) {

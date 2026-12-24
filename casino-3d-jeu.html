@@ -2265,10 +2265,11 @@ function boucle() {
   for (let i = animations.length - 1; i >= 0; i--) {
     const a = animations[i];
     a.t += dt;
-    if (a.maj) a.maj(a);
+    // Une animation qui échoue est retirée : sinon elle bloquerait la file (et l'écran) pour toujours.
+    try { if (a.maj) a.maj(a); } catch (e) { console.error(e); a.t = a.duree; }
     if (a.t >= a.duree) {
       animations.splice(i, 1);
-      if (a.fin) a.fin();
+      try { if (a.fin) a.fin(); } catch (e) { console.error(e); }
     }
   }
 
