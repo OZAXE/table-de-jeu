@@ -38,7 +38,7 @@ Le serveur multijoueur est le dépôt `kinito-serveur` (son README décrit tous 
   (carton de loto et jetons), le Gribouillophone (carnet et feutres) et le tirage (cadeau, `icons/salon-noel.svg`).
 - Plan 3D de l'Enquête (`commun/manoir3d.js`) : décor cousu et ombres calculées une seule fois. Un objet animé passe par `mobile()`.
 - Mini-jeux de La Tournée : `node tests/minijeux_essai.mjs` les fait jouer par des joueurs simulés (ne rien faire ou taper partout ne doit pas payer).
-  Leurs dessins (objets, décors, étiquettes) sont dans `commun/minijeux/dessin.js`, l'équivalent 2D de `da/patte.js` : chaque objet y est peint une fois puis recopié. `dessin1.js` : la pinte vue de côté, le mur du bar, la tireuse, le tonneau.
+  Leurs dessins (objets, décors, étiquettes) sont dans `commun/minijeux/dessin.js`, l'équivalent 2D de `da/patte.js` : chaque objet y est peint une fois puis recopié. `dessin1.js` : la pinte vue de côté, le mur du bar, la tireuse, le tonneau. `dessin2.js` et `dessin3.js` : les objets des autres jeux.
 - Décors 3D partagés dans `commun/` (`decors3d.js`, `manoir3d.js`). La Tournée pose chaque plateau dans un monde 3D
   (`commun/mondes3d.js` : port ensoleillé, ville de nuit, caves volcaniques) qui remplace la table pendant la partie.
   Une fois construit, le monde est regroupé en quelques dizaines d'ordres de dessin (`commun/fusion3d.js`) : tout objet
