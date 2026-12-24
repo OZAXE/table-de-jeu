@@ -1,6 +1,19 @@
 // Tape-Tonneau : tape le plus vite possible sur le tonneau pour pomper la bière.
 // 3 s de préparation, puis 8 s de tapes. Score = nombre de tapes.
-import { creerToile, boucle, bandeau, texteCentre, fond, pave, emoji } from './outils.js';
+import { creerToile, boucle } from './outils.js';
+import { decor, entete, etiquette, lampe, ombre, poser, rond } from './dessin.js';
+import { pinte, tonneau } from './dessin1.js';
+
+// La cave : murs de brique, sol de pierre.
+const cave = decor('cave', (ctx, l, h) => {
+  ctx.fillStyle = '#6d4a63'; ctx.fillRect(0, 0, l, h);
+  for (let j = 0; j * 34 < h; j++) for (let k = -1; k * 76 < l + 76; k++) {
+    ctx.fillStyle = ['#9a6a86', '#a37290', '#8f617c'][(j * 5 + k * 3 + 9) % 3];
+    ctx.fillRect(k * 76 + (j % 2) * 38 + 2, j * 34 + 2, 72, 30); ctx.fillStyle = 'rgba(255,255,255,0.1)'; ctx.fillRect(k * 76 + (j % 2) * 38 + 2, j * 34 + 2, 72, 3);
+  }
+  ctx.fillStyle = '#4b3247'; ctx.fillRect(0, h * 0.7, l, h * 0.3); ctx.fillStyle = '#6a4964'; ctx.fillRect(0, h * 0.7, l, 5);
+  lampe(ctx, l, h, { x: 0.42, y: 0.34, force: 0.5, bords: 'rgba(28,8,26,0.72)' });
+});
 
 const PREP = 3;
 
@@ -26,36 +39,22 @@ export function jouer({ hote, duree, court = false, rapporter }) {
     const { l, h } = toile;
     if (t >= PREP + JEU || t >= duree) finir();
     choc = Math.max(0, choc - dt * 8);
-    fond(ctx, l, h, '#3a1d0e', '#120804');
+    cave(ctx, l, h);
     const reste = t < PREP ? JEU : Math.max(0, PREP + JEU - t);
-    bandeau(ctx, l, 'Tape-Tonneau · ' + tapes + ' tapes', reste, JEU);
-
-    // Le tonneau.
-    const cx = l / 2, cy = h * 0.52, rl = Math.min(l * 0.36, 150), rh = rl * 1.25;
-    const ech = 1 + choc * 0.05;
-    ctx.save(); ctx.translate(cx, cy); ctx.scale(ech, 1 / ech);
-    pave(ctx, -rl, -rh, rl * 2, rh * 2, rl * 0.45, '#8a5226');
-    for (const k of [-0.62, 0.62]) { ctx.fillStyle = '#4a4a52'; ctx.fillRect(-rl, rh * k - 7, rl * 2, 14); }
-    for (let k = -2; k <= 2; k++) { ctx.fillStyle = 'rgba(0,0,0,0.18)'; ctx.fillRect(k * rl * 0.38 - 2, -rh + 10, 4, rh * 2 - 20); }
-    ctx.restore();
-
-    // La chope qui se remplit à côté.
-    const rempli = Math.min(1, tapes / POUR_PLEIN);
-    const gl = 64, gh = 90, gx = l / 2, gy = Math.min(h - 30, cy + rh + 30 + gh);
-    pave(ctx, gx - gl / 2, gy - gh, gl, gh, 8, 'rgba(255,255,255,0.18)');
-    ctx.fillStyle = '#f2b43a';
-    ctx.fillRect(gx - gl / 2 + 5, gy - 5 - (gh - 10) * rempli, gl - 10, (gh - 10) * rempli);
-    if (rempli > 0) { ctx.fillStyle = '#fff6e0'; ctx.fillRect(gx - gl / 2 + 5, gy - 5 - (gh - 10) * rempli - 8, gl - 10, 8); }
-
+    const lt = Math.min(l * 0.74, h * 0.46), cx = l / 2, cy = h * 0.41, ech = 1 + choc * 0.05, rh = lt * 0.6;
+    ombre(ctx, cx + 12, cy + rh + 8, lt * 0.66, 26, 0.65);
+    ctx.save(); ctx.translate(cx, cy + rh); ctx.scale(ech, 1 / ech); poser(ctx, tonneau(lt), 0, -rh); ctx.restore();
+    // La chope qui se remplit devant.
+    const vh = Math.min(h * 0.19, 150), pied = h - 24, u = Math.min(1, tapes / POUR_PLEIN);
+    ombre(ctx, cx + 8, pied - 2, vh * 0.55, 14, 0.6);
+    pinte(ctx, cx, pied, vh * 0.7, vh, { niveau: u, mousse: 0.15, bulles: t });
     for (const g of gouttes) { g.x += g.vx * dt; g.y += g.vy * dt; g.vy += 600 * dt; g.v -= dt; }
     while (gouttes.length && gouttes[0].v <= 0) gouttes.shift();
-    ctx.fillStyle = '#ffd36a';
-    for (const g of gouttes) { ctx.beginPath(); ctx.arc(cx + g.x, cy - rh * 0.4 + g.y, 5, 0, 7); ctx.fill(); }
-
-    if (t < PREP) texteCentre(ctx, String(PREP - Math.floor(t)), cx, cy, 90, '#fff4e6');
-    else if (!fini) texteCentre(ctx, 'TAPE !', cx, cy, 54, '#ffc23a');
-    else { texteCentre(ctx, tapes + ' tapes', cx, cy, 52, '#ffc23a'); }
-    if (t < PREP) texteCentre(ctx, 'Tape le tonneau le plus vite possible', cx, h * 0.2, 18, '#e0c8b4', 600);
+    for (const g of gouttes) { rond(ctx, cx + g.x, cy - rh * 0.5 + g.y, 7, '#f0a01c'); rond(ctx, cx + g.x - 1.5, cy - rh * 0.5 + g.y - 2, 3, '#ffe08a'); }
+    entete(ctx, l, 'Tape-Tonneau', tapes + ' tape' + (tapes > 1 ? 's' : ''), reste, JEU);
+    if (t < PREP) { etiquette(ctx, String(PREP - Math.floor(t)), cx, cy, { taille: 90 }); etiquette(ctx, 'Tape le plus vite possible', cx, Math.max(84, h * 0.12), { taille: 26 }); }
+    else if (!fini) etiquette(ctx, 'TAPE !', cx, cy, { taille: 58 + choc * 6, fond: '#f0b81e' });
+    else etiquette(ctx, tapes + ' tape' + (tapes > 1 ? 's' : ''), cx, cy, { taille: 56 });
   });
   return { arreter() { arreterBoucle(); canvas.removeEventListener('pointerdown', toucher); toile.liberer(); finir(); } };
 }
