@@ -1368,7 +1368,11 @@ function annoncerResultats(etat) {
   const r = etat.resultat_minijeu;
   if (!r) return;
   const moi = r.lignes.find(l => l.joueur === MOI);
-  if (r.equipes && moi && r.bilan_equipes && r.bilan_equipes.gagnante === null) annoncer('🤝 Égalité', '+' + moi.pieces + ' pièces', '#fff4e6', 1.8);
+  if (r.ensemble && moi) {
+    if (r.ensemble.reussi) annoncer('🤝 Objectif atteint', '+' + moi.pieces + ' pièces', '#ffc23a', 2.2, { flash: true, vibrer: [60, 40, 120] });
+    else { annoncer('🍺 Objectif raté', 'Vous buvez ' + moi.boit, '#ff8a6a', 2.0, { vibrer: 200 }); encaisser(MOI); }
+  }
+  else if (r.equipes && moi && r.bilan_equipes && r.bilan_equipes.gagnante === null) annoncer('🤝 Égalité', '+' + moi.pieces + ' pièces', '#fff4e6', 1.8);
   else if (r.equipes && moi && moi.rang === 1) annoncer('🥇 Ton équipe gagne', '+' + moi.pieces + ' pièces', '#ffc23a', 2.2, { flash: true, vibrer: [60, 40, 120] });
   else if (r.equipes && moi && moi.boit) { annoncer('🍺 Équipe battue', 'Tu bois ' + moi.boit, '#ff8a6a', 2.0, { vibrer: 200 }); encaisser(MOI); }
   else if (moi && moi.rang === 1 && moi.score !== null) annoncer('🥇 ' + r.nom, '+' + moi.pieces + ' pièces', '#ffc23a', 2.2, { flash: true, vibrer: [60, 40, 120] });
@@ -1446,7 +1450,7 @@ function ouvrirMinijeu(etat) {
       const d = document.createElement('div');
       if (membres.includes(MOI)) d.className = 'mienne';
       const b = document.createElement('b');
-      b.textContent = (k === 0 ? '🔵 ' : '🔴 ') + 'Équipe ' + (k + 1) + (membres.includes(MOI) ? ' (la tienne)' : '');
+      b.textContent = nomEquipe(m.format, k) + (!membres.includes(MOI) ? '' : m.format === 'un_contre_tous' ? ' (ton camp)' : m.format === 'duos' ? ' (le tien)' : ' (la tienne)');
       d.appendChild(b);
       d.appendChild(document.createTextNode(membres.map(j => etat.joueurs[j]).join(', ')));
       eq.appendChild(d);
@@ -1454,7 +1458,16 @@ function ouvrirMinijeu(etat) {
     c.insertBefore(eq, c.querySelector('.decompte'));
     const n = document.createElement('p');
     n.className = 'note-equipes';
-    n.textContent = m.equipes[0].length + ' contre ' + m.equipes[1].length + ' : la moyenne de l’équipe compte.';
+    n.textContent = m.format === 'duos' ? 'Les moins bons boivent, les meilleurs se partagent les pièces.'
+      : m.format === 'un_contre_tous' ? 'Les voleurs gagnent s’ils vident le fût ensemble (' + m.objectif + ' de butin chacun en moyenne).'
+      : m.equipes[0].length + ' contre ' + m.equipes[1].length + ' : la moyenne de l’équipe compte.';
+    c.insertBefore(n, c.querySelector('.decompte'));
+  }
+  if (m.ensemble) {
+    // À deux ou trois : tous dans la même équipe, contre un objectif.
+    const n = document.createElement('p');
+    n.className = 'note-equipes';
+    n.textContent = '🤝 Tous ensemble : ' + m.objectif + ' points en moyenne et vous gagnez des pièces, sinon vous buvez.';
     c.insertBefore(n, c.querySelector('.decompte'));
   }
   if (m.gorgees_max) {
@@ -1473,6 +1486,16 @@ function ouvrirMinijeu(etat) {
     setTimeout(() => lancerModule(m, cle, duree), 350);
   };
   tic();
+}
+// Le nom d'une équipe (deux camps, le Patron seul, ou deux à quatre duos).
+function nomEquipe(format, k) {
+  if (format === 'un_contre_tous') return k === 0 ? '🔴 Le Patron' : '🔵 Les voleurs';
+  return ['🔵', '🔴', '🟢', '🟡'][k % 4] + (format === 'duos' ? ' Duo ' : ' Équipe ') + (k + 1);
+}
+// Qui joue avec qui, pour les mini-jeux qui se jouent ensemble.
+function groupeMinijeu(m) {
+  const noms = etatCourant.joueurs;
+  return { moi: MOI, noms: noms.slice(), couleurs: noms.map((_, i) => couleurCss(i)), equipes: m.equipes || null, ensemble: m.ensemble || null, objectif: m.objectif || null };
 }
 async function lancerModule(m, cle, duree) {
   if (cleMinijeu !== cle) return;
@@ -1494,7 +1517,7 @@ async function lancerModule(m, cle, duree) {
   elCalque.appendChild(hote);
   let rapporte = false;
   if (direct) direct.ecouter();
-  partieMinijeu = module.jouer({ hote, graine: m.graine, duree, deja: Math.max(0, m.duree - duree), court: etatCourant.phase === 'duel', direct: direct && direct.pourLeJeu, rapporter: (score, extra) => {
+  partieMinijeu = module.jouer({ hote, graine: m.graine, duree, deja: Math.max(0, m.duree - duree), court: etatCourant.phase === 'duel', groupe: groupeMinijeu(m), direct: direct && direct.pourLeJeu, rapporter: (score, extra) => {
     if (rapporte) return;
     rapporte = true;
     envoyerScore(cle, score, extra && extra.gorgees);
@@ -1946,16 +1969,16 @@ function tableauEquipes(etat) {
   r.equipes.forEach((membres, k) => {
     const tr = document.createElement('tr');
     tr.className = 'equipe';
-    const gagne = b.gagnante === k;
+    const gagne = b.gagnantes ? b.gagnantes.includes(k) : b.gagnante === k;
     const moy = b.moyennes ? b.moyennes[k] : null;
-    [[(gagne ? '🥇 ' : b.gagnante === null ? '🤝 ' : '') + (k === 0 ? '🔵' : '🔴') + ' Équipe ' + (k + 1)], [moy === null ? 'personne' : 'moy. ' + moy + unite, 'n'], ['', 'n'], ['', 'n']]
+    [[(gagne ? '🥇 ' : b.gagnante === null ? '🤝 ' : '') + nomEquipe(r.format, k)], [moy === null ? 'personne' : r.format === 'un_contre_tous' ? (k === 0 ? Math.round(moy / 10) + ' pris' : 'butin ' + Math.round(moy) + ' / ' + r.objectif) : 'moy. ' + moy + unite, 'n'], ['', 'n'], ['', 'n']]
       .forEach(([txt, cl]) => { const td = document.createElement('td'); td.textContent = txt; if (cl) td.className = cl; tr.appendChild(td); });
     t.appendChild(tr);
     r.lignes.filter(l => l.equipe === k).forEach(l => {
       const tl = document.createElement('tr');
       tl.className = l.joueur === MOI ? 'moi' : '';
       const bu = (l.boit || 0) + (l.boit_jeu || 0);
-      [['   ' + etat.joueurs[l.joueur] + (l.joueur === MOI ? ' (toi)' : '')], [l.score === null || l.score === undefined ? 'pas joué' : l.score + unite, 'n'], [l.pieces ? '+' + l.pieces : '', 'n pts'], [bu ? String(bu) : '', 'n']]
+      [['   ' + etat.joueurs[l.joueur] + (l.joueur === MOI ? ' (toi)' : '')], [l.score === null || l.score === undefined ? 'pas joué' : r.format === 'un_contre_tous' && k === 0 ? '' : l.score + unite, 'n'], [l.pieces ? '+' + l.pieces : '', 'n pts'], [bu ? String(bu) : '', 'n']]
         .forEach(([txt, cl]) => { const td = document.createElement('td'); td.textContent = txt; if (cl) td.className = cl; tl.appendChild(td); });
       t.appendChild(tl);
     });
