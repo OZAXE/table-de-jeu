@@ -1391,7 +1391,7 @@ function ouvrirMinijeu(etat) {
       const d = document.createElement('div');
       if (membres.includes(MOI)) d.className = 'mienne';
       const b = document.createElement('b');
-      b.textContent = nomEquipe(m.format, k) + (membres.includes(MOI) ? ' (la tienne)' : '');
+      b.textContent = nomEquipe(m.format, k) + (!membres.includes(MOI) ? '' : m.format === 'un_contre_tous' ? ' (ton camp)' : m.format === 'duos' ? ' (le tien)' : ' (la tienne)');
       d.appendChild(b);
       d.appendChild(document.createTextNode(membres.map(j => etat.joueurs[j]).join(', ')));
       eq.appendChild(d);
