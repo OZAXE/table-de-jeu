@@ -2,9 +2,10 @@
 // lancer. 5 fléchettes. Centre 50, puis 30, 20, 10, 5. Score = total.
 import { aleatoire, creerToile, boucle, bandeau, texteCentre, fond } from './outils.js';
 
-const FLECHETTES = 5, ANNEAUX = [[0.1, 50, '#d8324a'], [0.3, 30, '#2a8a4a'], [0.55, 20, '#f0e6d0'], [0.8, 10, '#1e1e1e'], [1, 5, '#d8324a']];
+const ANNEAUX = [[0.1, 50, '#d8324a'], [0.3, 30, '#2a8a4a'], [0.55, 20, '#f0e6d0'], [0.8, 10, '#1e1e1e'], [1, 5, '#d8324a']];
 
-export function jouer({ hote, graine, duree, rapporter }) {
+export function jouer({ hote, graine, duree, court = false, rapporter }) {
+  const FLECHETTES = court ? 3 : 5;
   const rng = aleatoire(graine);
   // Le tremblement : une somme de sinus (même pour tous), qui s'emballe à chaque fléchette.
   const ph = Array.from({ length: 6 }, () => rng() * 6.28);

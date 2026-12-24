@@ -254,6 +254,9 @@
     </table>
     <p>À 5 joueurs et plus, on mélange deux paquets. Un joueur trop lent (45 s) pose une carte d'office.</p>
 
+    <h3>Quand tu es éliminé</h3>
+    <p>Tu <span class="accent">paries sur le prochain à sortir</span>. Tu as raison : tu donnes une gorgée à qui tu veux. Tu as tort : tu la bois. Ton pari ne change plus jusqu'à la prochaine sortie.</p>
+
     <h3>Autour de la table</h3>
     <p>Tu es toujours au premier plan : dis les <span class="accent">prénoms</span>, jamais « celui de gauche ». Ta main n'apparaît que chez toi.</p>
 
@@ -294,6 +297,7 @@ import { eclairer, pinte, sousBock, remplir, prenom } from './da/patte.js';
 import { animerFetes, decorerFetes } from './da/fetes3d.js';
 import { suivreZoneLibre } from './da/cadrage.js';
 import { creerSalon } from './commun/salon.js';
+import { blocPari, nouveauxParis, textePari } from './commun/paris.js';
 import {
   FOND as FOND_DOCKS, POLICE_TEXTE, POLICE_TITRE, preparerAmbianceDocks, creerTableDocks, creerDecorDocks,
   creerChaiseDocks, quandPolicesDocks, LUMIERE,
@@ -1001,6 +1005,16 @@ function clientRecevoir(msg) {
     case 'mt_revelation':
       quandLibre(() => animerRevelation(msg.revelation));
       break;
+    case 'mt_paris':
+      quandLibre(() => {
+        if (!etatCourant) return;
+        const texte = nouveauxParis(etatCourant.paris, msg.paris, etatCourant.joueurs);
+        etatCourant.paris = msg.paris;
+        if (texte) elRappel.textContent = texte;
+        // Celui qui joue garde son panneau tel quel : son choix en cours n'est pas perdu.
+        if (etatCourant.vivants[MOI] === false) rafraichirPanneau();
+      });
+      break;
     case 'mt_tirs':
       quandLibre(() => animerTirs(msg.revelation, true));
       break;
@@ -1176,7 +1190,14 @@ function animerTirs(rev, annoncerVotes) {
   const bues = {};
   const suivant = () => {
     const t = tirs.shift();
-    if (!t) return;
+    if (!t) {
+      if (rev.paris && etatCourant) {
+        const r = textePari(rev.paris, MOI, etatCourant.joueurs);
+        messageCentral(r.gros, r.petit, r.gagne === false ? '#ff4d6a' : '#5dffa0', 2.4, { vibrer: r.gagne === null ? null : [80, 50, 80] });
+        attendre(1.8);
+      }
+      return;
+    }
     const s = sieges[t.joueur];
     const nom = nomDe(t.joueur, true);
     messageCentral('🔫 …', (t.joueur === MOI ? 'Tu tires' : nom + ' tire') + ' (coup ' + t.numero + '/' + chambres + ')', '#f4f1ea', 1.0);
@@ -1342,7 +1363,7 @@ function rafraichirPanneau() {
   if (!enPartie || !etatCourant) return;
   const etat = etatCourant;
   reinitialiserClics();
-  if (MOI >= etat.joueurs.length) { panneauSpectateur(); return; }
+  if (MOI >= etat.joueurs.length) { panneauSpectateur(etat); return; }
   if (etat.phase === 'fin') { panneauFin(etat); return; }
   if (!etat.vivants[MOI]) { panneauElimine(etat); return; }
   if (etat.phase === 'jeu') { panneauJeu(etat); return; }
@@ -1429,6 +1450,13 @@ function panneauElimine(etat) {
   const p = ouvrirPanneau('💀 Tu es éliminé');
   p.appendChild(aide('Cul sec ! Tu regardes la fin de la partie. '
     + (etat.phase === 'jeu' ? 'Au tour de ' + etat.joueurs[etat.courant] + '.' : '')));
+  // Pendant la révélation, les paris sont fermés : le serveur sait déjà qui tombe.
+  if (etat.phase === 'jeu' || etat.phase === 'cible') {
+    blocPari(p, {
+      paris: etat.paris, moi: MOI, noms: etat.joueurs, vivants: etat.vivants, ui: { aide, bouton },
+      miser: (i) => envoyerIntention(MOI, { type: 'mt_parier', cible: i }),
+    });
+  }
   const r = rangee();
   r.appendChild(boutonMenuJeux());
   p.appendChild(r);
@@ -1481,9 +1509,11 @@ function panneauFin(etat) {
   p.appendChild(r);
 }
 
-function panneauSpectateur() {
+function panneauSpectateur(etat) {
   const p = ouvrirPanneau('Spectateur');
-  p.appendChild(aide('La partie a commencé sans toi : tu la suis en direct, et tu t’assois à la suivante.'));
+  p.appendChild(aide(etat.joueurs.length < JOUEURS_MAX
+    ? 'Tu entres à la prochaine distribution de cartes.'
+    : 'La table est complète : tu suis la partie en direct, et tu t’assois à la suivante.'));
   const r = rangee();
   r.appendChild(bouton('Quitter le salon', 'sombre', salon.quitter));
   p.appendChild(r);
@@ -1521,7 +1551,7 @@ const salon = creerSalon({
     invite: 'En attente du créateur du salon (il choisit le mode)...',
   },
   deconnecte: 'Ta place est gardée ; en attendant, le tour te saute. Reconnecte-toi pour la reprendre.',
-  qrEnPartie: 'Partie en cours : celui qui rejoint regarde et entre à la partie suivante. Pour quelqu’un qui s’est fait couper, ce lien lui rend sa place.',
+  qrEnPartie: 'Partie en cours : celui qui rejoint entre à la prochaine distribution. Pour quelqu’un qui s’est fait couper, ce lien lui rend sa place.',
 });
 
 // =====================================================================

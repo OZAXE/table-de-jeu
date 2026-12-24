@@ -303,6 +303,8 @@
       <li><span class="accent">31</span> : change le sens de rotation et relance les annonces.</li>
     </ul>
     <p>Ni 31 ni 51 ne peuvent être annoncés : ils se résolvent dès le lancer.</p>
+    <h3>Parier quand ce n'est pas ton tour</h3>
+    <p>Pendant l'annonce, ceux qui ne jouent pas parient en secret : <span class="accent">il ment</span> ou <span class="accent">il dit vrai</span>. Si l'autre crie « Menteur ! », un bon pari donne une gorgée à qui tu veux, un mauvais te la fait boire. Si l'annonce est acceptée, le pari est annulé.</p>
     <h3>Assumer avoir perdu</h3>
     <p>Si tu as fait moins que le score à battre, avoue : tu bois la colonne simple du score à battre, sans double peine.</p>
     <!-- Rempli a l'ouverture de la modale : partie en ligne seulement. -->
@@ -1087,6 +1089,7 @@ const serveur = {
   finManche(indexPerdant, menteur, message, gorgees, scoreReel, scoreBase) {
     const e = this.etat;
     gorgees = appliquerDifficulte(e, gorgees);
+    const annonceur = e.joueur_courant, accusateur = this.joueurSuivant(annonceur);
     e.joueur_courant = this.joueurSuivant(indexPerdant);
     e.phase = 'resultat';
     this.diffuser({
@@ -1094,6 +1097,8 @@ const serveur = {
       perdant: this.noms[indexPerdant],
       index_perdant: indexPerdant,
       menteur, message,
+      index_annonceur: annonceur,
+      index_accusateur: accusateur,
       gorgees,                 // null = cul sec (cas du 21)
       score_reel: scoreReel,   // null si on ne révèle pas
       score_base: scoreBase,
@@ -1207,11 +1212,23 @@ function clientRecevoir(msg) {
         const l = libelleScore(annonce);
         quandLibre(() => afficherAnnonce3D(l.n, msg.annonceur + (l.sub ? ' · ' + l.sub : ''), '#ffdca0', 1.4));
       }
-      if (msg.index_reacteur !== MOI) {
-        elRappel.textContent = `${msg.annonceur} annonce à ${msg.reacteur}…`;
-      }
+      // Le bandeau ne dit plus le score à battre : « Moins » demande justement
+      // de s'en souvenir. Dans la file, sinon l'état d'avant le réécrirait.
+      quandLibre(() => {
+        // Ni l'annonceur ni celui qui répond : je peux parier.
+        if (msg.index_annonceur !== undefined && msg.index_annonceur !== MOI && msg.index_reacteur !== MOI && MOI < sieges.length) panneauPari(msg);
+        elRappel.textContent = msg.index_reacteur === MOI ? 'À toi de répondre.' : `${msg.annonceur} annonce à ${msg.reacteur}…`;
+      });
       break;
     }
+
+    case 'pari_pose':
+      quandLibre(() => {
+        if (!annonceAuPari) return;       // la réponse est déjà tombée
+        const p = ouvrirPanneau(msg.choix === 'ment' ? 'Tu paries : il ment' : 'Tu paries : il dit vrai');
+        p.appendChild(aide(annonceAuPari.reacteur + ' doit répondre. Ton pari ne compte que s’il y a « Menteur ! ».'));
+      });
+      break;
 
     case 'a_toi_de_reagir':
       quandLibre(() => panneauReaction(msg.annonceur, msg.premiere_annonce));
@@ -1219,6 +1236,7 @@ function clientRecevoir(msg) {
 
     case 'joueur_prend':
       elRappel.textContent = `${msg.nom} prend.`;
+      quandLibre(() => { annonceAuPari = null; });
       break;
 
     case 'effet_special': {
@@ -1244,6 +1262,7 @@ function clientRecevoir(msg) {
     }
 
     case 'fin_manche':
+      devoiler(msg);
       quandLibre(() => panneauResultat(msg));
       break;
 
@@ -1285,7 +1304,7 @@ function appliquerEtat(etat) {
 
   if (etat.message) elMessage.textContent = etat.message;
   const sensTxt = etat.sens === 1 ? '↻ horaire' : '↺ anti-horaire';
-  const prec = etat.premiere_annonce ? 'aucune annonce à battre' : `à battre : ${etat.annonce_precedente}`;
+  const prec = etat.phase === 'reaction' ? 'réponse attendue' : etat.premiere_annonce ? 'aucune annonce à battre' : `à battre : ${etat.annonce_precedente}`;
   const diff = etat.difficulte ? ` · ${etat.difficulte}` : '';
   elRappel.textContent = `${sensTxt} · ${prec}${diff}`;
 
@@ -1465,6 +1484,23 @@ function panneauReaction(annonceur, premiereAnnonce) {
   }
 }
 
+// Le pari de ceux qui attendent leur tour, le temps que l'autre réponde.
+let annonceAuPari = null;
+function panneauPari(annonce) {
+  annonceAuPari = annonce;
+  const p = ouvrirPanneau('Ton pari sur ' + annonce.annonceur + ' ?');
+  p.appendChild(aide('Il annonce ' + libelleScore(annonce.score_annonce).n + '. Si ' + annonce.reacteur
+    + ' crie « Menteur ! » : bon pari, tu donnes une gorgée ; mauvais, tu la bois.'));
+  const r = document.createElement('div');
+  r.className = 'rangee';
+  [['Il ment', 'danger', 'ment'], ['Il dit vrai', '', 'vrai']].forEach(([texte, classe, choix]) =>
+    r.appendChild(bouton(texte, classe, () => {
+      r.querySelectorAll('button').forEach(b => { b.disabled = true; });
+      envoyerIntention(MOI, { type: 'pari', choix });
+    })));
+  p.appendChild(r);
+}
+
 function panneauMoins(annonceur) {
   const p = ouvrirPanneau('Quel était le score précédent ?');
   const info = document.createElement('p');
@@ -1492,6 +1528,54 @@ function panneauMoins(annonceur) {
   p.appendChild(r);
 }
 
+// Après un « Menteur ! », tout le monde voit les dés : le gobelet vient au
+// centre, s'ouvre, puis le verdict s'affiche en grand. Le serveur retarde
+// l'écran de résultat d'autant (DELAI_REVELATION).
+function devoiler(msg) {
+  if (msg.score_reel === null || msg.score_reel === undefined || msg.index_annonceur === undefined) return;
+  if (JSON.stringify(msg) === resultatCompte) return;   // même résultat renvoyé après une coupure
+  const moiAnnonce = msg.index_annonceur === MOI, moiAccuse = msg.index_accusateur === MOI;
+  const nom = i => (sieges[i] ? sieges[i].nom : '');
+  const nomAnnonceur = nom(msg.index_annonceur), nomAccusateur = nom(msg.index_accusateur);
+  const concerne = moiAnnonce || moiAccuse;
+  quandLibre(() => {
+    annonceAuPari = null;
+    cacherPanneau();
+    elMessage.textContent = 'Menteur !';
+    elRappel.textContent = '';
+    afficherAnnonce3D('MENTEUR !', moiAccuse ? 'Tu accuses ' + nomAnnonceur
+      : nomAccusateur + (moiAnnonce ? ' t’accuse' : ' accuse ' + nomAnnonceur), '#ff6b8a', 1.4);
+    montrerDes(false);
+    gobeletObjectif.set(0, 0, 0);
+    regardeDedans = true;
+    camObjectifPos = new THREE.Vector3(0, GLASS_BOTTOM_Y + GLASS_HEIGHT + 0.95, 0.2);
+    camObjectifCible = new THREE.Vector3(0, FLOOR_Y, 0);
+  });
+  quandLibre(() => poserDes(desDuScore(msg.score_reel)), 700);
+  quandLibre(() => {
+    const vrai = msg.score_reel === msg.score_base;
+    const l = libelleScore(msg.score_reel);
+    Soiree.annonce(vrai ? 'VRAI' : 'MENSONGE', vrai
+      ? 'C’était bien ' + l.n + ' : ' + (moiAccuse ? 'tu bois' : nomAccusateur + ' boit')
+      : 'C’était ' + l.n + ', pas ' + msg.score_base + ' : ' + (moiAnnonce ? 'tu bois' : nomAnnonceur + ' boit'),
+    { couleur: vrai ? '#5dffa0' : '#ff4d6a', duree: 2.2, flash: true,
+      vibrer: concerne && (!navigator.userActivation || navigator.userActivation.hasBeenActive) ? [120, 60, 120] : null });
+  }, 700);
+  quandLibre(vueTable, 1900);
+}
+
+// Les dés déjà posés sur leur score, sans les relancer.
+function poserDes(valeurs) {
+  des.forEach((d, i) => {
+    d.valeurImposee = valeurs[i];
+    d.mesh.position.set(i ? 0.09 : -0.09, FLOOR_Y + d.radius, i ? -0.03 : 0.03);
+    demarrerSnap(d);
+    d.mesh.quaternion.copy(d.targetQuat);
+    d.done = true;
+  });
+  montrerDes(true);
+}
+
 function panneauResultat(msg) {
   // serveur.py n'envoie que le NOM du perdant : on retombe dessus si l'index manque.
   const iPerdant = msg.index_perdant !== undefined
@@ -1504,6 +1588,10 @@ function panneauResultat(msg) {
   resultatCompte = cle;
   if (!dejaCompte && sieges[iPerdant] && typeof msg.gorgees === 'number') {
     sieges[iPerdant].gorgees += msg.gorgees;
+  }
+  const paris = msg.paris || [];
+  if (!dejaCompte) {
+    paris.forEach(x => { if (!x.gagne && sieges[x.index]) sieges[x.index].gorgees += 1; });
     sauverCompteurs();
     if (etatCourant) majListeJoueurs(etatCourant);
   }
@@ -1525,6 +1613,13 @@ function panneauResultat(msg) {
     d.textContent = `Score de référence : ${msg.score_base}.`;
     p.appendChild(d);
   }
+
+  annonceAuPari = null;
+  const moiPari = paris.find(x => x.index === MOI);
+  const autres = gagne => paris.filter(x => x.gagne === gagne && x.index !== MOI).map(x => x.nom).join(', ');
+  if (moiPari) p.appendChild(aide(moiPari.gagne ? '🎯 Pari gagné : donne une gorgée à qui tu veux.' : 'Pari perdu : tu bois une gorgée.'));
+  if (autres(true)) p.appendChild(aide('🎯 Donne une gorgée : ' + autres(true) + '.'));
+  if (autres(false)) p.appendChild(aide('Pari perdu, boit une gorgée : ' + autres(false) + '.'));
 
   const r = document.createElement('div');
   r.className = 'rangee';
@@ -1680,7 +1775,7 @@ const salon = creerSalon({
   jeu: 'kinito',
   titre: 'Kinito 3D',
   accroche: 'Dés dans le gobelet, bluff et gorgées',
-  joueursMin: 2,
+  joueursMin: 2, joueursMax: 14,
   ui: { ouvrirPanneau, cacherPanneau, bouton, aide, message: elMessage, rappel: elRappel },
   enPartie: () => enPartie,
   moi: () => MOI,
@@ -1692,7 +1787,7 @@ const salon = creerSalon({
     return false;
   },
   attente: {
-    invitation: 'De 2 à 8 joueurs. Pour inviter du monde : le QR de la soirée est sur l’accueil.',
+    invitation: 'De 2 à 14 joueurs. Pour inviter du monde : le QR de la soirée est sur l’accueil.',
     reglages: (p) => {
       const lbl = document.createElement('p');
       lbl.textContent = 'Difficulté : ' + LIBELLES_DIFFICULTE[difficulteChoisie];
@@ -1702,6 +1797,7 @@ const salon = creerSalon({
     },
     bouton: 'Démarrer la partie',
     demarrer: () => ({ type: 'demarrer', difficulte: difficulteChoisie }),
+    trop: (n) => 'Le Kinito se joue à 14 au maximum (vous êtes ' + n + ') : ouvrez une deuxième table.',
     invite: 'En attente du créateur du salon...',
   },
   deconnecte: 'Ta place est gardée : les autres continuent sans toi en attendant.',

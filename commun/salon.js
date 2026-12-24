@@ -124,6 +124,8 @@ export function creerSalon(o) {
     erreur() { rappeler('Erreur de connexion au serveur'); },
   });
 
+  Soiree.envoyerTable = lien.envoyer;
+
   function seConnecter() {
     Soiree.memoriser(code, serveur);
     if (!jeton) {
@@ -281,6 +283,7 @@ export function creerSalon(o) {
     p.appendChild(element('div', 'liste-attente', n
       ? joueurs.map((nomJ, i) => (i === o.moi() ? nomJ + ' (toi)' : nomJ)).join(' · ')
       : 'En attente de joueurs...'));
+    p.appendChild(Soiree.suivreAbsents(element('p', 'absents-soiree aide')));
     const note = a.note && a.note(n);
     if (note) p.appendChild(aide(note));
     if (a.pourTous) a.pourTous(p);

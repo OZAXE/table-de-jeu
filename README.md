@@ -14,7 +14,7 @@ Test : `node tests/mode_test_navigateur.js` (dépôt serveur).
 ## Le projet
 Site des jeux de soirée (application installable « SHIELD »), publié depuis `main`.
 Chaque jeu en ligne est une page `*-3d-jeu.html` (Three.js) : kinito, beerbattle, buckshot,
-picolopoly, menteur (affiché « Cal 12 »), casino, undercover, conquete (affiché « Royaumes »), justepinte (affiché « Le Juste Pinte », thème `pub`), quidenous (affiché « Qui de nous ? », thème `plateau`), tournee (affiché « La Tournée », thème `tournee`, party game : ses mini-jeux sont des modules 2D `commun/minijeux/<id>.js`, un par entrée de `tournee_minijeux.json` côté serveur), loupgarou (affiché « Loup-Garou », thème `veillee`, 4 à 20 joueurs, rôles officiels cachés sans meneur), pichenette (affiché « Pichenette FC », thème `pub`, foot de comptoir à pichenettes : chacun voit le terrain depuis son but, tirs simultanés, trajectoire calculée par le serveur et rejouée). Exception : le Gribouillophone
+picolopoly, menteur (affiché « Cal 12 »), casino, undercover, conquete (affiché « Royaumes »), justepinte (affiché « Le Juste Pinte », thème `pub`), quidenous (affiché « Qui de nous ? », thème `plateau`), tournee (affiché « La Tournée », thème `tournee`, party game : ses mini-jeux sont des modules 2D `commun/minijeux/<id>.js`, un par entrée de `tournee_minijeux.json` côté serveur), loupgarou (affiché « Loup-Garou », thème `veillee`, 4 à 20 joueurs, rôles officiels cachés sans meneur), pichenette (affiché « Pichenette FC », thème `pub`, foot de comptoir à pichenettes : chacun voit le terrain depuis son but, tirs simultanés, trajectoire calculée par le serveur et rejouée), mime (affiché « Le Mime du comptoir », thème `cabaret`, 4 à 20 joueurs en deux équipes : décrire, un seul mot, mimer). Exception : le Gribouillophone
 (jeu de dessin, identifiant `telephone`) est une page 2D, `telephone-jeu.html`, sans Three.js ni `da/` (mêmes polices et couleurs, dans la page).
 Le serveur multijoueur est le dépôt `kinito-serveur` (son README décrit tous les messages).
 
@@ -37,6 +37,7 @@ Le serveur multijoueur est le dépôt `kinito-serveur` (son README décrit tous 
 - `da/patte.css` : la patte des jeux en 2D (table éclairée, objets épais, prénoms à la couleur du joueur), pour le Bingo
   (carton de loto et jetons), le Gribouillophone (carnet et feutres) et le tirage (cadeau, `icons/salon-noel.svg`).
 - Plan 3D de l'Enquête (`commun/manoir3d.js`) : décor cousu et ombres calculées une seule fois. Un objet animé passe par `mobile()`.
+- Mini-jeux de La Tournée : `node tests/minijeux_essai.mjs` les fait jouer par des joueurs simulés (ne rien faire ou taper partout ne doit pas payer).
 - Décors 3D partagés dans `commun/` (`decors3d.js`, `manoir3d.js`). La Tournée pose chaque plateau dans un monde 3D
   (`commun/mondes3d.js` : port ensoleillé, ville de nuit, caves volcaniques) qui remplace la table pendant la partie.
   Une fois construit, le monde est regroupé en quelques dizaines d'ordres de dessin (`commun/fusion3d.js`) : tout objet
@@ -46,6 +47,9 @@ Le serveur multijoueur est le dépôt `kinito-serveur` (son README décrit tous 
   passent devant les animations des pions (temps compté).
 
 ## La soirée (commun/soiree.js)
+
+Signal « à toi » : `Soiree.sonnerTour()` joue deux notes et fait vibrer (Picopoly, Royaumes). Un navigateur refuse le son
+tant que l'écran n'a pas été touché, et Safari n'a pas de vibreur : toujours l'accompagner d'une annonce à l'écran.
 Chargé par l'accueil et par chaque page de jeu : prénom saisi une seule fois (`shield.nom`),
 code de soirée commun à tous les jeux (`shield.soiree`). Quand le serveur annonce `salon_jeu`,
 chaque page ouvre le nouveau jeu.
@@ -59,10 +63,20 @@ demande confirmation (avec depuis quand et avec qui, via `/salon/{code}`) et n'a
 vérification échoue (réseau), il envoie sans ce drapeau et le serveur refuse de remplacer.
 Chaque page doit donc transmettre les options de `Soiree.lancer` à son message de démarrage.
 
+« Changer de jeu » (`commun/changer.js`, posé par `soiree.js` sous ou à côté de « Règles ») : la liste des jeux qui vont au nombre
+de présents (`jeux` de `/soiree/{code}`). Choisir ouvre la salle d'attente du jeu (`&changer=1` : pas de « Ta table joue à… »).
+« Faire voter la table » dans la même feuille : trois jeux tirés par le serveur (`vote.py`), un vote par téléphone, la salle d'attente du gagnant
+s'ouvre chez tous. La page donne son envoi par `Soiree.envoyerTable`.
+`Soiree.suivreAbsents(element)` : dans la salle d'attente, qui est dans la soirée sans être à table.
+
 Serveur endormi (plan gratuit Render, 30 à 60 s de réveil) : `soiree.js` sonne le serveur
 (`GET /`) dès l'ouverture de chaque page, et les appels de l'accueil et de création de salon
 passent par `Soiree.appelReveil(url, surAttente)`, qui réessaie jusqu'à 90 s en affichant
 `Soiree.texteReveil(secondes)`. Un pingueur cron-job.org garde aussi le serveur éveillé.
+
+## Le pari des éliminés (`commun/paris.js`)
+
+Panneau et textes communs à BeerBattle et Cal 12 ; les règles sont dans `paris.py` au serveur.
 
 ## Le salon, commun aux jeux 3D (`commun/salon.js` et `commun/lien.js`)
 - `commun/lien.js` : la connexion seule (battement, reconnexion, resynchronisation), sans affichage.
@@ -104,6 +118,8 @@ des jeux de table. Ils parlent au serveur par `/ws-soiree` (le Bingo avec `?page
 la place à une table. Dans chaque jeu, `commun/soiree.js` ajoute leurs onglets 🔍 et 🎯 sur le bord
 gauche, chacun seulement si son jeu est lancé et pas fini (`couches_en_cours` de `/soiree/{code}`,
 revérifié toutes les 30 s) ; ils s'ouvrent dans un calque plein écran.
+Leurs alertes (`soiree_alerte` du serveur) : bandeau par-dessus le jeu et pastille sur l'onglet. Ce qui est urgent (jury, interrogatoire)
+passe devant ; le reste attend la fin d'un mini-jeu de La Tournée. Fini, l'onglet reste 15 min et le résultat s'annonce une fois.
 
 ## Nouvel An (temporaire)
 - `commun/fete.js` : habillage de fêtes (Noël, Nouvel An, hiver), actif tout seul du 20 décembre au 2 janvier (`shield.fete` :

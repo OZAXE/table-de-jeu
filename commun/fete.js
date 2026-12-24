@@ -32,6 +32,7 @@
     tournee: 'La tournée des chantiers',
     loupgarou: 'Le conseil d\'administration',
     pichenette: 'Le tournoi inter-services',
+    mime: 'Le séminaire de cohésion',
     enquete: 'L\'audit interne',
     bingo: 'Le bingo de la réunion',
     tirage: 'Le Secret Santa de la boîte',

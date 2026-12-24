@@ -955,6 +955,11 @@ function appliquerEtat(etat) {
   });
 
   if (nouvellePhase && !instantane) annoncerPhase(avant, etat);
+  // Quelqu'un est arrivé avant la première nuit : le serveur a redistribué les rôles.
+  if (avant && avant.phase === 'role' && etat.phase === 'role' && n > avant.joueurs.length) {
+    roleVisible = false;
+    annoncer('🃏 Nouvelle distribution', prenom(n - 1) + ' arrive : regarde ton nouveau rôle !', '#ffd98a', 2.8, { vibrer: [60, 40, 60] });
+  }
   if (etat.phase === 'verdict' && nouvellePhase) {
     animerVotes(etat.annonce, instantane);
     finAnimation = instantane ? 0 : Date.now() + dureeVotes(etat.annonce) * 1000;
@@ -1865,7 +1870,12 @@ function panneauFin(etat) {
 
 function panneauSpectateur(etat) {
   const p = ouvrirPanneau('Spectateur');
-  p.appendChild(aide('La partie a commencé sans toi : tu la suis en direct (sans voir les rôles), et tu t’assois à la suivante.'));
+  const s = secret && secret.index === MOI ? secret : {};
+  if (s.tous_roles) {
+    // Arrivé après la première nuit : aucun rôle à donner sans fausser la partie, il suit avec les fantômes.
+    p.appendChild(div('fantome', '👻 La première nuit est passée : tu suis la partie avec les fantômes, et tu joues à la suivante. Tu vois tous les rôles, alors pas un mot !'));
+    p.appendChild(listeRoles(etat, s.tous_roles, s.tous_convertis, s.tous_vampires));
+  } else p.appendChild(aide('La partie a commencé sans toi : tu la suis en direct, et tu t’assois à la suivante.'));
   const r = rangee();
   r.appendChild(bouton('Quitter le salon', 'sombre', salon.quitter));
   p.appendChild(r);
@@ -1975,7 +1985,7 @@ const salon = creerSalon({
     invite: 'En attente du créateur du salon (il choisit les rôles)...',
   },
   deconnecte: 'Ta place est gardée ; en attendant, la partie avance sans toi. Reconnecte-toi pour la reprendre.',
-  qrEnPartie: 'Partie en cours : celui qui rejoint regarde et entre à la partie suivante. Pour quelqu’un qui s’est fait couper, ce lien lui rend sa place.',
+  qrEnPartie: 'Partie en cours : avant la première nuit, celui qui rejoint reçoit un rôle ; ensuite il suit la partie avec les fantômes. Pour quelqu’un qui s’est fait couper, ce lien lui rend sa place.',
   qrCouleurs: { fond: '#f2e2bc', encre: '#2a1a0a' },
 });
 // =====================================================================

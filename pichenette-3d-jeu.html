@@ -234,7 +234,7 @@
       <tr><td>Contre son camp</td><td>Celui dont la capsule a poussé le bouchon dans son propre but boit <span class="accent">2 gorgées</span> de plus.</td></tr>
       <tr><td>Défaite</td><td>Chaque joueur de l'équipe qui perd boit <span class="accent">5 gorgées</span>.</td></tr>
     </table>
-    <p>La première équipe à 3, 4 ou 5 buts (au choix au lancement) gagne. Le match dure <span class="accent">8 minutes au plus</span> : à la fin du temps, l'équipe qui mène gagne. À égalité, c'est le <span class="accent">but en or</span> : le prochain but gagne. Toujours rien au bout de 3 minutes ? L'équipe qui a poussé le bouchon dans le camp adverse l'emporte.</p>
+    <p>La première équipe à 3, 4 ou 5 buts (au choix au lancement) gagne. Le match dure <span class="accent">8 minutes au plus</span> : à la fin du temps, l'équipe qui mène gagne. À égalité, c'est le <span class="accent">but en or</span> : le prochain but gagne. Toujours rien au bout de 3 minutes ? L'équipe qui a poussé le bouchon dans le camp adverse l'emporte. Une équipe partie depuis une minute perd par forfait.</p>
 
     <div id="bloc-qr-regles" class="cache">
       <h3>Inviter quelqu'un</h3>
@@ -1249,6 +1249,7 @@ let maVue = null;
 let clePanneau = '';
 let butEnOr = false;
 let echeanceLocale = null;
+let forfaitLocal = null;    // l'équipe d'en face est partie : heure de son forfait
 let finMatchLocale = null;  // fin du temps de jeu (ou du but en or), en heure du téléphone
 let butsChoisis = 3;
 let apercu = null;          // formation survolée pendant le choix (aperçu sur le terrain)
@@ -1342,6 +1343,7 @@ function appliquerEtat(etat) {
   if (BUTS.includes(etat.buts_victoire)) butsChoisis = etat.buts_victoire;
   if (etat.mode) modeChoisi = etat.mode;
   echeanceLocale = etat.delai === null || etat.delai === undefined ? null : Date.now() + etat.delai * 1000;
+  forfaitLocal = etat.forfait ? Date.now() + etat.forfait.reste * 1000 : null;
   finMatchLocale = etat.match && etat.phase !== 'formation' ? Date.now() + etat.match.reste * 1000 : null;
   orienterMonde();
   const nouvellePhase = !avant || avant.phase !== etat.phase || avant.tour !== etat.tour;
@@ -1396,6 +1398,7 @@ function appliquerEtat(etat) {
 function raisonFin(f) {
   const g = EQUIPES[f.gagnante].court, p = EQUIPES[1 - f.gagnante].court;
   return { temps: '⏱ Fin du temps : les ' + g + ' menaient.', but_en_or: '🥇 But en or des ' + g + ' !',
+    forfait: '🏳️ Forfait : les ' + p + ' ont quitté la table.',
     terrain: '⚖️ Égalité : le bouchon a fini dans le camp des ' + p + '.' }[f.raison] || '';
 }
 function annoncerFin(etat) {
@@ -1439,7 +1442,8 @@ function majCompteur() {
     const s = Math.max(0, Math.round((echeanceLocale - Date.now()) / 1000));
     parts.push('<span class="chrono' + (s <= 5 && etat.phase === 'visee' ? ' urgent' : '') + '">⏱ ' + s + ' s</span>');
   }
-  if (finMatchLocale) {
+  if (forfaitLocal) parts.push('🏳️ Forfait des ' + EQUIPES[etat.forfait.equipe].court + ' dans ' + Math.max(0, Math.round((forfaitLocal - Date.now()) / 1000)) + ' s');
+  else if (finMatchLocale) {
     const s = Math.max(0, Math.round((finMatchLocale - Date.now()) / 1000));
     parts.push(etat.match.but_en_or ? '🥇 But en or' : s ? 'Match ' + Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0') : 'Dernier tir');
   }
@@ -1688,8 +1692,8 @@ function panneauSpectateur(etat) {
   }
   const p = ouvrirPanneau('', true);
   p.appendChild(aide(etat.spectateurs.includes(MOI)
-    ? '👀 Nombre impair : tu regardes ce match, tu joueras le suivant.'
-    : '👀 La partie a commencé sans toi : tu la regardes, et tu joues à la suivante.'));
+    ? '👀 Tu attends au bord du terrain : tu entres dès qu’un autre joueur arrive (un par équipe), ou à la place d’un absent. Sinon, tu joues le match suivant.'
+    : '👀 Les équipes sont complètes : tu regardes, et tu joues à la partie suivante.'));
 }
 
 function joueursProchainePartie(etat) {
@@ -1754,7 +1758,7 @@ const salon = creerSalon({
     invite: 'En attente du créateur du salon (il lance le coup d’envoi)...',
   },
   deconnecte: 'Ta place est gardée ; en attendant, la table avance sans toi. Reconnecte-toi pour la reprendre.',
-  qrEnPartie: 'Partie en cours : celui qui rejoint regarde et entre à la partie suivante. Pour quelqu’un qui s’est fait couper, ce lien lui rend sa place.',
+  qrEnPartie: 'Partie en cours : celui qui rejoint entre au tir suivant : à la place d’un absent, ou à deux, un par équipe. Pour quelqu’un qui s’est fait couper, ce lien lui rend sa place.',
 });
 
 // =====================================================================
