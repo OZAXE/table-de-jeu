@@ -1,6 +1,6 @@
 // Outils communs des mini-jeux de La Tournée.
 // Chaque mini-jeu est un module commun/minijeux/<id>.js qui exporte
-//   jouer({ hote, graine, duree, deja, court, rapporter }) -> { arreter() }
+//   jouer({ hote, graine, duree, deja, court, direct, rapporter }) -> { arreter() }
 // Il dessine dans un canvas plein cadre posé dans `hote`, se joue en local
 // (même graine pour tous les téléphones : même partie pour tous) et appelle
 // rapporter(score, { gorgees }) UNE fois, au plus tard à la fin de `duree` secondes
@@ -8,7 +8,10 @@
 // compter dans les jeux au temps, sinon recharger remettrait le chrono à zéro ;
 // gorgees : petites gorgées bues pendant le jeu, jamais de cul sec ; plafonnées
 // par `gorgees_max` côté serveur ; court : version duel, une dizaine de secondes au plus,
-// pour les modules cités dans `duel.jeux` de tournee_config.json).
+// pour les modules cités dans `duel.jeux` de tournee_config.json ; direct : facultatif, pour les
+// jeux où l'on joue vraiment ensemble, voir direct.js).
+
+import { vuEntete } from './direct.js';
 
 // Générateur pseudo-aléatoire déterministe (mulberry32).
 export function aleatoire(graine) {
@@ -58,6 +61,7 @@ export function boucle(maj) {
 
 // Bandeau du haut : nom du mini-jeu, manche, chrono.
 export function bandeau(ctx, l, texte, reste, total) {
+  vuEntete(texte);   // les autres joueurs voient ce score en direct
   ctx.fillStyle = 'rgba(0,0,0,0.45)';
   ctx.fillRect(0, 0, l, 44);
   ctx.fillStyle = '#fff4e6';
