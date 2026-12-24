@@ -1,8 +1,17 @@
 // Chasse-Mouches : des mouches se posent sur le comptoir quelques instants.
 // Écrase-les avant qu'elles repartent ! Une guêpe : -3. Score = points.
-import { aleatoire, creerToile, boucle, bandeau, texteCentre, point, fond, pave, emoji } from './outils.js';
+import { aleatoire, creerToile, boucle, point } from './outils.js';
+import { decor, entete, envol, etiquette, lampe, ombre, OR, poser } from './dessin.js';
+import { guepe, mouche, sousBock, tache, tapette } from './dessin2.js';
 
-const TROUS = 9;
+const TROUS = 9, VOL = 0.14;   // VOL : secondes pour se poser ou repartir
+
+// La table du bar vue de dessus : plateau vert d'eau, chant ivoire.
+const plateau = decor('mouches', (ctx, l, h) => {
+  ctx.fillStyle = '#3f9d8b'; ctx.fillRect(0, 0, l, h);
+  ctx.fillStyle = 'rgba(255,255,255,0.05)'; for (let k = 0; k < l + h; k += 90) { ctx.beginPath(); ctx.moveTo(k, 0); ctx.lineTo(k + 45, 0); ctx.lineTo(k + 45 - h, h); ctx.lineTo(k - h, h); ctx.fill(); }
+  lampe(ctx, l, h, { x: 0.38, y: 0.34, force: 0.38, bords: 'rgba(4,36,34,0.62)' });
+});
 
 export function jouer({ hote, graine, duree, rapporter }) {
   const rng = aleatoire(graine);
@@ -25,12 +34,12 @@ export function jouer({ hote, graine, duree, rapporter }) {
     e.preventDefault();
     if (fini) return;
     const p = point(canvas, e);
-    coup = { x: p.x, y: p.y, t: maintenant };
+    coup = { x: p.x, y: p.y, t: maintenant };   // la tapette tombe où l'on touche
     const tr = trous();
     for (const a of apparitions) {
       if (a.frappe || maintenant < a.t || maintenant > a.t + a.vie) continue;
       const z = tr[a.trou];
-      if (Math.hypot(p.x - z.x, p.y - z.y) <= z.r * 1.15) { a.frappe = true; points += a.guepe ? -3 : 1; }
+      if (Math.hypot(p.x - z.x, p.y - z.y) <= z.r * 1.15) { a.frappe = true; a.quand = maintenant; points += a.guepe ? -3 : 1; }
     }
   };
   canvas.addEventListener('pointerdown', toucher);
@@ -39,21 +48,31 @@ export function jouer({ hote, graine, duree, rapporter }) {
     maintenant = t;
     const { l, h } = toile;
     if (t >= duree) finir();
-    fond(ctx, l, h, '#3a2818', '#120a06');
-    bandeau(ctx, l, 'Chasse-Mouches · ' + points + ' pts', duree - t, duree);
-    const tr = trous();
-    for (const z of tr) { ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.beginPath(); ctx.ellipse(z.x, z.y + z.r * 0.3, z.r, z.r * 0.45, 0, 0, 7); ctx.fill(); }
+    plateau(ctx, l, h);
+    const tr = trous(), k = tr[0].r / 48;
+    tr.forEach((z, i) => poser(ctx, sousBock(Math.round(z.r * 1.02), i % 2 ? '#e2483a' : '#2f6fb0'), z.x, z.y));
     for (const a of apparitions) {
-      if (t < a.t || t > a.t + a.vie + 0.3) continue;
-      const z = tr[a.trou];
-      if (a.frappe) { if (t < a.t + a.vie + 0.3) texteCentre(ctx, a.guepe ? '-3' : '+1', z.x, z.y - z.r, 22, a.guepe ? '#ff6a5a' : '#9cff4a'); continue; }
-      if (t > a.t + a.vie) continue;
-      const b = Math.sin(t * 30) * 2;
-      emoji(ctx, a.guepe ? '🐝' : '🪰', z.x + b, z.y, z.r * 1.1);
+      if (t < a.t) continue;
+      const z = tr[a.trou], cap = (a.t * 7) % 6.28;   // chacune se pose dans son sens
+      if (a.frappe) {
+        const u = t - a.quand;
+        if (u < 0.9) poser(ctx, a.guepe ? guepe(0) : tache(), z.x, z.y, { angle: cap, echelle: k * (a.guepe ? 0.8 : 1), opacite: Math.min(1, (0.9 - u) * 3) });
+        continue;
+      }
+      const reste = a.t + a.vie - t;
+      if (reste < -VOL) continue;
+      // Elle arrive en grandissant, tremble sur place, puis s'envole.
+      const u = Math.min(1, (t - a.t) / VOL), v = Math.max(0, -reste / VOL), loin = (1 - u) + v;
+      const x = z.x + Math.sin(t * 9 + a.t) * 2.5 + Math.sin(cap) * loin * 60 * (v ? 1 : -1), y = z.y + Math.cos(t * 7 + a.t) * 2 - Math.cos(cap) * loin * 60 * (v ? 1 : -1);
+      ombre(ctx, x + 5 + loin * 14, y + 8 + loin * 18, 25 * k, 22 * k, 0.4 * (1 - loin * 0.6));
+      const aile = Math.floor(t * 22) % 2;
+      poser(ctx, a.guepe ? guepe(aile) : mouche(aile), x, y, { angle: cap + Math.sin(t * 5 + a.t) * 0.12, echelle: k * (0.98 + loin * 0.3), opacite: 1 - loin * 0.7 });
     }
-    if (coup && t - coup.t < 0.15) emoji(ctx, '🗞️', coup.x, coup.y, 60);
-    if (t < 2) texteCentre(ctx, 'Écrase les mouches, pas les guêpes 🐝', l / 2, h - 40, 16, '#e0c8b4', 600);
-    if (fini) { pave(ctx, l / 2 - 130, h / 2 - 45, 260, 90, 18, 'rgba(0,0,0,0.75)'); texteCentre(ctx, points + ' points', l / 2, h / 2, 40, '#ffc23a'); }
+    if (coup && t - coup.t < 0.2) { const u = (t - coup.t) / 0.2; poser(ctx, tapette(), coup.x, coup.y, { echelle: k * (u < 0.5 ? 0.95 : 0.95 + (u - 0.5) * 0.5), opacite: u < 0.5 ? 1 : 2 - u * 2 }); }
+    for (const a of apparitions) if (a.frappe && t - a.quand < 0.8) { const z = tr[a.trou]; envol(ctx, a.guepe ? '-3' : '+1', z.x, z.y - z.r * 0.7 - (t - a.quand) * 45, !a.guepe); }
+    entete(ctx, l, 'Chasse-Mouches', points + ' point' + (Math.abs(points) > 1 ? 's' : ''), duree - t, duree);
+    if (t < 2.2) etiquette(ctx, 'Écrase les mouches', l / 2, h - 62, { sous: 'mais pas les guêpes jaunes : -3', opacite: Math.min(1, (2.2 - t) * 3) });
+    if (fini) { const n = Math.max(0, points); etiquette(ctx, n + ' point' + (n > 1 ? 's' : ''), l / 2, h / 2, { taille: 52, fond: OR }); }
   });
   return { arreter() { arreterBoucle(); canvas.removeEventListener('pointerdown', toucher); toile.liberer(); finir(); } };
 }
