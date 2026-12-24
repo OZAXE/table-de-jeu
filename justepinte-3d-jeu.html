@@ -139,6 +139,12 @@
     #joueurs { top: 88px; left: 8px; right: 8px; flex-direction: row; flex-wrap: wrap; gap: 4px; justify-content: center; }
     .joueur { padding: 3px 9px; font-size: 13px; min-width: 0; gap: 5px; }
     .joueur .info { font-size: 11px; }
+    /* À 9 et plus : trois par ligne, pour laisser voir la table. */
+    #joueurs.nombreux { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 3px; }
+    #joueurs.nombreux .joueur { padding: 2px 5px; font-size: 12px; gap: 4px; }
+    #joueurs.nombreux .pastille { width: 9px; height: 9px; }
+    #joueurs.nombreux .nom { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    #joueurs.nombreux .info { font-size: 10px; letter-spacing: -0.3px; }
     #bandeau { top: 12px; max-width: calc(100vw - 130px); left: 8px; transform: none; text-align: left; }
     #message { font-size: 17px; }
     #rappel { font-size: 12px; }
@@ -229,7 +235,7 @@
       <tr><td>Le plus loin</td><td>Il boit <span class="accent">2 gorgées</span>.</td></tr>
       <tr><td>L'avant-dernier</td><td>1 gorgée, dès 5 joueurs.</td></tr>
       <tr><td>Pas de réponse</td><td>2 gorgées.</td></tr>
-      <tr><td>🎯 Dans le mille</td><td>Il <span class="accent">distribue 3 gorgées</span> (et ne boit jamais).</td></tr>
+      <tr><td>🎯 Dans le mille</td><td>Il ne boit pas. Et s'il est <span class="accent">le plus proche</span>, il <span class="accent">distribue 3 gorgées</span> à qui il veut, depuis son téléphone. À égalité, c'est le premier à avoir répondu.</td></tr>
       <tr><td>Fin de partie</td><td>Le dernier au classement boit 3 gorgées.</td></tr>
     </table>
 
@@ -267,6 +273,7 @@ import { boite, eclairer, pinte, remplir, sousBock, prenom as dessinerPrenom } f
 import { animerFetes, decorerFetes } from './da/fetes3d.js';
 import { suivreZoneLibre } from './da/cadrage.js';
 import { creerSalon } from './commun/salon.js';
+import { blocDistribution, texteDistribution } from './commun/distribuer.js';
 import {
   FOND as FOND_SALLE, preparerAmbiancePub, creerTablePub, creerDecorPub, creerChaisePub,
   POLICE_TEXTE, quandPolicesPub,
@@ -514,7 +521,7 @@ function animerRevelation(etat, instantane) {
     let r = 0;
     while (rangs[r] !== undefined && p.x - rangs[r] < 0.16) r++;
     rangs[r] = p.x;
-    p.z = [0.17, -0.17, 0.32, -0.32, 0.47, -0.47, 0.6, -0.6][r] || 0.6;
+    p.z = [0.17, -0.17, 0.32, -0.32, 0.47, -0.47, 0.6, -0.6, 0.73, -0.73, 0.86, -0.86][r] || 0.86;
   });
   // Le plus loin arrive d'abord, le plus proche en dernier (suspense).
   poses.sort((a, b) => b.l.ecart - a.l.ecart);
@@ -682,7 +689,9 @@ function annoncer(gros, petit, couleur, duree, opts = {}) {
 // SIÈGES : sous-verre, chope, étiquette, icône, chaise
 // Chacun se voit au premier plan : dire les prénoms, jamais « à gauche ».
 // =====================================================================
-const COULEURS = [0x2f7fe0, 0xe2483a, 0x2fae5c, 0xa45ce0, 0xf0b81e, 0x18b3b8, 0xf47c20, 0xee5fa2];
+const COULEURS = [0x2f7fe0, 0xe2483a, 0x2fae5c, 0xa45ce0, 0xf0b81e, 0x18b3b8, 0xf47c20, 0xee5fa2, 0x8a9a4a, 0x8f5a34, 0xb0b0b0, 0x6ad4b0];
+// À 9 et plus, tout rapetisse pour que les places ne se touchent pas.
+function echelleSieges(n) { return n > 10 ? 0.68 : n > 7 ? 0.85 : 1; }
 const sieges = [];
 
 function dirSiege(i, n) {
@@ -696,7 +705,7 @@ function creerSieges(noms) {
   sieges.forEach(s => scene.remove(s.groupe));
   sieges.length = 0;
   const n = noms.length;
-  const echelle = n > 7 ? 0.85 : 1;
+  const echelle = echelleSieges(n);
   for (let i = 0; i < n; i++) {
     const dir = dirSiege(i, n);
     const groupe = new THREE.Group();
@@ -859,6 +868,9 @@ function clientRecevoir(msg) {
     case 'jp_etat':
       quandLibre(() => appliquerEtat(msg));
       break;
+    case 'jp_distribution':
+      quandLibre(() => annoncerDon(msg.joueur, msg.pour, '🎯 ' + prenom(msg.joueur) + ' distribue'));
+      break;
     case 'jp_reponse':
       quandLibre(() => {
         MOI = msg.index;
@@ -897,6 +909,7 @@ function appliquerEtat(etat) {
   }
   const nouvellePhase = !avant || avant.phase !== etat.phase || avant.manche !== etat.manche;
 
+  if (nouvellePhase) donsEnCours = [];
   if (etat.phase === 'question' && nouvellePhase) {
     viderRegle();
     annoncer('Question ' + etat.manche + ' / ' + etat.nb_manches, etat.question ? CATEGORIES[etat.question.categorie] || etat.question.nom_categorie : '', '#f5c04a', 1.6);
@@ -926,8 +939,9 @@ function annoncerManche(etat) {
   if (!res) return;
   const moi = res.lignes.find(l => l.joueur === MOI);
   const mille = res.mille.map(m => m.joueur);
+  const don = res.distribution;
   if (mille.includes(MOI)) {
-    annoncer('🎯 DANS LE MILLE !', 'Distribue ' + res.mille[0].distribue + ' gorgées', '#9fe0b4', 2.4, { flash: true, vibrer: [60, 40, 120] });
+    annoncer('🎯 DANS LE MILLE', don && don.joueur === MOI ? 'Choisis qui boit tes ' + don.nb + ' gorgées' : 'Un point de plus', '#9fe0b4', 2.4, { flash: true, vibrer: [60, 40, 120] });
   } else if (moi && moi.boit) {
     annoncer('🍺 Tu bois ' + moi.boit, 'Trop loin cette fois', '#ff8a6a', 2.0, { vibrer: 200 });
     encaisser(MOI);
@@ -1002,6 +1016,8 @@ setInterval(majCompteur, 1000);
 
 function majListeJoueurs(etat) {
   elJoueurs.innerHTML = '';
+  const serre = etat.joueurs.length > 8;
+  elJoueurs.classList.toggle('nombreux', serre);
   etat.joueurs.forEach((nom, i) => {
     const d = document.createElement('div');
     d.className = 'joueur' + (etat.partis[i] ? ' absent' : '');
@@ -1010,10 +1026,10 @@ function majListeJoueurs(etat) {
     p.style.background = '#' + COULEURS[i % COULEURS.length].toString(16).padStart(6, '0');
     const nm = document.createElement('span');
     nm.className = 'nom';
-    nm.textContent = (etat.phase === 'question' && etat.a_repondu[i] ? '✔️ ' : '') + nom + (i === MOI ? ' (toi)' : '');
+    nm.textContent = (etat.phase === 'question' && etat.a_repondu[i] ? '✔️ ' : '') + (serre && i === MOI ? 'Toi' : nom + (i === MOI ? ' (toi)' : ''));
     const inf = document.createElement('span');
     inf.className = 'info';
-    inf.textContent = '⭐ ' + etat.points[i] + ' · 🍺 ' + etat.gorgees[i];
+    inf.textContent = serre ? '⭐' + etat.points[i] + ' 🍺' + etat.gorgees[i] : '⭐ ' + etat.points[i] + ' · 🍺 ' + etat.gorgees[i];
     inf.title = 'points · gorgées bues';
     d.append(p, nm, inf);
     elJoueurs.appendChild(d);
@@ -1057,6 +1073,20 @@ function rangee() {
   r.className = 'rangee';
   return r;
 }
+// Les gorgées que je donne : à tous les présents sauf moi.
+let donsEnCours = [];
+function blocDon(etat, nb, donner) {
+  const joueurs = presents(etat).filter(i => i !== MOI).map(i => ({ index: i, nom: etat.joueurs[i], couleur: '#' + COULEURS[i % COULEURS.length].toString(16).padStart(6, '0') }));
+  return blocDistribution({ nb, joueurs, choix: donsEnCours, bouton, rangee, donner });
+}
+// Quelqu'un donne ses gorgées : ceux qui boivent le savent tout de suite.
+function annoncerDon(donneur, pour, titre) {
+  const pourMoi = pour.filter(i => i === MOI).length;
+  const detail = texteDistribution(pour, i => (i === MOI ? 'toi' : prenom(i)));
+  if (pourMoi) annoncer('🍺 Tu bois ' + pourMoi, 'Merci ' + prenom(donneur) + ' !', '#ff8a6a', 2.4, { flash: true, vibrer: 200 });
+  else annoncer(titre, detail, '#f5c04a', 2.4);
+  [...new Set(pour)].forEach(encaisser);
+}
 // Envoie une intention et gèle le panneau : l'état suivant le reconstruira.
 function agir(msg) {
   elPanneau.querySelectorAll('button').forEach(b => { b.disabled = true; });
@@ -1069,7 +1099,7 @@ function rafraichirPanneau(forcer) {
   if (!enPartie || !etatCourant) return;
   const etat = etatCourant;
   const cle = [etat.phase, etat.manche, MOI >= etat.joueurs.length, maReponse, enEdition,
-    etat.phase === 'revelation' ? etat.suivants[MOI] : '', etat.phase === 'fin' ? joueursProchainePartie(etat) : ''].join('|');
+    etat.phase === 'revelation' ? etat.suivants[MOI] + JSON.stringify(etat.resultat.distribution) + (attendMonDon(etat) ? etat.partis.join() : '') : '', etat.phase === 'fin' ? joueursProchainePartie(etat) : ''].join('|');
   if (!forcer && cle === clePanneau) { majPanneauLeger(etat); return; }
   clePanneau = cle;
   if (MOI >= etat.joueurs.length) { panneauSpectateur(etat); return; }
@@ -1179,6 +1209,12 @@ function tableauManche(etat) {
   return t;
 }
 
+// Le plus proche, dans le mille, n'a pas encore choisi à qui il donne ses gorgées : c'est moi ?
+function attendMonDon(etat) {
+  const d = etat.resultat && etat.resultat.distribution;
+  return !!d && d.joueur === MOI && !d.pour;
+}
+
 function panneauRevelation(etat) {
   const q = etat.question;
   const reste = finAnimation - Date.now();
@@ -1201,19 +1237,22 @@ function panneauRevelation(etat) {
     i.textContent = q.info;
     p.appendChild(i);
   }
-  p.appendChild(tableauManche(etat));
-  if (etat.resultat.mille.length) {
-    const qui = etat.resultat.mille.map(m => m.joueur);
-    const n = etat.resultat.mille[0].distribue;
-    p.appendChild(aide('🎯 ' + (qui.length === 1 && qui[0] === MOI ? 'Tu distribues ' + n + ' gorgées.'
-      : qui.map(j => nomDe(j)).join(', ') + (qui.length > 1 ? ' distribuent ' : ' distribue ') + n + ' gorgées.')));
+  const don = etat.resultat.distribution;
+  if (attendMonDon(etat)) {
+    p.appendChild(blocDon(etat, don.nb, pour => agir({ type: 'jp_distribuer', pour })));
+  } else if (don) {
+    const moi = don.joueur === MOI;
+    const rapide = don.egalite ? ' (le plus rapide)' : '';
+    p.appendChild(aide('🎯 ' + (don.pour ? (moi ? 'Tu distribues' : prenom(don.joueur) + ' distribue') + rapide + ' : ' + texteDistribution(don.pour, i => (i === MOI ? 'toi' : prenom(i))) + '.'
+      : prenom(don.joueur) + rapide + (etat.partis[don.joueur] ? ' est parti avec ses ' : ' choisit qui boit ses ') + don.nb + ' gorgées.')));
   }
+  p.appendChild(tableauManche(etat));
   const r = rangee();
   const derniere = etat.manche >= etat.nb_manches;
   const bt = bouton(etat.suivants[MOI] ? 'En attente des autres…' : derniere ? 'Voir le classement ▶' : 'Question suivante ▶', '',
     () => agir({ type: 'jp_suivant' }));
   bt.disabled = !!etat.suivants[MOI];
-  r.appendChild(bt);
+  if (!attendMonDon(etat)) r.appendChild(bt);   // d'abord donner ses gorgées
   p.appendChild(r);
   const c = document.createElement('div');
   c.className = 'compte';
@@ -1325,7 +1364,7 @@ function blocReglage(redessiner) {
 let enPartie = false;
 
 const JOUEURS_MIN = 2;
-const JOUEURS_MAX = 8;
+const JOUEURS_MAX = 12;
 
 // Écran d'accueil, connexion, salle d'attente et QR : communs à tous les jeux.
 const salon = creerSalon({
@@ -1339,7 +1378,7 @@ const salon = creerSalon({
   moi: () => MOI,
   recevoir: clientRecevoir,
   attente: {
-    invitation: 'De 2 à 8 joueurs : une question chiffrée par manche, chacun répond en secret sur son téléphone. Le QR de la soirée est sur l’accueil.',
+    invitation: 'De 2 à 12 joueurs : une question chiffrée par manche, chacun répond en secret sur son téléphone. Le QR de la soirée est sur l’accueil.',
     reglages: (p, n, redessiner) => p.appendChild(blocReglage(redessiner)),
     bouton: 'Démarrer le quiz',
     demarrer: messageDemarrer,
@@ -1428,7 +1467,7 @@ function boucle() {
   // Plus la caméra recule, plus les prénoms grossissent (lisibles sans se toucher).
   const recul = THREE.MathUtils.clamp(camera.position.distanceTo(camCibleActuelle) / 6.2, 1, 1.4);
   sieges.forEach(st => {
-    const e = sieges.length > 7 ? 0.85 : 1;
+    const e = echelleSieges(sieges.length);
     st.etiquette.scale.set(0.9 * e * recul, 0.225 * e * recul, 1);
   });
   camera.lookAt(camCibleActuelle);
