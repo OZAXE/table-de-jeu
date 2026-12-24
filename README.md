@@ -52,7 +52,7 @@ Signal « à toi » : `Soiree.sonnerTour()` joue deux notes et fait vibrer (Pico
 tant que l'écran n'a pas été touché, et Safari n'a pas de vibreur : toujours l'accompagner d'une annonce à l'écran.
 Chargé par l'accueil et par chaque page de jeu : prénom saisi une seule fois (`shield.nom`),
 code de soirée commun à tous les jeux (`shield.soiree`). Quand le serveur annonce `salon_jeu`,
-chaque page ouvre le nouveau jeu.
+chaque page ouvre le nouveau jeu. Un téléphone coupé à ce moment-là l'apprend à son retour (`suivreGroupe`, dans `soiree.js`).
 Une page de jeu doit appeler `Soiree.memoriser`, `Soiree.traiterMessage`,
 `Soiree.verifierJeuEnCours` et passer son bouton de lancement par `Soiree.lancer`
 (`commun/salon.js` s'en charge ; « Rejouer » reste à la page).
@@ -81,6 +81,8 @@ Panneau et textes communs à BeerBattle et Cal 12 ; les règles sont dans `paris
 ## Le salon, commun aux jeux 3D (`commun/salon.js` et `commun/lien.js`)
 - `commun/lien.js` : la connexion seule (battement, reconnexion, resynchronisation), sans affichage.
   Test instantané : `node tests/lien_essai.mjs`, à lancer après toute modification.
+  Une connexion bloquée est relancée après 20 s ; après l'abandon, le retour du réseau ou de l'écran relance tout seul.
+  Remplacé par un autre onglet (4002) ou table complète (4005) : la page le dit et n'insiste pas.
 - `commun/salon.js` : écran d'accueil, code de salon, salle d'attente, place gardée, « Déconnecté »,
   QR des règles. Une page appelle `creerSalon({...})` (options expliquées en tête du fichier) puis
   `salon.demarrer()`. Une correction s'y fait UNE fois pour tous les jeux.

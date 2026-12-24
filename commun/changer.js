@@ -116,7 +116,7 @@
     if (msg.gagnant) {
       const n = msg.voix[msg.gagnant] || 0;
       annoncer(msg.titre + ' !', 'Choisi par ' + n + ' voix. On y va…');
-      const s = Soiree.actuelle();
+      const s = Soiree.ici();
       setTimeout(() => { location.href = Soiree.lienJeu(msg.gagnant, s && s.table) + '&changer=1'; }, 2200);
     } else if (msg.raison !== 'annule') {
       annoncer(continuer ? 'On continue' : 'Pas de changement',
@@ -171,7 +171,7 @@
   }
 
   async function ouvrir() {
-    const s = Soiree.actuelle();
+    const s = Soiree.ici();
     if (!s || document.querySelector('.changer-voile')) return;
     const { voile, feuille } = ouvrirFeuille('Changer de jeu');
     const fermer = () => voile.remove();

@@ -597,20 +597,26 @@
       l2.appendChild(quitter);
       contenu.appendChild(l2);
 
+      // Serveur injoignable : on réessaie tout seul, sinon la page restait là-dessus jusqu'à ce qu'on la rouvre.
+      const injoignable = () => {
+        if (perime()) return;
+        etat.textContent = 'Serveur injoignable pour le moment, on réessaie…';
+        setTimeout(() => { if (!perime()) afficher(); }, 8000);
+      };
       // Appli rouverte après une pause : le serveur s'est peut-être endormi.
       if (!await Soiree.attendreServeur(s.serveur, (sec) => { etat.textContent = Soiree.texteReveil(sec); })) {
-        if (perime()) return;
-        etat.textContent = 'Serveur injoignable pour le moment.';
+        injoignable();
         return;
       }
       let info;
       try {
         info = await Soiree.infoSoiree(s.code, s.serveur, Soiree.nom(), s.table);
       } catch (e) {
-        etat.textContent = 'Serveur injoignable pour le moment.';
+        injoignable();
         return;
       }
       if (perime()) return;
+      if (!info.existe && rouverte.code === s.code && Date.now() - rouverte.a < 10000) { injoignable(); return; }
       if (!info.existe) {
         // Le serveur a redémarré (mise à jour, mise en veille) et a oublié
         // les tables : on rouvre la soirée sous le même code.
@@ -618,13 +624,14 @@
           const r = await (await fetch(Soiree.http(s.serveur) + '/soiree/' + s.code + '/rouvrir')).json();
           if (perime()) return;
           if (r.existe) {
+            rouverte = { code: s.code, a: Date.now() };
             erreur.textContent = '';
             const n = el('p', { className: 'etat' }, 'Le serveur a redémarré : la soirée repart à vide, avec le même code et le même QR.');
             setTimeout(() => afficher().then(() => contenu.appendChild(n)), 0);
             return;
           }
         } catch (e) { /* on retombe sur le message ci-dessous */ }
-        etat.textContent = 'Serveur injoignable pour le moment.';
+        injoignable();
         return;
       }
       majPresents(presents, s, info);
@@ -768,7 +775,8 @@
         if (document.hidden) return;
         try {
           const info = await Soiree.infoSoiree(s.code, s.serveur, Soiree.nom(), s.table);
-          if (!info.existe || !bloc.isConnected) return;
+          if (!bloc.isConnected) return;
+          if (!info.existe) { afficher(); return; }      // le serveur a redémarré : la soirée se rouvre
           // Les tables ont changé (nouvelle table, jeu lancé, quelqu'un assis) : on redessine,
           // sauf pendant la saisie du prénom.
           if (signer(info.tables) !== signatureTables && document.activeElement !== champPrenom) { afficher(); return; }
@@ -780,6 +788,7 @@
     // Une réponse lente du serveur ne doit pas écrire par-dessus un affichage plus récent
     // (soirée quittée entre-temps, par exemple).
     let affichage = 0;
+    let rouverte = {};         // dernière soirée rouverte après un redémarrage : pas deux fois de suite
     function afficher() {
       const s = Soiree.actuelle();
       const numero = ++affichage;

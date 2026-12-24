@@ -31,7 +31,7 @@ class FausseSocket {
   close() { this.tomber(); }
   ouvrir() { this.readyState = 1; this.onopen(); }
   dire(msg) { this.onmessage({ data: JSON.stringify(msg) }); }
-  tomber() { this.readyState = 3; if (this.onclose) this.onclose(); }
+  tomber(code) { this.readyState = 3; if (this.onclose) this.onclose({ code }); }
 }
 let sockets = [];
 const ecouteurs = {};
@@ -101,11 +101,41 @@ const essais = {
     }
     assert.deepEqual(attentes, [1, 2, 3, 4, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5]);
     const n = sockets.length;
-    avancer(60000); evenement('online');
-    assert.equal(sockets.length, n, 'plus rien tant que le joueur ne relance pas');
+    avancer(60000);
+    assert.equal(sockets.length, n, 'plus rien tant que rien ne change');
     lien.reprendre();
     derniere().tomber(); avancer(1000);
     assert.equal(sockets.length, n + 2, 'le compte est reparti de zéro');
+  },
+  'après l’abandon, le réseau ou l’écran qui revient relance tout seul'() {
+    for (const signe of [() => evenement('online'), () => { cacher(true); cacher(false); }]) {
+      const { lien, journal } = nouveau({ essaisMax: 1 });
+      lien.connecter(); derniere().ouvrir(); derniere().tomber(); avancer(1000); derniere().tomber();
+      assert.equal(journal.at(-1), 'abandon');
+      const n = sockets.length;
+      signe();
+      assert.equal(sockets.length, n + 1);
+      evenement('online');
+      assert.equal(sockets.length, n + 1, 'une seule connexion à la fois');
+    }
+  },
+  'connexion qui ne s’ouvre jamais : abandonnée au bout de 20 s, puis un autre essai'() {
+    const { lien, journal } = nouveau();
+    lien.connecter();
+    avancer(20000); assert.equal(sockets.length, 1);
+    avancer(7000);
+    assert.equal(sockets.length, 2);
+    assert.equal(sockets[0].readyState, 3);
+    assert.deepEqual(journal, ['perdu']);
+  },
+  'place reprise ailleurs ou table complète : on n’insiste pas'() {
+    for (const [code, attendu] of [[4002, 'remplace'], [4005, 'complet']]) {
+      const { lien, journal } = nouveau({ remplace: () => journal.push('remplace'), complet: () => journal.push('complet') });
+      lien.connecter(); derniere().ouvrir(); derniere().tomber(code);
+      avancer(60000); evenement('online');
+      assert.equal(sockets.length, 1);
+      assert.deepEqual(journal, ['ouvert', attendu]);
+    }
   },
   'essaisMax réglable'() {
     const { lien, journal } = nouveau({ essaisMax: 2 });

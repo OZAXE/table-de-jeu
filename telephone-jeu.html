@@ -1139,7 +1139,9 @@ const lien = creerLien({
     recevoir(msg);
   },
   perdu() { rappel.textContent = 'Connexion perdue, reconnexion…'; },
-  abandon: ecranDeconnecte,
+  abandon() { ecranDeconnecte(); },
+  remplace: ecranRemplace,
+  complet() { ecranDeconnecte('Table complète', 'Il n’y a plus de place à cette table. Attends que quelqu’un parte, ou ouvre une autre table depuis l’accueil.'); },
 });
 
 Soiree.envoyerTable = lien.envoyer;
@@ -1158,11 +1160,11 @@ function ecranRemplace() {
     el('p', { class: 'doux', text: 'Ta place a été reprise depuis un autre onglet ou téléphone, avec le même prénom.' }),
     el('button', { class: 'principal large', text: 'Reprendre ici', onclick: lien.reprendre })));
 }
-function ecranDeconnecte() {
+function ecranDeconnecte(titre = 'Connexion perdue', texte = 'Ta place est gardée ; en attendant, la partie avance sans toi.') {
   ecranCourant = 'deconnecte';
   vue.replaceChildren(el('div', { class: 'carte attente' },
-    el('div', { class: 'gros', text: '📡' }), el('h2', { text: 'Connexion perdue' }),
-    el('p', { class: 'doux', text: 'Ta place est gardée ; en attendant, la partie avance sans toi.' }),
+    el('div', { class: 'gros', text: '📡' }), el('h2', { text: titre }),
+    el('p', { class: 'doux', text: texte }),
     el('button', { class: 'principal large', text: 'Reconnecter', onclick: lien.reprendre })));
 }
 

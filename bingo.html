@@ -250,6 +250,8 @@
     minuteur = setTimeout(() => { minuteur = null; seConnecter(); }, Math.min(1000 * tentatives, 5000));
   }
   setInterval(() => {
+    // Connexion qui ne s'ouvre jamais (Wi-Fi sans Internet) : on en essaie une autre.
+    if (ws && ws.readyState === WebSocket.CONNECTING && Date.now() - dernierSignal > 20000) seConnecter();
     if (!ws || ws.readyState !== WebSocket.OPEN) return;
     try { ws.send('{"type":"ping"}'); } catch (e) { /* elle se fermera */ }
     if (!document.hidden && Date.now() - dernierSignal > 15000) seConnecter();

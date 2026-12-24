@@ -82,6 +82,7 @@ export function creerSalon(o) {
   let jeton = null;           // permet de retrouver sa place après une coupure
   let joueurs = [];
   let enLigne = false;        // déjà connecté au moins une fois à un salon
+  let deconnecte = false;     // le panneau « Déconnecté » est affiché
   // Page servie en local : on vise le serveur local par défaut.
   let serveur = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) ? 'local' : 'render';
 
@@ -110,6 +111,8 @@ export function creerSalon(o) {
     ouvert(retour) {
       rappeler(retour ? 'Reconnecté.' : '', retour);   // efface « Connexion au serveur... »
       enLigne = true;
+      // Reconnecté sans avoir touché « Reconnecter » (réseau retrouvé, écran rallumé).
+      if (deconnecte) { deconnecte = false; cacherPanneau(); }
       if (!o.enPartie()) (o.ecranConnexion || panneauAttente)();
       Soiree.verifierJeuEnCours(jeu);
     },
@@ -120,7 +123,9 @@ export function creerSalon(o) {
       o.recevoir(msg);
     },
     perdu() { rappeler('Connexion perdue, reconnexion…'); },
-    abandon: panneauDeconnecte,
+    abandon() { panneauDeconnecte(); },
+    remplace: panneauRemplace,
+    complet() { panneauDeconnecte('Table complète', 'Il n’y a plus de place à cette table. Attends que quelqu’un parte, ou ouvre une autre table depuis l’accueil.'); },
     erreur() { rappeler('Erreur de connexion au serveur'); },
   });
 
@@ -308,7 +313,7 @@ export function creerSalon(o) {
 
   // --- Connexion perdue ou reprise ailleurs ---
   function boutonReprendre(texte) {
-    return bouton(texte, '', () => { cacherPanneau(); lien.reprendre(); });
+    return bouton(texte, '', () => { deconnecte = false; cacherPanneau(); lien.reprendre(); });
   }
   // Notre place a été reprise depuis un autre onglet ou un autre appareil (même
   // prénom) : surtout ne pas se reconnecter tout seul, sinon les deux écrans se
@@ -322,11 +327,12 @@ export function creerSalon(o) {
     r.appendChild(bouton('Tous les jeux', secondaire, () => { location.href = 'index.html'; }));
     p.appendChild(r);
   }
-  function panneauDeconnecte() {
-    ui.message.textContent = 'Connexion perdue';
+  function panneauDeconnecte(titre = 'Déconnecté', texte = o.deconnecte) {
+    deconnecte = true;
+    ui.message.textContent = titre === 'Déconnecté' ? 'Connexion perdue' : titre;
     if (o.avantDeconnecte) o.avantDeconnecte();
-    const p = ouvrirPanneau('Déconnecté');
-    p.appendChild(aide(o.deconnecte));
+    const p = ouvrirPanneau(titre);
+    p.appendChild(aide(texte));
     const r = rangee();
     r.appendChild(boutonReprendre('Reconnecter'));
     r.appendChild(bouton('Quitter', secondaire, async () => {
