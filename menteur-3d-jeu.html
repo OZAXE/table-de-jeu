@@ -1363,8 +1363,9 @@ function rafraichirPanneau() {
   if (!enPartie || !etatCourant) return;
   const etat = etatCourant;
   reinitialiserClics();
-  if (MOI >= etat.joueurs.length) { panneauSpectateur(etat); return; }
+  // La fin d'abord : arrivé devant une partie finie que tous ont quittée, il doit pouvoir relancer.
   if (etat.phase === 'fin') { panneauFin(etat); return; }
+  if (MOI >= etat.joueurs.length) { panneauSpectateur(etat); return; }
   if (!etat.vivants[MOI]) { panneauElimine(etat); return; }
   if (etat.phase === 'jeu') { panneauJeu(etat); return; }
   if (etat.phase === 'cible') { panneauCible(etat); return; }
@@ -1576,6 +1577,7 @@ function demarrerScene(noms) {
   maMain = [];
   selection = [];
   dernierEvenement = '';
+  derniereRevelation = 0;      // le serveur recompte à chaque partie : sinon « Rejouer » se jouait sans révélations
   cacherPanneau();
   reinitialiserClics();
   synchroniserPile(0);

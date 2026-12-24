@@ -1166,7 +1166,7 @@ function clientRecevoir(msg) {
       // a son prenom, et deux joueurs homonymes ne se melangent plus.
       MOI = msg.index;
       salon.garderPlace(msg);
-      if (!enPartie) salon.panneauAttente();
+      if (!enPartie) { salon.panneauAttente(); asseoirPresents(); }
       break;
 
     case 'joueur_rejoint':
@@ -1177,13 +1177,13 @@ function clientRecevoir(msg) {
       // resync, les autres restaient sur « plus assez de joueurs », le
       // revenant noté parti, et personne n'avait la main : partie figée.
       if (enPartie && msg.retour && etatCourant && etatCourant.phase === 'attente') demanderEtat();
-      if (!enPartie) salon.panneauAttente();
+      if (!enPartie) { salon.panneauAttente(); asseoirPresents(); }
       break;
 
     case 'joueur_parti':
       salon.joueurs = msg.joueurs;
       if (enPartie) elRappel.textContent = msg.nom + ' a quitte la partie.';
-      if (!enPartie) salon.panneauAttente();
+      if (!enPartie) { salon.panneauAttente(); asseoirPresents(); }
       break;
 
     case 'partie_demarree':
@@ -1299,7 +1299,12 @@ function appliquerEtat(etat) {
   placerGobelet(etat.joueur_courant);
   // Pendant MON annonce, un état (arrivée d'un joueur...) ne doit pas faire
   // disparaître mes dés : « Regarder les dés » montrerait un gobelet vide.
-  if (!(etat.phase === 'annonce' && etat.joueur_courant === MOI)) montrerDes(false);
+  if (!(etat.phase === 'annonce' && etat.joueur_courant === MOI)) {
+    montrerDes(false);
+    // Mon tour a passé pendant que je regardais les dés : sans bouton pour en sortir,
+    // la caméra restait dans le gobelet.
+    if (regardeDedans) vueTable();
+  }
   if (etat.phase !== 'resultat') resultatCompte = null;
 
   if (etat.message) elMessage.textContent = etat.message;
@@ -1829,6 +1834,15 @@ function remettreCompteursAZero() {
   if (etatCourant) majListeJoueurs(etatCourant);
 }
 
+// Salle d'attente : les vrais présents autour de la table, à la place du décor
+// de l'écran d'accueil. Notre index peut arriver après la liste : on l'attend.
+function asseoirPresents() {
+  const noms = salon.joueurs;
+  if (MOI >= noms.length) return;
+  creerSieges(noms);
+  placerGobelet(MOI, true);
+}
+
 function demarrerScene(noms) {
   // Le serveur renvoie partie_demarree à CHAQUE reconnexion (téléphone
   // verrouillé, réseau changé...) : on garde alors les compteurs de la
@@ -1944,7 +1958,7 @@ function animer() {
   renderer.render(scene, camera);
 }
 
-creerSieges(['Toi', 'Fury', 'Romanoff', 'Barton']);
+creerSieges(['Toi', 'Fury', 'Romanoff', 'Barton']);   // décor de l'écran d'accueil, avant d'entrer dans un salon
 placerGobelet(0, true);
 
 salon.demarrer();

@@ -1593,6 +1593,8 @@ function demarrerScene(noms) {
   monPari = null;
   cleScrutin = '';
   dernierEvenement = '';
+  derniereElimination = 0;     // sinon « Rejouer » n'animait plus les premières éliminations
+  derniereDevinette = '';
   cacherPanneau();
   reinitialiserClics();
   construireTable(noms);

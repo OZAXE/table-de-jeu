@@ -1911,6 +1911,8 @@ function rafraichirPanneau() {
   const etat = etatCourant;
   reinitialiserClics();
 
+  // La fin d'abord : celui qui regardait doit pouvoir relancer si les autres sont partis.
+  if (etat.phase === 'fin') { panneauFin(etat); return; }
   if (MOI >= etat.joueurs.length) { panneauSpectateur(); return; }
   if (etat.phase === 'composition') {
     if (etat.chargeur === MOI) panneauComposition(etat);
@@ -1918,7 +1920,6 @@ function rafraichirPanneau() {
     return;
   }
   if (etat.phase === 'objets') { panneauTour(etat); return; }
-  if (etat.phase === 'fin') { panneauFin(etat); return; }
   cacherPanneau();
 }
 
@@ -2120,7 +2121,7 @@ function panneauMenottes(etat) {
 
 function panneauSpectateur() {
   const p = ouvrirPanneau('Spectateur');
-  p.appendChild(aide('La table est pleine : huit joueurs au maximum. Tu suis la partie en direct.'));
+  p.appendChild(aide('La table est pleine : huit joueurs au maximum. Tu suis la partie en direct, et tu t’assois dès qu’une place se libère.'));
   const r = rangee();
   r.appendChild(bouton('Quitter le salon', 'sombre', salon.quitter));
   p.appendChild(r);

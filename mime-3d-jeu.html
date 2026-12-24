@@ -95,6 +95,10 @@
   }
   .mot-mm.neuf { animation: mm-mot 0.18s ease-out; }
   @keyframes mm-mot { from { transform: translateX(26px); opacity: 0.2; } to { transform: none; opacity: 1; } }
+  /* Posé à droite de « Passer » sans rien pousser : les boutons ne bougent pas sous le doigt. */
+  .passer-mm { position: relative; margin-bottom: 7px; }
+  #panneau .abandon-mm { position: absolute; right: 0; top: 0; bottom: 0; width: min(112px, calc(50% - 55px)); padding: 0 2px !important; margin: 0 !important; font-size: 14px !important; line-height: 1.15 !important; }
+  @media (max-width: 340px) { #panneau .abandon-mm { font-size: 13px !important; } }
   #panneau .trouve-mm { flex: 1 1 100%; font-size: 34px !important; min-height: 68px; margin-bottom: 8px; }
   .role-mm { font: 400 34px/1.1 var(--police-titre); color: var(--c); margin: 2px 0 8px; }
   .etape { font-size: 15px; font-weight: 700; color: var(--texte-doux); margin: 10px 0 6px; }
@@ -660,7 +664,7 @@ function rafraichirPanneau(forcer) {
   if (!enPartie || !etatCourant) return;
   const etat = etatCourant, t = etat.tour;
   const cle = [etat.phase, etat.manche, MOI, etat.joueur, etat.phase === 'equipes' ? etat.equipes.join() + etat.partis.join() : '',
-    etat.phase === 'pret' && t ? t.trouves.join() : '', etat.phase === 'manche' ? etat.suivants[MOI] : '',
+    etat.phase === 'pret' && t ? t.trouves.join() : '', etat.phase === 'tour' && etat.abandon, etat.phase === 'manche' ? etat.suivants[MOI] : '',
     etat.phase === 'fin' ? joueursProchainePartie(etat) + '/' + motsChoisis : '', etat.joueurs.length].join('|');
   if (!forcer && cle === clePanneau) { majLeger(etat); return; }
   clePanneau = cle;
@@ -768,7 +772,12 @@ function panneauTour(etat) {
       setTimeout(() => { if (monMot && monMot.numero === numero) actionsMot(true); }, 2500);
     };
     p.appendChild(rangee(bouton('✓ Trouvé', 'gros trouve-mm', jouer('mm_trouve'))));
-    p.appendChild(rangee(bouton('Passer', 'sombre', jouer('mm_passer')), bouton(m.faute + ' (1 gorgée)', 'sombre', jouer('mm_faute'))));
+    const passer = rangee(bouton('Passer', 'sombre', jouer('mm_passer')));
+    passer.classList.add('passer-mm');
+    // Les derniers mots : un introuvable revenait sans fin et la manche ne finissait jamais.
+    if (etat.abandon) passer.appendChild(bouton('On abandonne ce mot', 'sombre petit abandon-mm', jouer('mm_abandonner')));
+    p.appendChild(passer);
+    p.appendChild(rangee(bouton(m.faute + ' (1 gorgée)', 'sombre', jouer('mm_faute'))));
     majMot();
     return;
   }
