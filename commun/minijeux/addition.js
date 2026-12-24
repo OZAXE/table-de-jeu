@@ -75,8 +75,8 @@ export function jouer({ hote, graine, duree, rapporter }) {
     n.lignes.forEach(([a, q], j) => {
       const y = 40 + pas * (j + 0.5);
       for (let i = 0; i < q; i++) poser(ctx, article(a[0]), q === 1 ? 50 : 34 + i * 32, y, { echelle: 0.86 });
-      ctx.fillStyle = ENCRE; ctx.font = '700 21px ' + TEXTE; ctx.textAlign = 'left';
-      ctx.fillText(q + ' × ' + a[1], 98, y);
+      ctx.fillStyle = ENCRE; ctx.font = '700 ' + (lg < 340 ? 19 : 21) + 'px ' + TEXTE; ctx.textAlign = 'left';
+      ctx.fillText(q + ' × ' + a[1], 92, y, lg - 194);   // ne touche jamais le prix
       ctx.font = '400 29px ' + TITRE; ctx.textAlign = 'right'; ctx.fillText(a[2] + ' €', lg - 58, y + 1);
       ctx.fillStyle = '#6e6048'; ctx.font = '700 16px ' + TEXTE; ctx.fillText('pièce', lg - 18, y + 3);
       ctx.fillStyle = 'rgba(27,22,19,0.1)'; ctx.fillRect(18, y + pas / 2 - 1, lg - 36, 1.5);
