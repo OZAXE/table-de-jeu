@@ -158,6 +158,14 @@ const OBJETS = {
     a.position.set(-0.24, 0.46, 0.08); a.rotation.set(-0.3, -0.1, 0.18); b.position.set(0.27, 0.42, -0.1); b.rotation.set(-0.3, 0.1, -0.2);
     g.add(a, b);
   },
+  bombe(g) {
+    // Une bombe ronde, sa mèche et son étincelle.
+    const noir = mat(0x2a3050, { roughness: 0.25 }), feu = mat(0xffb020, { emissive: 0xff7a10, emissiveIntensity: 0.9 });
+    const col = cylindre(0.12, 0.14, 0.12, mat(0x8a94a4, { roughness: 0.4 }), 0.14, 0.69, 0); col.rotation.z = -0.38;
+    const c = new THREE.CatmullRomCurve3([[0.16, 0.73], [0.23, 0.86], [0.36, 0.88], [0.44, 0.8]].map(([x, y]) => new THREE.Vector3(x, y, 0)));
+    const flamme = piece3d(etoile3d(0.12, 0.04), feu, 0.46, 0.82, 0.02);
+    g.add(piece3d(new THREE.SphereGeometry(0.36, 32, 24), noir, 0, 0.36, 0), col, piece3d(new THREE.TubeGeometry(c, 16, 0.03, 8), mat(0xf3dfb4)), flamme);
+  },
 };
 function objetDuJeu({ jeu, titre }) {
   const g = new THREE.Group();
