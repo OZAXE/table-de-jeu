@@ -41,6 +41,7 @@
     bingo: 'Le bingo de la réunion',
     tirage: 'Le Secret Santa de la boîte',
     petitbac: 'Le formulaire administratif',
+    eclair: 'Les objectifs trimestriels',
   };
 
   function lire(cle) { try { return JSON.parse(localStorage.getItem(cle) || 'null'); } catch (e) { return null; } }

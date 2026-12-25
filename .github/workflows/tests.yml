@@ -42,7 +42,8 @@ jobs:
                bombe_navigateur,
                encheres_navigateur,
                petitbac_navigateur,
-               pacte_navigateur]
+               pacte_navigateur,
+               eclair_navigateur]
     steps:
       - uses: actions/checkout@v5
         with:

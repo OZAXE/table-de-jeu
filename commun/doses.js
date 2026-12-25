@@ -15,6 +15,7 @@ const HABITUELLES = {
   encheres: { rate: 2, defi_perdu: 2, adjuge: 1, table: 0, muet: 1, fin_dernier: 2 },
   petitbac: { refusee: 1, fausse_alerte: 1, dernier: 1, bac_distribue: 2, fin_dernier: 3 },
   pacte: { trahi: 2, double: 3, sans_signature: 2, indic_rate: 1, fin_dernier: 3 },
+  eclair: { dernier: 1, manche: 2 },
 };
 
 // « 1 gorgée », « 3 gorgées », « rien ».
@@ -88,6 +89,8 @@ const PHRASES = {
   pacte: (d) => ['Trahi : ' + gorgees(d.trahi) + '. Deux trahisons : ' + gorgees(d.double) + ' chacun.',
     'Pas signé à temps : ' + gorgees(d.sans_signature) + '. Pari raté de l’indic : ' + gorgees(d.indic_rate) + '.',
     'Dernier de la partie : ' + gorgees(d.fin_dernier) + '.'],
+  eclair: (d) => ['Dernier d’une épreuve : ' + gorgees(d.dernier) + '.',
+    'Dernier d’une manche de cinq : ' + gorgees(d.manche) + ' de plus.'],
 };
 
 // En tête des règles, les gorgées de cette partie quand elles ne sont pas celles du jeu.
