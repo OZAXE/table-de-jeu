@@ -158,6 +158,62 @@ const OBJETS = {
     a.position.set(-0.24, 0.46, 0.08); a.rotation.set(-0.3, -0.1, 0.18); b.position.set(0.27, 0.42, -0.1); b.rotation.set(-0.3, 0.1, -0.2);
     g.add(a, b);
   },
+  baratin(g) {
+    // Trois fioles de camelot : deux mensonges, et la vraie en or.
+    const liege = mat(0xc89258, { roughness: 0.9 }), blanc = mat(0xfbf3e2);
+    [[-0.3, 0x35b8a6, 0.95], [0, 0xffc02e, 1.25], [0.3, 0xe2483a, 0.95]].forEach(([x, c, e], k) => {
+      const f = new THREE.Group();
+      f.add(piece3d(tour([[0, 0], [0.15, 0], [0.17, 0.025], [0.17, 0.28], [0.14, 0.34], [0.068, 0.4], [0.062, 0.49], [0.08, 0.5], [0.08, 0.53], [0, 0.53]], 28), mat(c, { roughness: 0.18, emissive: c, emissiveIntensity: 0.2 })),
+        cylindre(0.056, 0.048, 0.1, liege, 0, 0.57, 0), piece3d(new THREE.CylinderGeometry(0.173, 0.173, 0.16, 24, 1, true, -0.8, 1.6), blanc, 0, 0.15, 0));
+      f.scale.setScalar(e); f.position.set(x, 0, k === 1 ? 0.12 : -0.08); g.add(f);
+    });
+  },
+  bombe(g) {
+    // Une bombe ronde, sa mèche et son étincelle.
+    const noir = mat(0x2a3050, { roughness: 0.25 }), feu = mat(0xffb020, { emissive: 0xff7a10, emissiveIntensity: 0.9 });
+    const col = cylindre(0.12, 0.14, 0.12, mat(0x8a94a4, { roughness: 0.4 }), 0.14, 0.69, 0); col.rotation.z = -0.38;
+    const c = new THREE.CatmullRomCurve3([[0.16, 0.73], [0.23, 0.86], [0.36, 0.88], [0.44, 0.8]].map(([x, y]) => new THREE.Vector3(x, y, 0)));
+    const flamme = piece3d(etoile3d(0.12, 0.04), feu, 0.46, 0.82, 0.02);
+    g.add(piece3d(new THREE.SphereGeometry(0.36, 32, 24), noir, 0, 0.36, 0), col, piece3d(new THREE.TubeGeometry(c, 16, 0.03, 8), mat(0xf3dfb4)), flamme);
+  },
+  encheres(g) {
+    // Le marteau du commissaire-priseur, posé en travers de son socle.
+    const bois = mat(0x9a4f2a, { roughness: 0.4 }), or = mat(0xf0b84a, { roughness: 0.35 });
+    g.add(piece3d(tour([[0.36, 0], [0.38, 0.05], [0.33, 0.12], [0, 0.12]]), bois));
+    const marteau = new THREE.Group();
+    marteau.add(piece3d(tour([[0, -0.27], [0.15, -0.27], [0.17, -0.2], [0.14, -0.14], [0.14, 0.14], [0.17, 0.2], [0.15, 0.27], [0, 0.27]]), bois));
+    [-0.12, 0.12].forEach((y) => marteau.add(piece3d(new THREE.CylinderGeometry(0.152, 0.152, 0.035, 28), or, 0, y, 0)));
+    const manche = piece3d(new THREE.CylinderGeometry(0.035, 0.05, 0.75, 16), bois, 0.42, 0, 0);
+    manche.rotation.z = Math.PI / 2; marteau.add(manche);
+    marteau.position.set(-0.12, 0.4, 0); marteau.rotation.set(0, 0.5, 0.35);
+    g.add(marteau);
+  },
+  petitbac(g) {
+    // Trois cubes de l'alphabet empilés, et un crayon.
+    const cube = (lettre, encre, x, y, r) => {
+      const m = piece3d(boite(0.36, 0.36, 0.36, 0.045), mat(0xffffff, { map: image(128, 128, (c) => {
+        c.fillStyle = '#f0c98c'; c.fillRect(0, 0, 128, 128); c.strokeStyle = c.fillStyle = encre; c.lineWidth = 8; c.strokeRect(13, 13, 102, 102);
+        c.font = '400 98px "League Gothic", Impact, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(lettre, 64, 70);
+      }) }), x, y, 0); m.rotation.y = r; g.add(m);
+    };
+    cube('B', '#c8322a', -0.21, 0.19, 0.25); cube('A', '#2f6fd0', 0.21, 0.19, -0.2); cube('C', '#1f8a52', 0, 0.55, 0.05);
+    const c = new THREE.Group(); c.add(cylindre(0.03, 0.03, 0.55, mat(OR), 0, 0, 0), piece3d(new THREE.ConeGeometry(0.03, 0.09, 12), mat(0xf0c98c), 0, 0.32, 0));
+    c.rotation.set(Math.PI / 2, 0, -1.2); c.position.set(0.05, 0.035, 0.42); g.add(c);
+  },
+  pacte(g) {
+    // Un contrat signé : le parchemin dressé, son cachet de cire, une pile de pièces.
+    const c = piece3d(new THREE.BoxGeometry(0.66, 0.86, 0.03), [0, 1, 2, 3, 4, 5].map((f) => (f === 4 ? mat(0xffffff, { map: image(256, 334, (x) => {
+      x.fillStyle = '#fbf1da'; x.fillRect(0, 0, 256, 334); x.strokeStyle = '#c9a65c'; x.lineWidth = 7; x.strokeRect(12, 12, 232, 310);
+      x.fillStyle = '#3a2a20'; x.textAlign = 'center'; x.font = "400 74px 'League Gothic', Impact, sans-serif"; x.fillText('PACTE', 128, 92);
+      for (let k = 0; k < 6; k++) x.fillRect(40, 122 + k * 24, 176 - (k % 3) * 34, 7);
+    }) }) : mat(0xe6d9bd))), -0.08, 0.47, 0);
+    c.rotation.set(-0.24, 0.12, 0.05);
+    const cire = piece3d(tour([[0, 0], [0.13, 0], [0.15, 0.02], [0.13, 0.05], [0.09, 0.045], [0.08, 0.03], [0, 0.03]], 24), mat(0xc4202e, { roughness: 0.35 }), 0.1, 0.2, 0.09);
+    cire.rotation.x = Math.PI / 2 - 0.24;
+    g.add(c, cire);
+    const or = mat(0xf2a100, { roughness: 0.3, emissive: 0x6a3a00, emissiveIntensity: 0.35 });
+    for (let k = 0; k < 5; k++) g.add(piece3d(new THREE.CylinderGeometry(0.13, 0.13, 0.045, 28), or, 0.4 + (k % 2) * 0.015, 0.025 + k * 0.048, 0.2));
+  },
   eclair(g) {
     // L'enseigne du stand : l'éclair devant un disque corail cerclé d'ivoire, sur son socle.
     const forme = new THREE.Shape([[0.05, 0.4], [-0.21, -0.05], [-0.03, -0.05], [-0.1, -0.4], [0.21, 0.09], [0.02, 0.09], [0.17, 0.4]].map(([x, y]) => new THREE.Vector2(x, y)));
