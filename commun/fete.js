@@ -35,6 +35,7 @@
     mime: 'Le séminaire de cohésion',
     baratin: 'Le discours du directeur',
     bombe: 'Le dossier brûlant',
+    encheres: 'L\'appel d\'offres',
     enquete: 'L\'audit interne',
     bingo: 'Le bingo de la réunion',
     tirage: 'Le Secret Santa de la boîte',

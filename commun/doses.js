@@ -12,6 +12,7 @@ const HABITUELLES = {
   mime: { manche_max: 3, faute: 1 },
   baratin: { coups: 1, gorgees: 1, sans_reponse: 1, distribue: 2, fin_dernier: 2 },
   bombe: { explosion: 3, toutes: 1, fin_dernier: 2 },
+  encheres: { rate: 2, defi_perdu: 2, adjuge: 1, table: 0, muet: 1, fin_dernier: 2 },
 };
 
 // « 1 gorgée », « 3 gorgées », « rien ».
@@ -73,6 +74,10 @@ const PHRASES = {
     'Dernier de la partie : ' + gorgees(d.fin_dernier) + '.'],
   bombe: (d) => [d.toutes > 1 ? 'Tu bois ' + gorgees(d.explosion) + ' toutes les ' + d.toutes + ' explosions que tu prends.' : 'Tu exploses : ' + gorgees(d.explosion) + '.',
     'Dernier de la partie : ' + gorgees(d.fin_dernier) + '.'],
+  encheres: (d) => ['Enchère ratée : ' + gorgees(d.rate) + '. Défi perdu : ' + gorgees(d.defi_perdu) + '.',
+    'Enchère tenue sans défi, chacun des autres : ' + gorgees(d.adjuge) + '.',
+    ...(d.table ? ['Enchère tenue malgré un défi, chacun des autres sauf celui qui a défié : ' + gorgees(d.table) + '.'] : []),
+    'Ouvrir et ne rien dire : ' + gorgees(d.muet) + '. Dernier de la partie : ' + gorgees(d.fin_dernier) + '.'],
 };
 
 // En tête des règles, les gorgées de cette partie quand elles ne sont pas celles du jeu.
