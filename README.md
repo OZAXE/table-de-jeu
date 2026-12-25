@@ -88,6 +88,11 @@ son état complet (`gs_etat`) à chaque changement ; l'écran se redessine à pa
 - Un autre script du mode reçoit les mêmes messages avec `GrandeSoiree.ecouter(fonction)` et envoie avec `Soiree.envoyerTable(message)`.
 - Ordre d'une pause : podium, moment des vols (phase `vols`, seulement si quelqu'un peut voler), puis mises, défis, achats. Plus aucun vol une fois les
   mises ouvertes. Un joueur sans rien à voler voit « Gare à tes pièces » : l'écran ne trahit jamais qui peut voler.
+- Choix du prochain jeu (phase `choix`, à certaines pauses, avant les mises) : trois jeux au milieu de la table, par vote ou au choix d'un seul joueur, allumé en jaune.
+- La table des potes (`da/table-soiree.js`) : le décor 3D des écrans, chargé dans les pages qui ont déjà la 3D. Chacun a sa place, ses pièces et ses étoiles ;
+  l'objet du prochain jeu est au milieu (`OBJETS` : en ajouter un par nouveau jeu, sinon une carte avec son initiale). Vols, gains et achats s'animent
+  tout seuls, en comparant les bourses de deux états. Sans 3D, les écrans s'affichent sans elle. Le dessin du jeu caché dessous est suspendu :
+  sa boucle doit s'appeler `boucle` ou `animer`. Au repos, une douzaine d'images par seconde ; aucune en version légère.
 - Un état peut arriver pendant un appui : le calque attend la fin du geste pour se redessiner. Garder ce mécanisme.
 - Objets joués en pleine partie : `commun/objets-jeu.js` (onglet cadeau à gauche, fiche, résultat secret). Une page pose `window.objetPossible = (id) => vrai` quand c'est le bon moment.
 

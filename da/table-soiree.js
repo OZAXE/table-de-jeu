@@ -213,7 +213,7 @@ export function creerTableSoiree(conteneur, { image: demander = window.requestAn
   if (EN_FETE) scene.add(tourDeTable(R + 0.15, { y: -0.1, leger }));
 
   // Pièces et étoiles : deux objets en série, quel que soit leur nombre.
-  const geoPiece = tour([[0, 0], [0.085, 0], [0.095, 0.006], [0.095, 0.024], [0.085, 0.03], [0.07, 0.026], [0, 0.026]], 20);
+  const geoPiece = tour([[0.09, 0], [0.095, 0.015], [0.088, 0.03], [0, 0.027]], 16);
   const MAX_PIECES = 900, MAX_ETOILES = 160;
   const lesPieces = new THREE.InstancedMesh(geoPiece, mat(0xf2a100, { roughness: 0.4 }), MAX_PIECES);
   const lesEtoiles = new THREE.InstancedMesh(etoile3d(0.15, 0.05), mat(0xffb400, { roughness: 0.35, emissive: 0x7a4200, emissiveIntensity: 0.4 }), MAX_ETOILES);
