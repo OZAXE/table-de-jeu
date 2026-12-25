@@ -730,6 +730,7 @@ const elJoueurs = document.getElementById('joueurs');
 
 let etatCourant = null;
 let monVote = null;          // { cible, pari } envoyé pour la carte en cours (le serveur le garde secret)
+let monSecours = null;       // objet « Roue de secours » : { manche, joueur }, mon second pari
 let cleVote = '';            // la carte de ce vote (manche et texte) : une nouvelle carte efface le choix
 let enEdition = false;       // je change un vote déjà envoyé
 let choixCible = null;       // sélection en cours (survit aux rafraîchissements)
@@ -795,11 +796,15 @@ function clientRecevoir(msg) {
     case 'qn_etat':
       quandLibre(() => appliquerEtat(msg));
       break;
+    case 'qn_secours':          // objet de Grande Soirée : mon second pari est noté
+      quandLibre(() => { monSecours = { manche: msg.manche, joueur: msg.secours }; rafraichirPanneau(true); });
+      break;
     case 'qn_vote':
       quandLibre(() => {
         MOI = msg.index;
         monVote = { cible: msg.cible, pari: msg.pari };
         cleVote = cleCarte(etatCourant);
+        if (typeof msg.secours === 'number' && etatCourant) monSecours = { manche: etatCourant.manche, joueur: msg.secours };
         enEdition = false;
         choixCible = msg.cible; choixPari = msg.pari;
         rafraichirPanneau(true);
@@ -1099,6 +1104,13 @@ function panneauVote(etat) {
   const p = ouvrirPanneau('');
   if (!etat.carte) return;
   p.appendChild(blocCarte(etat.carte));
+  if (monSecours && monSecours.manche === etat.manche) {
+    const s = document.createElement('div');
+    s.className = 'mon-vote';
+    s.innerHTML = '🛟 Second pari : <b class="p"></b>';
+    s.querySelector('b').textContent = monSecours.joueur === MOI ? 'toi' : prenom(monSecours.joueur);
+    p.appendChild(s);
+  }
   if (monVote && !enEdition) {
     const m = document.createElement('div');
     m.className = 'mon-vote';
@@ -1197,7 +1209,7 @@ function tableauManche(etat) {
     tr.className = j === MOI ? 'moi' : '';
     const cells = [[(res.designes.includes(j) ? '👉 ' : '') + nom + (j === MOI ? ' (toi)' : '')]];
     if (avecVotes) cells.push([vote ? etat.joueurs[vote.cible] : '·']);
-    cells.push(pari ? [(pari.bon ? '✓ ' : '✗ ') + etat.joueurs[pari.pari], pari.bon ? 'ok' : 'ko'] : ['pas de vote', 'ko']);
+    cells.push(pari ? [(pari.bon ? '✓ ' : '✗ ') + etat.joueurs[pari.pari] + (typeof pari.secours === 'number' ? ' ou ' + etat.joueurs[pari.secours] : ''), pari.bon ? 'ok' : 'ko'] : ['pas de vote', 'ko']);
     cells.push([res.boit[j] ? String(res.boit[j]) : '', 'n']);
     cells.forEach(([txt, cl]) => { const td = document.createElement('td'); td.textContent = txt; if (cl) td.className = cl; tr.appendChild(td); });
     t.appendChild(tr);
@@ -1438,6 +1450,12 @@ const JOUEURS_MIN = 3;
 const JOUEURS_MAX = 12;
 
 // Écran d'accueil, connexion, salle d'attente et QR : communs à tous les jeux.
+// Objet de Grande Soirée (commun/objets-jeu.js) : quand son bouton sert à quelque chose. Le serveur vérifie aussi.
+window.objetPossible = () => {
+  const e = etatCourant;
+  return !!e && enPartie && MOI < e.joueurs.length && e.phase === 'vote' && !(monSecours && monSecours.manche === e.manche);
+};
+
 const salon = creerSalon({
   jeu: 'quidenous',
   titre: 'Qui de nous ?',
