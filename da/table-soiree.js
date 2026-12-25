@@ -158,6 +158,18 @@ const OBJETS = {
     a.position.set(-0.24, 0.46, 0.08); a.rotation.set(-0.3, -0.1, 0.18); b.position.set(0.27, 0.42, -0.1); b.rotation.set(-0.3, 0.1, -0.2);
     g.add(a, b);
   },
+  petitbac(g) {
+    // Trois cubes de l'alphabet empilés, et un crayon.
+    const cube = (lettre, encre, x, y, r) => {
+      const m = piece3d(boite(0.36, 0.36, 0.36, 0.045), mat(0xffffff, { map: image(128, 128, (c) => {
+        c.fillStyle = '#f0c98c'; c.fillRect(0, 0, 128, 128); c.strokeStyle = c.fillStyle = encre; c.lineWidth = 8; c.strokeRect(13, 13, 102, 102);
+        c.font = '400 98px "League Gothic", Impact, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(lettre, 64, 70);
+      }) }), x, y, 0); m.rotation.y = r; g.add(m);
+    };
+    cube('B', '#c8322a', -0.21, 0.19, 0.25); cube('A', '#2f6fd0', 0.21, 0.19, -0.2); cube('C', '#1f8a52', 0, 0.55, 0.05);
+    const c = new THREE.Group(); c.add(cylindre(0.03, 0.03, 0.55, mat(OR), 0, 0, 0), piece3d(new THREE.ConeGeometry(0.03, 0.09, 12), mat(0xf0c98c), 0, 0.32, 0));
+    c.rotation.set(Math.PI / 2, 0, -1.2); c.position.set(0.05, 0.035, 0.42); g.add(c);
+  },
 };
 function objetDuJeu({ jeu, titre }) {
   const g = new THREE.Group();

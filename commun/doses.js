@@ -10,6 +10,7 @@ const HABITUELLES = {
   quidenous: { designe: 2, mauvais_pari: 1, sans_vote: 1, fin_dernier: 2, jamais_distribue: 2 },
   undercover: { demasque: 3, civil: 1, accusateur: 2, perdant: 2, white: 3 },
   mime: { manche_max: 3, faute: 1 },
+  petitbac: { refusee: 1, fausse_alerte: 1, dernier: 1, bac_distribue: 2, fin_dernier: 3 },
 };
 
 // « 1 gorgée », « 3 gorgées », « rien ».
@@ -65,6 +66,11 @@ const PHRASES = {
     'Fin de partie, chaque perdant : ' + gorgees(d.perdant) + ' (' + d.white + ' si Mr White a trouvé le mot).'],
   mime: (d) => ['Fin de manche, l’équipe derrière : 1 gorgée par mot d’écart, ' + d.manche_max + ' au plus.',
     'Faute : ' + gorgees(d.faute) + '.'],
+  petitbac: (d) => ['Réponse refusée par la table : ' + gorgees(d.refusee) + '.',
+    'Réponse contestée mais gardée : ' + gorgees(d.fausse_alerte) + ' pour celui qui l’a contestée.',
+    'La plus petite feuille de la lettre : ' + gorgees(d.dernier) + '.',
+    'Premier « Bac ! », cinq réponses valables : ' + (d.bac_distribue ? gorgees(d.bac_distribue) + ' à distribuer.' : 'rien à distribuer.'),
+    'Dernier de la partie : ' + gorgees(d.fin_dernier) + '.'],
 };
 
 // En tête des règles, les gorgées de cette partie quand elles ne sont pas celles du jeu.
