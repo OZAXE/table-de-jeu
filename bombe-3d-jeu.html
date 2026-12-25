@@ -349,6 +349,7 @@ function pancarte(l, h, taille) {
 // La syllabe est collée sur la bombe : la table la lit d'un coup d'œil, sans cacher un prénom.
 const plaque = pancarte(320, 160, 0.74);
 plaque.visible = false;
+plaque.renderOrder = 11;     // par-dessus les prénoms
 scene.add(plaque);
 function ecrireSyllabe(texte) {
   if (plaque.userData.texte === texte) return;
