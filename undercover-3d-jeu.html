@@ -887,7 +887,7 @@ function clientRecevoir(msg) {
       quandLibre(() => animerEgalite(msg));
       break;
     case 'uc_encore':           // objet de Grande Soirée : un indice de plus en fin de tour
-      quandLibre(() => annoncer('🎤 Encore un mot !', prenom(msg.de) + ' redemande un indice à ' + nomDe(msg.a), '#f5c04a', 2.4,
+      quandLibre(() => annoncer('🎤 Encore un mot', prenom(msg.de) + (msg.a === MOI ? ' te redemande un indice' : ' redemande un indice à ' + prenom(msg.a)), '#f5c04a', 2.4,
         msg.a === MOI ? { vibrer: 120 } : {}));
       break;
     case 'uc_devinette':
