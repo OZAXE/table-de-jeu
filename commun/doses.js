@@ -13,6 +13,7 @@ const HABITUELLES = {
   baratin: { coups: 1, gorgees: 1, sans_reponse: 1, distribue: 2, fin_dernier: 2 },
   bombe: { explosion: 3, toutes: 1, fin_dernier: 2 },
   encheres: { rate: 2, defi_perdu: 2, adjuge: 1, table: 0, muet: 1, fin_dernier: 2 },
+  petitbac: { refusee: 1, fausse_alerte: 1, dernier: 1, bac_distribue: 2, fin_dernier: 3 },
 };
 
 // « 1 gorgée », « 3 gorgées », « rien ».
@@ -78,6 +79,11 @@ const PHRASES = {
     'Enchère tenue sans défi, chacun des autres : ' + gorgees(d.adjuge) + '.',
     ...(d.table ? ['Enchère tenue malgré un défi, chacun des autres sauf celui qui a défié : ' + gorgees(d.table) + '.'] : []),
     'Ouvrir et ne rien dire : ' + gorgees(d.muet) + '. Dernier de la partie : ' + gorgees(d.fin_dernier) + '.'],
+  petitbac: (d) => ['Réponse refusée par la table : ' + gorgees(d.refusee) + '.',
+    'Réponse contestée mais gardée : ' + gorgees(d.fausse_alerte) + ' pour celui qui l’a contestée.',
+    'La plus petite feuille de la lettre : ' + gorgees(d.dernier) + '.',
+    'Premier « Bac ! », cinq réponses valables : ' + (d.bac_distribue ? gorgees(d.bac_distribue) + ' à distribuer.' : 'rien à distribuer.'),
+    'Dernier de la partie : ' + gorgees(d.fin_dernier) + '.'],
 };
 
 // En tête des règles, les gorgées de cette partie quand elles ne sont pas celles du jeu.

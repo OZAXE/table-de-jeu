@@ -39,6 +39,7 @@
     enquete: 'L\'audit interne',
     bingo: 'Le bingo de la réunion',
     tirage: 'Le Secret Santa de la boîte',
+    petitbac: 'Le formulaire administratif',
   };
 
   function lire(cle) { try { return JSON.parse(localStorage.getItem(cle) || 'null'); } catch (e) { return null; } }

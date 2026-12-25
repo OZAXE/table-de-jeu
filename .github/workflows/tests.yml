@@ -40,7 +40,8 @@ jobs:
                suivre_navigateur, objets_jeu_navigateur, objets_parole_navigateur,
                baratin_navigateur,
                bombe_navigateur,
-               encheres_navigateur]
+               encheres_navigateur,
+               petitbac_navigateur]
     steps:
       - uses: actions/checkout@v5
         with:

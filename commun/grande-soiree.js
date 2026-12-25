@@ -783,7 +783,8 @@
     regulier: 'fois', poisse: 'fois', cible: 'défi', fortune: 'pièce', ambitieux: 'pari', kinito: 'fois', buckshot: 'fois', beerbattle: 'fois', menteur: 'duel', justepinte: 'fois', quidenous: 'pari', mime: 'mot',
     baratin: 'joueur',
     bombe: 'mot',
-    encheres: 'enchère' };
+    encheres: 'enchère',
+    petitbac: 'réponse' };
   const compte = (x) => (!UNITES[x.id] || !x.valeur ? '' : UNITES[x.id] === 'fois' ? x.valeur + ' fois' : pluriel(x.valeur, UNITES[x.id]));
   function etapes() {
     const b = E.final.bonus, l = [];
