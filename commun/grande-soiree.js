@@ -289,7 +289,10 @@
 
   // Dans la page de jeu : ce que la Grande Soirée cache (elle seule choisit le jeu suivant).
   const stPage = document.createElement('style');
-  stPage.textContent = '.gs-active #btn-changer, .gs-ouverte :is(#onglet-enquete, #onglet-bingo, #onglet-test, #onglet-gs) { display: none !important; }';
+  stPage.textContent = '.gs-active #btn-changer, .gs-ouverte :is(#onglet-enquete, #onglet-bingo, #onglet-test, #onglet-gs) { display: none !important; }' +
+    ' #onglet-gs { right: 0; top: max(110px, calc(42% - 104px)); }' +
+    // Téléphone couché : le panneau du jeu tient la droite (da/mise-en-page.css), l'onglet se met à côté.
+    ' @media (max-height: 460px) and (orientation: landscape) { #onglet-gs { right: min(44vw, 400px); } }';
   document.head.appendChild(stPage);
   // « Rejouer » change de panneau et de forme selon les jeux : on le cache dès qu'il apparaît.
   setInterval(() => {
@@ -297,7 +300,7 @@
     document.querySelectorAll('button').forEach((b) => { if (b.textContent.trim() === 'Rejouer') b.style.setProperty('display', 'none', 'important'); });
   }, 300);
 
-  // Pendant un jeu : un onglet sur le bord gauche, au-dessus de ceux de l'Enquête et du Bingo (plus bas, il couvrait le panneau du jeu).
+  // Pendant un jeu : un onglet sur le bord droit, au-dessus du panneau. Le gauche est pris (objets, test, Enquête, Bingo).
   function onglet(oui) {
     let b = document.getElementById('onglet-gs');
     if (!oui) { if (b) b.remove(); return; }
@@ -306,7 +309,7 @@
     b.id = 'onglet-gs';
     b.type = 'button';
     b.setAttribute('aria-label', 'Classement de la Grande Soirée');
-    b.style.cssText = 'position:fixed;left:0;top:max(110px, calc(42% - 104px));z-index:99984;border:0 !important;padding:10px 9px 10px 7px !important;min-height:0;' +
+    b.style.cssText = 'position:fixed;z-index:99984;border:0 !important;padding:10px 8px !important;min-height:0;' +
       'font-size:20px !important;line-height:1 !important;background:#ffcf24 !important;color:#161413 !important;cursor:pointer;box-shadow:0 6px 18px rgba(0,0,0,.4) !important';
     const e = etoile();
     e.style.cssText = 'display:block;width:24px;height:24px;fill:currentColor';
