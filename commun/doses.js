@@ -10,6 +10,7 @@ const HABITUELLES = {
   quidenous: { designe: 2, mauvais_pari: 1, sans_vote: 1, fin_dernier: 2, jamais_distribue: 2 },
   undercover: { demasque: 3, civil: 1, accusateur: 2, perdant: 2, white: 3 },
   mime: { manche_max: 3, faute: 1 },
+  encheres: { rate: 2, defi_perdu: 2, adjuge: 1, table: 0, muet: 1, fin_dernier: 2 },
 };
 
 // « 1 gorgée », « 3 gorgées », « rien ».
@@ -65,6 +66,10 @@ const PHRASES = {
     'Fin de partie, chaque perdant : ' + gorgees(d.perdant) + ' (' + d.white + ' si Mr White a trouvé le mot).'],
   mime: (d) => ['Fin de manche, l’équipe derrière : 1 gorgée par mot d’écart, ' + d.manche_max + ' au plus.',
     'Faute : ' + gorgees(d.faute) + '.'],
+  encheres: (d) => ['Enchère ratée : ' + gorgees(d.rate) + '. Défi perdu : ' + gorgees(d.defi_perdu) + '.',
+    'Enchère tenue sans défi, chacun des autres : ' + gorgees(d.adjuge) + '.',
+    ...(d.table ? ['Enchère tenue malgré un défi, chacun des autres sauf celui qui a défié : ' + gorgees(d.table) + '.'] : []),
+    'Ouvrir et ne rien dire : ' + gorgees(d.muet) + '. Dernier de la partie : ' + gorgees(d.fin_dernier) + '.'],
 };
 
 // En tête des règles, les gorgées de cette partie quand elles ne sont pas celles du jeu.

@@ -158,6 +158,18 @@ const OBJETS = {
     a.position.set(-0.24, 0.46, 0.08); a.rotation.set(-0.3, -0.1, 0.18); b.position.set(0.27, 0.42, -0.1); b.rotation.set(-0.3, 0.1, -0.2);
     g.add(a, b);
   },
+  encheres(g) {
+    // Le marteau du commissaire-priseur, posé en travers de son socle.
+    const bois = mat(0x9a4f2a, { roughness: 0.4 }), or = mat(0xf0b84a, { roughness: 0.35 });
+    g.add(piece3d(tour([[0.36, 0], [0.38, 0.05], [0.33, 0.12], [0, 0.12]]), bois));
+    const marteau = new THREE.Group();
+    marteau.add(piece3d(tour([[0, -0.27], [0.15, -0.27], [0.17, -0.2], [0.14, -0.14], [0.14, 0.14], [0.17, 0.2], [0.15, 0.27], [0, 0.27]]), bois));
+    [-0.12, 0.12].forEach((y) => marteau.add(piece3d(new THREE.CylinderGeometry(0.152, 0.152, 0.035, 28), or, 0, y, 0)));
+    const manche = piece3d(new THREE.CylinderGeometry(0.035, 0.05, 0.75, 16), bois, 0.42, 0, 0);
+    manche.rotation.z = Math.PI / 2; marteau.add(manche);
+    marteau.position.set(-0.12, 0.4, 0); marteau.rotation.set(0, 0.5, 0.35);
+    g.add(marteau);
+  },
 };
 function objetDuJeu({ jeu, titre }) {
   const g = new THREE.Group();
