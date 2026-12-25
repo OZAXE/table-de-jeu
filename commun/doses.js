@@ -1,0 +1,88 @@
+// Les gorgées réglées au lancement (Grande Soirée) : le serveur publie `etat.doses`.
+// Sans réglage, ou avec un serveur pas encore à jour, chaque jeu garde ses textes habituels.
+
+const HABITUELLES = {
+  kinito: { pourcent: 0, cul_sec: 0, cinquante_et_un: 1, pari: 1 },
+  buckshot: { coups: 1, gorgees: 1 },
+  beerbattle: { coups: 1, gorgees: 1 },
+  menteur: { clic: 1, balle: 0 },
+  justepinte: { dernier: 2, avant_dernier: 1, avant_dernier_des: 5, sans_reponse: 2, mille_distribue: 3, fin_dernier: 3 },
+  quidenous: { designe: 2, mauvais_pari: 1, sans_vote: 1, fin_dernier: 2, jamais_distribue: 2 },
+  undercover: { demasque: 3, civil: 1, accusateur: 2, perdant: 2, white: 3 },
+  mime: { manche_max: 3, faute: 1 },
+};
+
+// « 1 gorgée », « 3 gorgées », « rien ».
+export const gorgees = (n) => (n > 0 ? n + ' gorgée' + (n > 1 ? 's' : '') : 'rien');
+
+// Les doses de la partie, complètes même si le serveur n'en dit rien.
+export const dosesDe = (jeu, etat) => ({ ...HABITUELLES[jeu], ...((etat && etat.doses) || {}) });
+
+export function dosesReglees(jeu, etat) {
+  const d = dosesDe(jeu, etat);
+  return Object.keys(HABITUELLES[jeu]).some(k => d[k] !== HABITUELLES[jeu][k]);
+}
+
+// Buckshot et BeerBattle comptent des coups : ce qu'on boit en passant de `avant` à `apres`
+// (même calcul que gorgees_dues, doses.py).
+export function gorgeesDues(d, avant, apres) {
+  const pas = Math.max(1, d.coups);
+  return (Math.floor(apres / pas) - Math.floor(avant / pas)) * d.gorgees;
+}
+
+const tousLes = (n, un, plusieurs) => (n > 1 ? 'tous les ' + n + ' ' + plusieurs : 'à chaque ' + un);
+
+const PHRASES = {
+  kinito(d) {
+    const l = [];
+    if (d.pourcent) {
+      const g = (n) => Math.max(1, Math.floor(n * d.pourcent / 100 + 0.5));   // appliquer_difficulte (serveur)
+      const plage = (a, b) => (g(a) === g(b) ? gorgees(g(a)) : g(a) + ' à ' + gorgees(g(b)));
+      l.push('Perdre une manche : ' + plage(3, 12) + ' selon le score.', 'Menteur démasqué : ' + plage(6, 24) + '.');
+    }
+    l.push('Sanction du 21 : ' + (d.cul_sec ? gorgees(d.cul_sec) : 'cul sec') + '.',
+      '51 : ' + (d.cinquante_et_un ? gorgees(d.cinquante_et_un) + ' pour tout le monde.' : 'personne ne boit.'),
+      d.pari ? 'Pari : ' + gorgees(d.pari) + ' à donner ou à boire.' : 'Les paris ne font pas boire.');
+    return l;
+  },
+  buckshot: (d) => ['Tu bois ' + gorgees(d.gorgees) + ' ' + tousLes(d.coups, 'coup encaissé', 'coups encaissés') + '.',
+    'Une réelle compte pour un coup, deux avec la scie, le double à la dernière manche.',
+    'Celui qui encaisse le plus de coups perd toujours la partie.'],
+  beerbattle: (d) => ['Les cartes remplissent ton verre de 20 crans, mais tu bois seulement ' + gorgees(d.gorgees) + ' '
+    + tousLes(d.coups, 'cran', 'crans') + '.', 'À 20 crans, tu es éliminé comme d’habitude.'],
+  menteur: (d) => ['Clic : ' + gorgees(d.clic) + '.', 'BANG : ' + (d.balle ? gorgees(d.balle) : 'cul sec') + ', et tu es éliminé.'],
+  justepinte: (d) => ['Le plus loin : ' + gorgees(d.dernier) + '.',
+    'L’avant-dernier, dès ' + d.avant_dernier_des + ' joueurs : ' + gorgees(d.avant_dernier) + '.',
+    'Pas de réponse : ' + gorgees(d.sans_reponse) + '.',
+    'Dans le mille et le plus proche : ' + (d.mille_distribue ? gorgees(d.mille_distribue) + ' à distribuer.' : 'rien à distribuer.'),
+    'Dernier de la partie : ' + gorgees(d.fin_dernier) + '.'],
+  quidenous: (d) => ['Le plus désigné : ' + gorgees(d.designe) + '.',
+    'Carte « a déjà… », réponse « Jamais » : ' + gorgees(d.jamais_distribue) + ' à distribuer.',
+    'Mauvais pari : ' + gorgees(d.mauvais_pari) + '. Pas de vote : ' + gorgees(d.sans_vote) + '.',
+    'Dernier de la partie : ' + gorgees(d.fin_dernier) + '.'],
+  undercover: (d) => ['Infiltré démasqué : ' + gorgees(d.demasque) + '.',
+    'Civil éliminé : ' + gorgees(d.civil) + ' pour lui, ' + gorgees(d.accusateur) + ' pour chacun de ses accusateurs.',
+    'Fin de partie, chaque perdant : ' + gorgees(d.perdant) + ' (' + d.white + ' si Mr White a trouvé le mot).'],
+  mime: (d) => ['Fin de manche, l’équipe derrière : 1 gorgée par mot d’écart, ' + d.manche_max + ' au plus.',
+    'Faute : ' + gorgees(d.faute) + '.'],
+};
+
+// En tête des règles, les gorgées de cette partie quand elles ne sont pas celles du jeu.
+export function reglesDoses(jeu, etat) {
+  const carte = document.querySelector('#modale-regles h2');
+  if (!carte) return;
+  let bloc = document.getElementById('doses-regles');
+  if (!dosesReglees(jeu, etat)) { if (bloc) bloc.remove(); return; }
+  const lignes = PHRASES[jeu](dosesDe(jeu, etat)), cle = lignes.join('|');
+  if (bloc && bloc.dataset.cle === cle) return;
+  if (bloc) bloc.remove();
+  bloc = document.createElement('div');
+  bloc.id = 'doses-regles';
+  bloc.dataset.cle = cle;
+  const h = document.createElement('h3'), p = document.createElement('p'), ul = document.createElement('ul');
+  h.textContent = '🍺 Les gorgées de cette partie';
+  p.textContent = 'Elles remplacent celles écrites plus bas.';
+  lignes.forEach(t => { const li = document.createElement('li'); li.textContent = t; ul.appendChild(li); });
+  bloc.append(h, p, ul);
+  carte.after(bloc);
+}

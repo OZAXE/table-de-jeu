@@ -437,7 +437,8 @@
     const vue = E.phase + (consulter ? '-classement' : '');
     const avant = fond.querySelector('.corps'), haut = avant && avant.dataset.vue === vue ? avant.scrollTop : 0;
     const choixAvant = fond.querySelector('.choix'), hautChoix = choixAvant && feuille && choixAvant.dataset.nom === feuille.nom ? choixAvant.scrollTop : 0;
-    const ecran = consulter ? ecranClassement : { attente: ecranAttente, podium: ecranPodium, vols: ecranVols, choix: ecranChoix, pause: ecranPause, lancement: ecranLancement, final: ecranFinal }[E.phase];
+    // Phase inconnue (serveur plus récent que la page) : le classement.
+    const ecran = consulter ? ecranClassement : { attente: ecranAttente, podium: ecranPodium, vols: ecranVols, choix: ecranChoix, pause: ecranPause, lancement: ecranLancement, final: ecranFinal }[E.phase] || ecranClassement;
     const contenu = ecran();
     fond.replaceChildren(...contenu.filter(Boolean), ...(feuille ? [feuilleOuverte()] : []));
     const apres = fond.querySelector('.corps');
@@ -765,7 +766,8 @@
 
   // --- La révélation : les étoiles bonus une par une (le critère, puis qui la gagne), et le vainqueur ---
   // Le chiffre de l'étoile bonus, avec son unité (critères : grande_soiree_config.json du serveur). Critère inconnu : sans chiffre.
-  const UNITES = { flambeur: 'pièce', parieur: 'pari', duelliste: 'défi', voleur: 'pièce', vole: 'pièce', exploits: 'exploit', outille: 'objet', remontee: 'place', chasseur: 'fois', perdant: 'pièce' };
+  const UNITES = { flambeur: 'pièce', parieur: 'pari', duelliste: 'défi', voleur: 'pièce', vole: 'pièce', exploits: 'exploit', outille: 'objet', remontee: 'place', chasseur: 'fois', perdant: 'pièce',
+    regulier: 'fois', poisse: 'fois', cible: 'défi', fortune: 'pièce', ambitieux: 'pari', kinito: 'fois', buckshot: 'fois', beerbattle: 'fois', menteur: 'duel', justepinte: 'fois', quidenous: 'pari', mime: 'mot' };
   const compte = (x) => (!UNITES[x.id] || !x.valeur ? '' : UNITES[x.id] === 'fois' ? x.valeur + ' fois' : pluriel(x.valeur, UNITES[x.id]));
   function etapes() {
     const b = E.final.bonus, l = [];

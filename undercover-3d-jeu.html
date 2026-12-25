@@ -302,6 +302,7 @@ import { eclairer, pinte, sousBock, remplir, prenom as dessinerPrenom } from './
 import { animerFetes, decorerFetes } from './da/fetes3d.js';
 import { suivreZoneLibre } from './da/cadrage.js';
 import { creerSalon, champTexte } from './commun/salon.js';
+import { dosesDe, gorgees, reglesDoses } from './commun/doses.js';
 import {
   FOND as FOND_SALLE, POLICE_TEXTE, preparerAmbianceInterrogatoire, creerTableInterrogatoire, creerDecorInterrogatoire,
   creerChaiseInterrogatoire, quandPolicesInterrogatoire, LUMIERE,
@@ -914,6 +915,7 @@ function appliquerEtat(etat) {
     else construireTable(etat.joueurs);
   }
   etatCourant = etat;
+  reglesDoses('undercover', etat);
   echeanceLocale = etat.delai === null || etat.delai === undefined ? null : Date.now() + etat.delai * 1000;
   // « Rejouer » repart de la famille de mots de la partie (après un
   // rechargement, elle était revenue à Classique).
@@ -1004,9 +1006,11 @@ function animerElimination(el) {
     if (s) { retournerCarte(s, el.role, true); majMort(s, true); }
     const info = ROLES[el.role];
     let petit;
-    if (el.role === 'civil') petit = moi ? 'Tu étais innocent : tes accusateurs boivent' : nom + ' était innocent : ses accusateurs boivent';
+    // Les gorgées de cette partie (réglables au lancement).
+    const d = dosesDe('undercover', etatCourant), accuses = d.accusateur > 0;
+    if (el.role === 'civil') petit = moi ? 'Tu étais innocent' + (accuses ? ' : tes accusateurs boivent' : ' !') : nom + ' était innocent' + (accuses ? ' : ses accusateurs boivent' : ' !');
     else if (el.role === 'white') petit = moi ? 'Démasqué ! Tente de deviner le mot' : nom + ' va tenter de deviner le mot';
-    else petit = moi ? 'Démasqué : tu bois 3 gorgées' : 'Démasqué ! ' + nom + ' boit 3 gorgées';
+    else petit = moi ? 'Démasqué : tu bois ' + gorgees(d.demasque) : 'Démasqué ! ' + nom + ' boit ' + gorgees(d.demasque);
     annoncer(info.sym + ' ' + info.nom.toUpperCase(), petit, info.couleur, 2.6, { flash: true });
     dernierEvenement = prenom(el.joueur) + ' était ' + info.nom + '.';
     elRappel.textContent = dernierEvenement;

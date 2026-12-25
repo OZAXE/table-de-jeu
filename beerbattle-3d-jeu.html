@@ -359,6 +359,7 @@ import { metal } from './da/metal.js';
 import { animerFetes, decorerFetes } from './da/fetes3d.js';
 import { suivreZoneLibre } from './da/cadrage.js';
 import { creerSalon } from './commun/salon.js';
+import { dosesReglees, gorgees as texteGorgees, reglesDoses } from './commun/doses.js';
 import { blocPari, nouveauxParis, textePari } from './commun/paris.js';
 import {
   FOND as FOND_BRASSERIE, preparerAmbianceBrasserie, creerTableBrasserie, creerDecorBrasserie,
@@ -1638,7 +1639,7 @@ function libelleCourt(c) {
   if (!c) return '';
   switch (c.type) {
     case 'deplacement': return 'dépl. ' + c.valeur;
-    case 'gorgee': return c.valeur + ' gorg.';
+    case 'gorgee': return c.valeur + (dosesReglees('beerbattle', etatCourant) ? ' crans' : ' gorg.');
     case 'as': return 'As';
     case 'dame': return 'Dame';
     case 'roi': return 'Roi';
@@ -1790,6 +1791,7 @@ function appliquerEtat(etat) {
   }
 
   etatCourant = etat;
+  reglesDoses('beerbattle', etat);
 
   majCartesPlateau(etat.plateau);
   majPositionsPions(etat);
@@ -1825,13 +1827,18 @@ function annoncer(gros, petit, couleur, duree, vibrer) {
   }, duree * 1000);
 }
 
+// Gorgées réglées au lancement : les cartes remplissent le verre de crans, et on ne boit que
+// de temps en temps (etat.bues). Les textes ne doivent donc plus parler de gorgées.
+const enCrans = (texte, etat = etatCourant) => (dosesReglees('beerbattle', etat) ? texte.replace(/gorgée/g, 'cran') : texte);
+let aBoire = { texte: '', fin: 0 };   // qui boit vraiment, à la suite du dernier coup
+
 // Un coup raconté par le serveur, juste avant l'état qui l'applique. Les petits
 // restent dans le bandeau ; les gros et les éliminations s'affichent en grand.
 function animerCoup(c) {
   if (!etatCourant || !(c.gros || c.ko)) return;
   const nom = i => etatCourant.joueurs[i];
   const surMoi = c.cible === MOI;
-  const gorgees = c.gorgees + ' gorgée' + (c.gorgees > 1 ? 's' : '');
+  const gorgees = enCrans(c.gorgees + ' gorgée' + (c.gorgees > 1 ? 's' : ''));
   let gros, petit;
   if (c.ko) {
     gros = 'K.O. !';
@@ -1842,7 +1849,9 @@ function animerCoup(c) {
     gros = gorgees + ' !';
     const demi = c.nature === 'as' || c.nature === 'joker' ? ' (mi-verre)' : '';
     if (c.auteur === c.cible) petit = (surMoi ? 'Tu te sers toi-même' : nom(c.cible) + ' se sert tout seul') + demi;
-    else petit = (surMoi ? nom(c.auteur) + ' te fait boire' : (c.auteur === MOI ? 'Tu fais' : nom(c.auteur) + ' fait') + ' boire ' + nom(c.cible)) + demi;
+    else petit = (surMoi ? nom(c.auteur) + (dosesReglees('beerbattle', etatCourant) ? ' remplit ton verre' : ' te fait boire')
+      : dosesReglees('beerbattle', etatCourant) ? (c.auteur === MOI ? 'Tu remplis' : nom(c.auteur) + ' remplit') + ' le verre de ' + nom(c.cible)
+      : (c.auteur === MOI ? 'Tu fais' : nom(c.auteur) + ' fait') + ' boire ' + nom(c.cible)) + demi;
   }
   annoncer(gros, petit, c.ko ? '#d0563b' : '#ecd29a', c.ko ? 2.2 : 1.8, surMoi ? [120, 60, 200] : null);
   // La file attend : la victoire ou le tour suivant ne recouvre pas l'annonce.
@@ -1858,6 +1867,14 @@ function centrePion(i) {
 function animerCoups(avant, etat) {
   const auteur = avant.joueur_courant;
 
+  if (dosesReglees('beerbattle', etat) && etat.bues && avant.bues) {
+    const bu = etat.joueurs.map((nom, i) => [i, etat.bues[i] - (avant.bues[i] || 0)]).filter(x => x[1] > 0);
+    if (bu.length) {
+      aBoire = { fin: Date.now() + 8000,
+        texte: '🍺 ' + bu.map(([i, n]) => (i === MOI ? 'Tu bois ' : etat.joueurs[i] + ' boit ') + texteGorgees(n)).join(', ') };
+    }
+  }
+
   etat.verres.forEach((v, i) => {
     const ecart = v - (avant.verres[i] || 0);
 
@@ -1867,7 +1884,7 @@ function animerCoups(avant, etat) {
       const memeCase = auteur === i || posAuteur.distanceTo(posCible) < CASE * 0.9;
       const frapper = () => {
         encaisser(i);
-        texteFlottant(posCible, '+' + ecart, 'gorgées', '#ff8a5c', 0.42);
+        texteFlottant(posCible, '+' + ecart, enCrans('gorgées', etat), '#ff8a5c', 0.42);
       };
       if (memeCase) frapper();
       else tirerProjectile(posAuteur, posCible, pions[auteur] ? pions[auteur].couleur : 0xd4af68, frapper);
@@ -1885,7 +1902,7 @@ function animerCoups(avant, etat) {
   });
 
   if (etat.derniere_tournee && !avant.derniere_tournee) {
-    annoncer('Dernière tournée\u00a0!', etat.gorgees_tournee + ' gorgées à chaque fin de tour', '#ecd29a', 3, [80, 50, 80]);
+    annoncer('Dernière tournée\u00a0!', etat.gorgees_tournee + enCrans(' gorgées à chaque fin de tour', etat), '#ecd29a', 3, [80, 50, 80]);
   }
 }
 
@@ -1911,9 +1928,9 @@ function majBandeau(etat) {
     const mainsNues = restantes === 0 ? 5 : 1;
     const spect = (etat.spectateurs && etat.spectateurs.length)
       ? ' · ' + etat.spectateurs.join(', ') + ' regarde(nt)' : '';
-    elRappel.textContent = (etat.message
+    elRappel.textContent = (Date.now() < aBoire.fin ? aBoire.texte + ' · ' : '') + enCrans(etat.message
       ? etat.message
-      : restantes + ' carte(s) au sol · mains nues : ' + mainsNues + ' gorgée' + (mainsNues > 1 ? 's' : '') + texteTournee(etat)) + spect;
+      : restantes + ' carte(s) au sol · mains nues : ' + mainsNues + ' gorgée' + (mainsNues > 1 ? 's' : '') + texteTournee(etat), etat) + spect;
   }
 }
 
@@ -2258,7 +2275,7 @@ function panneauRamassage(etat) {
     petit.className = 'petit';
     petit.textContent = 'Carte sous toi';
     const gros = document.createElement('span');
-    gros.textContent = carteDeMaCase.symbole + ' — ' + carteDeMaCase.libelle;
+    gros.textContent = carteDeMaCase.symbole + ' — ' + enCrans(carteDeMaCase.libelle, etat);
     ap.append(petit, gros);
     p.appendChild(ap);
   } else if (aUneCarte) {
@@ -2267,7 +2284,8 @@ function panneauRamassage(etat) {
     p.appendChild(aide('Ta case est vide.'));
   }
 
-  if (etat.derniere_tournee) p.appendChild(aide('Dernière tournée : tu bois ' + etat.gorgees_tournee + ' gorgées en finissant ton tour.'));
+  if (etat.derniere_tournee) p.appendChild(aide(dosesReglees('beerbattle', etat) ? 'Dernière tournée : ton verre monte de ' + etat.gorgees_tournee + ' crans en finissant ton tour.'
+    : 'Dernière tournée : tu bois ' + etat.gorgees_tournee + ' gorgées en finissant ton tour.'));
 
   afficherMain(false);
 

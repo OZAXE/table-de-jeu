@@ -276,6 +276,7 @@ import { eclairer, remplir, pion, prenom as dessinerPrenom } from './da/patte.js
 import { EN_FETE, animerFetes, cadeaux, guirlande, sapin } from './da/fetes3d.js';
 import { suivreZoneLibre } from './da/cadrage.js';
 import { creerSalon } from './commun/salon.js';
+import { dosesDe, gorgees, reglesDoses } from './commun/doses.js';
 import { FOND, SCENE, COMPTOIR, preparerAmbianceCabaret, creerDecorCabaret, pinteEquipe, pileDeMots } from './da/themes/cabaret.js';
 
 // Version légère (interrupteur de l'accueil) : même scène, moins de détails.
@@ -561,6 +562,7 @@ function appliquerEtat(etat) {
   const avant = etatCourant;
   enPartie = true;
   etatCourant = etat;
+  reglesDoses('mime', etat);
   // Rejouer reprend le réglage de la partie finie, même sur une page rechargée.
   if (!motsChoisis && etat.phase === 'fin' && MOTS.includes(etat.nb_mots)) motsChoisis = etat.nb_mots;
   echeanceLocale = etat.delai === null || etat.delai === undefined ? null : Date.now() + etat.delai * 1000;
@@ -780,7 +782,7 @@ function panneauTour(etat) {
     // Les derniers mots : un introuvable revenait sans fin et la manche ne finissait jamais.
     if (etat.abandon) passer.appendChild(bouton('On abandonne ce mot', 'sombre petit abandon-mm', jouer('mm_abandonner')));
     p.appendChild(passer);
-    p.appendChild(rangee(bouton(m.faute + ' (1 gorgée)', 'sombre', jouer('mm_faute'))));
+    p.appendChild(rangee(bouton(m.faute + ' (' + gorgees(dosesDe('mime', etat).faute) + ')', 'sombre', jouer('mm_faute'))));
     majMot();
     return;
   }
@@ -788,7 +790,7 @@ function panneauTour(etat) {
   p.appendChild(chrono);
   p.appendChild(element('div', 'role-mm', !assis(etat) ? 'Tu regardes la partie' : mienne ? 'Devine, à voix haute !' : 'Chut, et ouvre l’œil !'));
   p.appendChild(aide(mienne ? etat.joueurs[etat.joueur] + ' te fait deviner un mot après l’autre.' + (etat.manche > 1 ? ' Ce sont les mêmes qu’à la première manche.' : '')
-    : etat.joueurs[etat.joueur] + ' joue pour les ' + EQUIPES[etat.equipe].nom + '. ' + ['Le mot est lâché ? Faute, 1 gorgée.', 'Plus d’un mot ? Faute, 1 gorgée.', 'Le moindre son ? Faute, 1 gorgée.'][etat.manche - 1]));
+    : etat.joueurs[etat.joueur] + ' joue pour les ' + EQUIPES[etat.equipe].nom + '. ' + ['Le mot est lâché ?', 'Plus d’un mot ?', 'Le moindre son ?'][etat.manche - 1] + ' Faute, ' + gorgees(dosesDe('mime', etat).faute) + '.'));
   p.appendChild(element('div', 'compte'));
 }
 function actionsMot(actif) { elPanneau.querySelectorAll('button').forEach(b => { b.disabled = !actif; }); }
@@ -822,7 +824,7 @@ function panneauManche(etat) {
   const v = element('div', 'verdict-mm', nul ? 'Égalité, personne ne boit' : pourMoi ? '🍺 Tu bois ' + pluriel(b.gorgees, 'gorgée')
     : '🍺 Les ' + EQUIPES[b.perdante].nom + ' boivent ' + pluriel(b.gorgees, 'gorgée'));
   p.appendChild(v);
-  if (!nul) p.appendChild(aide(b.score[1 - b.perdante] + ' mots contre ' + b.score[b.perdante] + ' : 1 gorgée par mot d’écart, 3 au plus, pour chacun des ' + EQUIPES[b.perdante].nom + '.'));
+  if (!nul) p.appendChild(aide(b.score[1 - b.perdante] + ' mots contre ' + b.score[b.perdante] + ' : 1 gorgée par mot d’écart, ' + dosesDe('mime', etat).manche_max + ' au plus, pour chacun des ' + EQUIPES[b.perdante].nom + '.'));
   p.appendChild(tableauScores(etat));
   if (etat.manche < 3) {
     p.appendChild(element('div', 'etape', 'Ensuite, avec les mêmes mots :'));
