@@ -1627,6 +1627,8 @@ const elPanneau = document.getElementById('panneau');
 const elJoueurs = document.getElementById('joueurs');
 
 let etatCourant = null;      // dernier état APPLIQUÉ (sert de référence de diff)
+// Grande Soirée : « Nouvelle donne » se joue à son tour, avant d'agir (commun/objets-jeu.js).
+window.objetPossible = () => !!etatCourant && etatCourant.phase === 'jeu' && etatCourant.joueur_courant === MOI && !etatCourant.action_faite;
 let maMain = [];
 let carteChoisie = null;
 let carteDeMaCase = null;    // contenu de ma case, révélé par le serveur

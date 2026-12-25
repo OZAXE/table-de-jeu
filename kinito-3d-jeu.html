@@ -1141,6 +1141,9 @@ const elJoueurs = document.getElementById('joueurs');
 
 let etatCourant = null;
 let monScore = null;         // score réel, connu de moi seul
+let aMoiDAnnoncer = false;   // dés lancés, annonce pas encore faite
+// Grande Soirée : « Dés pipés » se joue entre le lancer et l'annonce (commun/objets-jeu.js).
+window.objetPossible = () => aMoiDAnnoncer;
 let premiereAnnonceLocale = true;
 // Liste autorisee telle que le serveur la donne : c'est lui qui fait autorite.
 let scoresPossibles = SCORES_ANNONCABLES;
@@ -1159,6 +1162,7 @@ function desDuScore(score) {
 }
 
 function clientRecevoir(msg) {
+  if (['ton_score', 'etat', 'annonce', 'effet_special', 'fin_manche'].includes(msg.type)) aMoiDAnnoncer = msg.type === 'ton_score';
   switch (msg.type) {
     // --- salon (en ligne uniquement) ---
     case 'ton_index':

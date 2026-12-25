@@ -628,4 +628,9 @@
   }
 
   window.GrandeSoiree = { recevoir, ecouter };
+
+  // Les objets joués en pleine partie ont leur propre onglet.
+  const objetsJeu = document.createElement('script');
+  objetsJeu.src = new URL('objets-jeu.js', ICI).href;
+  document.head.appendChild(objetsJeu);
 })();
