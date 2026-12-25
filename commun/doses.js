@@ -18,6 +18,7 @@ const HABITUELLES = {
   eclair: { dernier: 1, manche: 2 },
   bourse: { berne: 1, menteur: 1, krach: 2, renfloue: 1, fin_dernier: 3 },
   poste: { innocent: 1, passe: 1, attrape: 2, repere: 2, calomnie: 1, fin_dernier: 2 },
+  casse: { obstacle: 1, pince: 2, accuse: 1, bagarre: 1, prison: 2, fin_dernier: 3 },
 };
 
 // « 1 gorgée », « 3 gorgées », « rien ».
@@ -99,6 +100,9 @@ const PHRASES = {
   poste: (d) => ['Douanier : ' + gorgees(d.passe) + ' par contrebandier passé, ' + gorgees(d.innocent) + ' par innocent arrêté.',
     'Contrebandier arrêté : ' + gorgees(d.attrape) + '. Indic démasqué : ' + gorgees(d.repere) + '.',
     'Lettre contre un innocent : ' + gorgees(d.calomnie) + '. Dernier de la partie : ' + gorgees(d.fin_dernier) + '.'],
+  casse: (d) => ['Obstacle raté : ' + gorgees(d.obstacle) + ' pour ceux qui étaient dessus. Pris les poches pleines : ' + gorgees(d.pince) + '.',
+    'Montrer un innocent, s’il est fouillé : ' + gorgees(d.accuse) + '. Bagarre au partage : ' + gorgees(d.bagarre) + '.',
+    'Braquage raté, pour tous : ' + gorgees(d.prison) + '. Dernier de la partie : ' + gorgees(d.fin_dernier) + '.'],
 };
 
 // En tête des règles, les gorgées de cette partie quand elles ne sont pas celles du jeu.

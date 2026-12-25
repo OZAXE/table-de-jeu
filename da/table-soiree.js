@@ -221,6 +221,16 @@ const OBJETS = {
     g.add(disque, piece3d(new THREE.TorusGeometry(0.4, 0.045, 12, 44), mat(0xfbf3e2), 0, 0.56, 0.03), cylindre(0.2, 0.27, 0.14, mat(0x1f8f99), 0, 0.07, 0));
     g.add(piece3d(new THREE.ExtrudeGeometry(forme, { depth: 0.05, bevelEnabled: true, bevelSize: 0.022, bevelThickness: 0.022, bevelSegments: 3 }), mat(0xffc91f, { emissive: 0xffa800, emissiveIntensity: 0.3 }), 0, 0.56, 0.07));
   },
+  casse(g) {
+    // Un coffre entrouvert et deux lingots devant.
+    const bleu = mat(0x1d6a60, { roughness: 0.45 }), nuit = mat(0x16302f, { roughness: 0.6 }), or = mat(0xf2b632, { roughness: 0.3, emissive: 0x6a3a00, emissiveIntensity: 0.3 }), ivoire = mat(0xfbf3e2);
+    g.add(piece3d(new THREE.BoxGeometry(0.72, 0.68, 0.5), bleu, -0.06, 0.38, -0.12), piece3d(new THREE.BoxGeometry(0.56, 0.52, 0.04), nuit, -0.06, 0.38, 0.14));
+    const porte = new THREE.Group(), axe = new THREE.CylinderGeometry(0.13, 0.13, 0.05, 28).rotateX(Math.PI / 2);
+    porte.add(piece3d(new THREE.BoxGeometry(0.62, 0.58, 0.07), bleu, 0.31, 0, 0), piece3d(axe, ivoire, 0.31, 0, 0.05), piece3d(new THREE.TorusGeometry(0.13, 0.025, 10, 28), or, 0.31, 0, 0.07));
+    porte.position.set(-0.4, 0.38, 0.16); porte.rotation.y = -0.75;
+    g.add(porte);
+    [[0.3, 0.05, 0.36, 0.2], [0.42, 0.05, 0.1, -0.3], [0.36, 0.15, 0.24, 0.9]].forEach(([x, y, z, r]) => { const l = piece3d(new THREE.BoxGeometry(0.3, 0.1, 0.15), or, x, y, z); l.rotation.y = r; g.add(l); });
+  },
   bourse(g) {
     // Quatre colonnes de cours qui montent, et la flèche d'or posée dessus.
     [[0xf5b21e, 0.22], [0x18b3b8, 0.4], [0xd2304f, 0.3], [0x62c23c, 0.62]].forEach(([c, h], k) => {

@@ -67,6 +67,7 @@
     eclair: { titre: 'Les Épreuves éclair', page: 'eclair-3d-jeu.html', icone: '⚡' },
     bourse: { titre: 'La Bourse du comptoir', page: 'bourse-3d-jeu.html', icone: '📈' },
     poste: { titre: 'Le Poste-frontière', page: 'poste-3d-jeu.html', icone: '🛂' },
+    casse: { titre: 'Le Casse', page: 'casse-3d-jeu.html', icone: '💰' },
   };
 
   function lire(cle) {

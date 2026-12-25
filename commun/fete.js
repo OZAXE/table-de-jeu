@@ -44,6 +44,7 @@
     petitbac: 'Le formulaire administratif',
     eclair: 'Les objectifs trimestriels',
     bourse: 'Le délit d\'initié',
+    casse: 'Le détournement de fonds',
   };
 
   function lire(cle) { try { return JSON.parse(localStorage.getItem(cle) || 'null'); } catch (e) { return null; } }
