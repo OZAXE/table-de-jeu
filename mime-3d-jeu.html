@@ -545,6 +545,9 @@ function clientRecevoir(msg) {
       monMot = { mot: msg.mot, numero: msg.numero };
       majMot();
       break;
+    case 'mm_rallonge':         // objet de Grande Soirée : le chrono et le bandeau suivent avec l'état
+      vibrer(80);
+      break;
     case 'mm_etat':
       appliquerEtat(msg);
       break;
@@ -875,6 +878,12 @@ const JOUEURS_MIN = 4;
 const JOUEURS_MAX = 20;
 
 // Écran d'accueil, connexion, salle d'attente et QR : communs à tous les jeux.
+// Objet de Grande Soirée (commun/objets-jeu.js) : quand son bouton sert à quelque chose. Le serveur vérifie aussi.
+window.objetPossible = () => {
+  const e = etatCourant;
+  return !!e && enPartie && MOI < e.joueurs.length && e.phase === 'tour' && e.equipes[MOI] === e.equipe;
+};
+
 const salon = creerSalon({
   jeu: 'mime',
   titre: 'Le Mime du comptoir',
