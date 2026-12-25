@@ -158,6 +158,21 @@ const OBJETS = {
     a.position.set(-0.24, 0.46, 0.08); a.rotation.set(-0.3, -0.1, 0.18); b.position.set(0.27, 0.42, -0.1); b.rotation.set(-0.3, 0.1, -0.2);
     g.add(a, b);
   },
+  poste(g) {
+    // Un bout de barrière levée et un passeport posé devant.
+    const rouge = mat(0xd8392b, { roughness: 0.45 }), ivoire = mat(0xfbf3e2, { roughness: 0.5 }), bleu = mat(0x1f4fa0, { roughness: 0.5 });
+    g.add(piece3d(new THREE.BoxGeometry(0.2, 0.42, 0.2), rouge, -0.4, 0.21, -0.12));
+    const bras = new THREE.Group();
+    for (let k = 0; k < 5; k++) bras.add(piece3d(new THREE.BoxGeometry(0.2, 0.1, 0.08), k % 2 ? ivoire : rouge, 0.1 + k * 0.2, 0, 0));
+    bras.position.set(-0.4, 0.4, -0.02); bras.rotation.z = 0.42;
+    const p = piece3d(new THREE.BoxGeometry(0.34, 0.05, 0.46), [bleu, bleu, mat(0xffffff, { map: image(192, 256, (x) => {
+      x.fillStyle = '#1f4fa0'; x.fillRect(0, 0, 192, 256); x.fillStyle = '#f0c860'; x.textAlign = 'center';
+      x.font = "400 44px 'League Gothic', Impact, sans-serif"; x.fillText('PASSEPORT', 96, 66, 168);
+      x.strokeStyle = '#f0c860'; x.lineWidth = 8; x.beginPath(); x.arc(96, 156, 44, 0, Math.PI * 2); x.stroke();
+    }) }), bleu, bleu, bleu], 0.12, 0.025, 0.3);
+    p.rotation.y = -0.3;
+    g.add(bras, p);
+  },
 };
 function objetDuJeu({ jeu, titre }) {
   const g = new THREE.Group();
