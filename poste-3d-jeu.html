@@ -1,0 +1,1061 @@
+<!doctype html>
+<html lang="fr" data-famille="bluff">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
+<title>Le Poste-frontière 3D</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" type="image/png" sizes="96x96" href="icons/onglet-96.png?v=4">
+<link rel="apple-touch-icon" href="icons/icon-180.png?v=4">
+<meta name="theme-color" content="#2b4a68">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="SHIELD">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=League+Gothic&family=Archivo+Narrow:wght@400;700&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrious/4.0.2/qrious.min.js"></script>
+<style>
+  html, body { margin: 0; padding: 0; overflow: hidden; height: 100%; background: #2b4a68; }
+  canvas { display: block; }
+
+  #overlay { position: fixed; inset: 0; pointer-events: none; font-family: 'Outfit', system-ui, sans-serif; }
+  #vignette { position: fixed; inset: 0; pointer-events: none; }
+
+  /* --- Liste des joueurs --- */
+  #joueurs { position: absolute; top: 18px; left: 18px; display: flex; flex-direction: column; gap: 6px; max-height: 70vh; overflow: hidden; }
+  .joueur {
+    display: flex; align-items: center; gap: 8px;
+    padding: 6px 12px; font-size: 16px; min-width: 190px;
+    transition: border-color 0.2s, color 0.2s;
+  }
+  .joueur.absent { opacity: 0.45; font-style: italic; }
+  .joueur .pastille { width: 12px; height: 12px; border-radius: 50%; flex: 0 0 auto; }
+  .joueur .nom { flex: 1 1 auto; }
+  .joueur .info { font-size: 13px; color: var(--texte-doux); white-space: nowrap; }
+
+  /* --- Bandeau du haut --- */
+  #bandeau { position: absolute; top: 18px; left: 50%; transform: translateX(-50%); text-align: center; max-width: 52vw; }
+  #message { font-size: 21px; }
+  #rappel { font-size: 15px; margin-top: 4px; }
+  #compteur {
+    display: inline-block; margin-top: 6px; padding: 4px 14px;
+    color: var(--texte); font-size: 14px;
+    background: var(--verre); border: 1px solid var(--bord); border-radius: 999px;
+    backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+  }
+  #compteur:empty { display: none; }
+  #compteur b { color: var(--accent); }
+  #compteur .chrono.urgent { color: #ff8a8a; font-weight: 700; }
+
+  /* --- Panneau du bas --- */
+  #panneau {
+    position: absolute; bottom: 24px; left: 50%; transform: translateX(-50%);
+    pointer-events: auto; padding: 14px 18px;
+    min-width: 320px; max-width: min(720px, 94vw); text-align: center;
+    max-height: 62vh; overflow-y: auto;
+  }
+  #panneau.cache { display: none; }
+  #panneau h2 { margin: 0 0 8px; font-size: 20px; }
+  #panneau p { margin: 0 0 10px; font-size: 16px; }
+  .rangee { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+
+  button {
+    pointer-events: auto; font-family: 'Outfit', system-ui, sans-serif;
+    font-weight: 700; font-size: 18px; padding: 11px 22px; cursor: pointer;
+  }
+  button.petit { font-size: 14px; padding: 7px 14px; }
+  button.gros { font-size: 22px; padding: 14px 30px; letter-spacing: 0.04em; }
+  button.choisi { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+  /* --- Les joueurs, compacts : jusqu'à dix --- */
+  .joueur.tient { outline: 3px solid var(--jaune); outline-offset: -3px; }
+  .joueur .info.moins { color: #ff9c86; }
+
+  /* --- Le passeport : le même en-tête pour tous, un coup d'œil du voisin n'apprend rien --- */
+  .passe-po { background: var(--papier); color: var(--noir); padding: 10px 14px 8px; margin: 0 0 10px; text-align: left; }
+  .passe-po .qui { font: 400 31px/1 var(--police-titre); overflow-wrap: anywhere; }
+  .passe-po .but { font: 700 16px/1.25 var(--police); margin: 3px 0 7px; }
+  .passe-po dl { display: grid; grid-template-columns: auto 1fr; gap: 0 12px; margin: 0; border-top: 2px solid var(--noir); }
+  .passe-po dt, .passe-po dd { margin: 0; padding: 4px 0 3px; border-bottom: 1px solid #d9ccb4; font: 700 17px/1.2 var(--police); }
+  .passe-po dt { color: #6a5f56; white-space: nowrap; }
+  .passe-po dd { overflow-wrap: anywhere; }
+  .passe-po dd.illisible { background: repeating-linear-gradient(-55deg, #2a2320 0 5px, #4b403a 5px 9px); color: var(--papier); padding-left: 8px; }
+
+  /* --- Le guichet --- */
+  .titre-po { font: 400 32px/1.08 var(--police-titre); color: var(--texte); margin: 0 0 4px; overflow-wrap: anywhere; }
+  .titre-po b { color: var(--jaune); font-weight: 400; }
+  .identite-po { font-size: 17px; font-weight: 700; color: var(--texte-doux); margin: 0 0 8px; }
+  .temps-po { height: 7px; background: var(--plat); margin: 0 0 10px; overflow: hidden; }
+  .temps-po i { display: block; height: 100%; width: 100%; background: var(--c); transform-origin: left; }
+  .questions-po { list-style: none; margin: 0 0 10px; padding: 0; text-align: left; }
+  .questions-po li { display: flex; align-items: center; gap: 10px; min-height: 46px; padding: 3px 0; border-bottom: 1px solid var(--bord); font-size: 17px; font-weight: 700; color: var(--texte); }
+  .questions-po span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+  .questions-po .vrai { color: var(--jaune); }
+  #panneau .questions-po button { font-size: 19px !important; padding: 8px 12px !important; min-height: 44px; margin: 0 !important; flex: none; }
+  .registre-po { font-size: 17px; font-weight: 700; margin: 0 0 8px; color: var(--jaune); overflow-wrap: anywhere; }
+
+  /* --- Choisir quelqu'un : lettre, arrestation, indic --- */
+  .role-po { font: 400 27px/1.1 var(--police-titre); color: var(--texte); margin: 6px 0 6px; }
+  .choix-po { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; margin-bottom: 8px; }
+  #panneau .choix-po button { margin: 0 !important; min-height: 50px; font-size: 24px !important; padding: 6px 8px !important; overflow-wrap: anywhere; line-height: 1.02 !important; }
+  #panneau .choix-po button small { display: block; font: 700 14px/1.2 var(--police); }
+  #panneau .choix-po button.choisi { background: var(--jaune) !important; color: var(--noir) !important; outline: none; }
+  #panneau .juger-po { width: 100%; min-height: 54px; padding: 8px !important; font-size: clamp(23px, 7vw, 30px) !important; margin: 0 !important; }
+  .compte { font-size: 15px; color: var(--texte-doux); margin-top: 8px; }
+
+  /* Petit téléphone : le passeport doit tenir sans défiler, on le lit en répondant contre la montre. */
+  @media (max-height: 720px) and (orientation: portrait) {
+    .passe-po { padding: 6px 12px 5px; }
+    .passe-po .qui { font-size: 26px; }
+    .passe-po .but { font-size: 15px; margin: 1px 0 5px; }
+    .passe-po dt, .passe-po dd { font-size: 15px; padding: 2px 0 1px; }
+    .titre-po { font-size: 27px; }
+    .role-po { font-size: 23px; margin: 2px 0 5px; }
+    .questions-po li { min-height: 40px; font-size: 16px; }
+    #panneau .questions-po button { min-height: 38px; }
+    #panneau .choix-po button { min-height: 42px; font-size: 21px !important; padding: 3px 8px !important; }
+  }
+
+  @media (max-height: 460px) and (orientation: landscape) {
+    .passe-po { padding: 6px 10px 4px; }
+    .passe-po .qui { font-size: 25px; }
+    .passe-po dt, .passe-po dd { font-size: 15px; padding: 2px 0 1px; }
+    .titre-po { font-size: 25px; }
+    .questions-po li { min-height: 38px; font-size: 15px; }
+    #panneau .questions-po button { min-height: 36px; }
+    .role-po { font-size: 23px; }
+    #panneau .choix-po button { min-height: 42px; font-size: 21px !important; }
+    #joueurs .joueur { font-size: 11px; padding: 2px 6px; }
+  }
+
+  /* --- Bilans --- */
+  .verdict-po { font: 400 40px/1.05 var(--police-titre); color: var(--jaune); margin: 0 0 6px; overflow-wrap: anywhere; }
+  .verdict-po.rate { color: #ff7a60; }
+  .pour-moi { font: 400 28px/1.1 var(--police-titre); color: var(--texte); margin: 0 0 8px; }
+  .lignes-po { list-style: none; margin: 0 auto 10px; padding: 0; max-width: 460px; text-align: left; }
+  .lignes-po li { display: flex; align-items: center; gap: 9px; padding: 6px 4px; border-bottom: 1px solid var(--bord); font-size: 17px; color: var(--texte); }
+  .lignes-po .pastille { width: 12px; height: 12px; border-radius: 50%; flex: 0 0 auto; }
+  .lignes-po .nom { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+  .lignes-po .pts { font-weight: 700; white-space: nowrap; }
+  .lignes-po .bu { font-size: 15px; color: var(--texte-doux); white-space: nowrap; }
+  .titre-soiree { font-size: 17px; margin: 6px 0 10px; color: var(--texte); }
+
+  /* --- Réglages --- */
+  .reglage-titre { font-size: 13px; color: var(--texte-doux); margin: 8px 0 4px; }
+
+  input[type="text"] {
+    pointer-events: auto; font-family: 'Outfit', system-ui, sans-serif;
+    font-size: 18px; text-align: center; padding: 10px 14px; width: 210px; margin: 0 4px;
+  }
+  input#code-salon { width: 120px; letter-spacing: 6px; text-transform: uppercase; }
+  .code-salon { font-size: 38px; letter-spacing: 8px; margin: 2px 0 6px; }
+  .liste-attente { font-size: 17px; margin: 10px 0; line-height: 1.6; }
+  .qr { display: block; margin: 10px auto 4px; width: 168px; height: 168px; }
+  @media (max-width: 760px), (pointer: coarse) { .qr { width: 132px; height: 132px; } }
+
+  /* --- Règles --- */
+  #btn-regles { position: absolute; top: 18px; right: 18px; pointer-events: auto; font-size: 15px; padding: 8px 16px; cursor: pointer; }
+  #modale-regles {
+    position: fixed; inset: 0; z-index: 50; display: flex; align-items: flex-start; justify-content: center;
+    padding: 20px; overflow-y: auto; pointer-events: auto;
+  }
+  #modale-regles.cache { display: none; }
+  .modale { padding: 22px; max-width: 490px; width: 100%; margin: auto; line-height: 1.55; }
+  .modale h2 { font-size: 22px; margin: 0 0 12px; text-align: center; }
+  .modale h3 { font-size: 17px; margin: 16px 0 6px; }
+  .modale p { margin: 0 0 10px; font-size: 15px; }
+  .modale ul { margin: 0 0 10px 18px; font-size: 15px; padding: 0; }
+  .modale li { margin-bottom: 5px; }
+  .modale table { width: 100%; border-collapse: collapse; margin: 8px 0; font-size: 14px; }
+  .modale td { padding: 5px 7px; text-align: left; border-bottom: 1px solid var(--bord); vertical-align: top; }
+  .modale td:first-child { white-space: nowrap; color: var(--texte); }
+  .modale .accent { color: var(--accent); font-weight: 700; }
+
+  .cache { display: none !important; }
+  .note { font-size: 12px; margin-top: 10px; }
+  .alerte { font-size: 13px; color: #e0a05a; margin-top: 8px; }
+
+  /* ================= Téléphones ================= */
+  @media (max-width: 760px), (pointer: coarse) {
+    #joueurs { top: 88px; left: 8px; right: 8px; flex-direction: row; flex-wrap: wrap; gap: 4px; justify-content: center; }
+    .joueur { padding: 3px 9px; font-size: 13px; min-width: 0; gap: 5px; }
+    .joueur .info { font-size: 11px; }
+    #bandeau { top: 12px; left: 8px; transform: none; text-align: left; }
+    #overlay #bandeau { max-width: calc(100vw - 175px); }   /* la place de « Changer de jeu », même avec une police plus large */
+    #message { font-size: 17px; }
+    #rappel { font-size: 12px; }
+    #compteur { font-size: 11px; padding: 2px 9px; margin-top: 3px; white-space: nowrap; }
+    #btn-regles { top: 10px; right: 10px; font-size: 13px; padding: 6px 12px; }
+    #panneau {
+      bottom: 0; left: 0; right: 0; transform: none; width: 100%; max-width: none; min-width: 0; box-sizing: border-box;
+      padding: 10px 10px calc(10px + env(safe-area-inset-bottom, 0px)); max-height: 62vh;
+    }
+    #panneau h2 { font-size: 17px; margin-bottom: 6px; }
+    #panneau p { font-size: 14px; margin-bottom: 8px; }
+    button { font-size: 15px; padding: 9px 14px; }
+    button.gros { font-size: 19px; padding: 12px 24px; }
+    .rangee { gap: 7px; }
+    input[type="text"] { width: 160px; font-size: 16px; }
+    input#code-salon { width: 104px; }
+    .code-salon { font-size: 30px; letter-spacing: 6px; }
+    .modale { padding: 16px; }
+    .modale h2 { font-size: 19px; }
+    .modale p, .modale ul { font-size: 14px; }
+  }
+  @media (max-height: 460px) {
+    #joueurs { top: 80px; }
+    #panneau { max-height: 78vh; padding: 8px 10px; }
+  }
+  /* Téléphone couché : le panneau prend la droite, le bandeau se centre dans la place qui reste, les équipes dessous. */
+  @media (max-height: 460px) and (orientation: landscape) { #bandeau { left: 28vw; } #joueurs { top: 112px; } }
+
+  /* Grande annonce pour toute la table (manche, fin du tour) */
+  .annonce-po { position: fixed; left: calc(var(--zone-gauche, 0px) + 8px); right: calc(var(--zone-droite, 0px) + 8px); top: calc(var(--haut-libre, 14vh) + 6px); z-index: 60; text-align: center; pointer-events: none; }
+  .annonce-po .gros { font: 900 clamp(30px, 10vmin, 78px)/1.05 'Outfit', system-ui, sans-serif; letter-spacing: 0.02em; color: var(--c);
+    text-shadow: 0 0 26px var(--c), 0 6px 22px rgba(0, 0, 0, 0.85); animation: po-pop 0.45s cubic-bezier(.2, 1.6, .4, 1) both; }
+  .annonce-po .petit { display: inline-block; margin-top: 12px; padding: 7px 16px; border-radius: 999px; background: rgba(0, 0, 0, 0.6);
+    border: 1px solid var(--c); color: #fff; font: 700 clamp(16px, 5vw, 22px)/1.25 'Outfit', system-ui, sans-serif; animation: po-monte 0.4s 0.15s both; }
+  /* Sur le panneau bleu de la douane, qui porte déjà du texte : l'annonce a son propre fond. */
+  .annonce-po .gros { display: table; margin: 0 auto; padding: 4px 18px 2px; background: var(--noir); }
+  .annonce-po .petit { margin-top: 0; }
+  .annonce-po.sort { animation: po-sort 0.35s ease-in forwards; }
+  @keyframes po-pop { from { opacity: 0; transform: scale(2.2) rotate(-6deg); } to { opacity: 1; transform: none; } }
+  @keyframes po-monte { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+  @keyframes po-sort { to { opacity: 0; transform: translateY(-16px) scale(0.92); } }
+  @media (prefers-reduced-motion: reduce) { .annonce-po .gros, .annonce-po .petit { animation: none; } }
+</style>
+<!-- Direction artistique commune ; le décor (poste-frontière) est dans da/themes/poste.js. -->
+<link rel="stylesheet" href="da/bar-moderne.css">
+<link rel="stylesheet" href="da/affiche.css">
+<link rel="stylesheet" href="da/mise-en-page.css">
+</head>
+<body>
+
+<div id="overlay">
+  <button id="btn-regles">Règles &#9432;</button>
+  <div id="joueurs"></div>
+  <div id="bandeau">
+    <div id="message">Le Poste-frontière</div>
+    <div id="rappel"></div>
+    <div id="compteur"></div>
+  </div>
+  <div id="panneau"></div>
+</div>
+<div id="vignette"></div>
+
+<div id="modale-regles" class="cache">
+  <div class="modale">
+    <h2>Règles du Poste-frontière</h2>
+    <p>Un joueur est <span class="accent">le Douanier</span>. Les autres font la queue avec un passeport secret, et répondent à ses questions à voix haute. Certains ont des papiers trafiqués. À lui de les trouver.</p>
+
+    <h3>Qui est dans la file</h3>
+    <table>
+      <tr><td>Voyageur</td><td>En règle. Mais s'il est arrêté à tort, il gagne des points : il a le droit de mentir et de paraître louche.</td></tr>
+      <tr><td>Contrebandier</td><td>La moitié de son passeport est illisible. Il invente, et il doit passer.</td></tr>
+      <tr><td>Complice</td><td>En règle. Il connaît les contrebandiers et cherche à se faire arrêter à leur place.</td></tr>
+      <tr><td>Indic</td><td>Dès 7 joueurs. Il connaît un contrebandier et veut le faire tomber sans être démasqué.</td></tr>
+    </table>
+
+    <h3>Un service, étape par étape</h3>
+    <ul>
+      <li><span class="accent">Les papiers</span> : lis ton rôle et ton passeport, en cachette.</li>
+      <li><span class="accent">Le guichet</span> : 20 secondes de questions par personne. Le Douanier peut vérifier quelques réponses : le registre montre la vraie à tout le monde.</li>
+      <li><span class="accent">Les lettres</span> : pendant ce temps, chacun peut dénoncer quelqu'un sans signer. Le Douanier verra combien de lettres visent chaque personne.</li>
+      <li><span class="accent">Le verdict</span> : il arrête autant de personnes qu'il y a de contrebandiers, ou moins.</li>
+      <li><span class="accent">La vengeance</span> : un contrebandier arrêté essaie de trouver l'indic.</li>
+    </ul>
+
+    <h3>Les points</h3>
+    <table>
+      <tr><td>Douanier</td><td>Par contrebandier arrêté : +4 à 4 ou 5 joueurs, +3 de 6 à 8, +2 au-delà. Par innocent arrêté : -1.</td></tr>
+      <tr><td>Contrebandier</td><td>+3 s'il passe. Arrêté, +1 s'il trouve l'indic.</td></tr>
+      <tr><td>Complice</td><td>+3 s'il est arrêté.</td></tr>
+      <tr><td>Voyageur</td><td>+2 s'il est arrêté à tort.</td></tr>
+      <tr><td>Indic</td><td>+2 si son contrebandier est arrêté et que personne ne le démasque.</td></tr>
+      <tr><td>Bonne lettre</td><td>+1 si elle vise un contrebandier (sauf pour le complice, qui les connaît).</td></tr>
+    </table>
+
+    <h3>Les gorgées</h3>
+    <ul>
+      <li>Douanier : 1 par contrebandier passé, 1 par innocent arrêté.</li>
+      <li>Contrebandier arrêté : 2. Indic démasqué : 2.</li>
+      <li>Lettre contre un innocent : 1.</li>
+      <li>Dernier de la partie : 2.</li>
+    </ul>
+    <p>De 4 à 10 joueurs, environ 3 minutes par service à 8. Un retardataire fait la queue au service suivant, avec les points du dernier.</p>
+    <div class="rangee"><button id="btn-son" class="sombre petit"></button></div>
+
+    <div id="bloc-qr-regles" class="cache">
+      <h3>Inviter quelqu'un</h3>
+      <p>Salon <span class="accent" id="qr-code-salon">----</span> : fais scanner ce code, le prénom suffira.</p>
+      <canvas id="qr-regles" class="qr"></canvas>
+      <div id="qr-note-regles" class="note"></div>
+      <div class="rangee" style="margin-top:8px;">
+        <button id="copier-lien-regles" class="sombre">Copier le lien</button>
+      </div>
+    </div>
+
+    <div class="rangee" style="margin-top:14px;">
+      <button id="fermer-regles">Fermer</button>
+      <button id="quitter-table" class="sombre cache">Quitter la table</button>
+      <button id="menu-jeux" class="sombre">🎲 Tous les jeux</button>
+    </div>
+    <p class="note" style="text-align:center;">À consommer avec modération.</p>
+  </div>
+</div>
+
+<script src="commun/soiree.js"></script>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.min.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+} }
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { lisser as lisserScene } from './da/bar-moderne.js';
+import { modeLeger, optionsRendu, reglerRendu, surveillerFluidite } from './da/qualite.js';
+import { eclairer, pion, prenom as dessinerPrenom } from './da/patte.js';
+import { EN_FETE, animerFetes, cadeaux, guirlande, neige, sapin } from './da/fetes3d.js';
+import { suivreZoneLibre } from './da/cadrage.js';
+import { creerSalon } from './commun/salon.js';
+import { dosesDe, gorgees, reglesDoses } from './commun/doses.js';
+import { FOND, GUICHET, DOUANIER, CELLULE, BARRIERE, preparerAmbiancePoste, creerDecorPoste, casquette } from './da/themes/poste.js';
+
+// Version légère (interrupteur de l'accueil) : même scène, moins de détails.
+const LEGER = modeLeger();
+
+const elModaleRegles = document.getElementById('modale-regles');
+document.getElementById('btn-regles').addEventListener('click', () => {
+  salon.majQR();
+  document.getElementById('quitter-table').classList.toggle('cache', !enPartie);
+  elModaleRegles.classList.remove('cache');
+});
+document.getElementById('fermer-regles').addEventListener('click', () => elModaleRegles.classList.add('cache'));
+document.getElementById('menu-jeux').addEventListener('click', () => { location.href = 'index.html'; });
+elModaleRegles.addEventListener('click', e => { if (e.target === elModaleRegles) elModaleRegles.classList.add('cache'); });
+document.getElementById('quitter-table').addEventListener('click', () => salon.quitter());
+
+// =====================================================================
+// CONSTANTES
+// =====================================================================
+const COULEURS = [0x2f7fe0, 0xe2483a, 0x2fae5c, 0xa45ce0, 0xf0b81e, 0x18b3b8, 0xf47c20, 0xee5fa2, 0x8a5a3c, 0xc9d42e, 0x6f7f95, 0xd8c39a];
+
+// =====================================================================
+// SCÈNE / CAMÉRA / RENDU
+// =====================================================================
+const scene = new THREE.Scene();
+scene.fog = new THREE.FogExp2(FOND, 0.03);
+
+// Le panneau, la guérite, la cellule et la file tiennent dans la zone libre de l'écran (da/cadrage.js).
+const POINTS = [[-1.5, 0, 1.75], [1.5, 0, 1.75], [-2.25, 1.2, -1.1], [2.25, 1.2, -1.1], [0, 2.9, -2.05]];
+const CAM_CIBLE = new THREE.Vector3(0, 0.95, -0.4);
+const CAM_POS = new THREE.Vector3(0, 3, 6);
+const camera = new THREE.PerspectiveCamera(46, window.innerWidth / window.innerHeight, 0.1, 40);
+const zone = suivreZoneLibre(cadrer);
+function cadrer() {
+  const vHalf = THREE.MathUtils.degToRad(camera.fov) / 2;
+  const hHalf = Math.atan(Math.tan(vHalf) * camera.aspect);
+  const d = Math.max(2.25 / (Math.tan(hHalf) * zone.c.fracL), 1.7 / (Math.tan(vHalf) * zone.c.fracH), 4) * zone.c.zoom;
+  CAM_POS.copy(CAM_CIBLE).addScaledVector(zone.direction(0.4, 0.55), d);
+  scene.fog.density = Math.min(0.03, 0.25 / d);
+}
+cadrer();
+camera.position.copy(CAM_POS);
+camera.lookAt(CAM_CIBLE);
+
+const renderer = new THREE.WebGLRenderer(optionsRendu());
+renderer.setSize(window.innerWidth, window.innerHeight);
+reglerRendu(renderer);
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.2;
+document.body.appendChild(renderer.domElement);
+
+function redimensionner() {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  zone.recalculer();
+  cadrer();
+}
+window.addEventListener('resize', redimensionner);
+window.addEventListener('orientationchange', redimensionner);
+
+preparerAmbiancePoste(renderer, scene, { leger: LEGER });
+eclairer(scene, { echelle: 2, chaud: 0xffe2b8, ambiance: 0xa8c8e8, rebond: 0x5a6a4a, force: 0.85, fond: 1.15, leger: LEGER });
+const decor = creerDecorPoste(scene, { leger: LEGER });
+
+// Pendant les fêtes : guirlande sur le portique, sapin décoré, cadeaux confisqués et neige.
+if (EN_FETE) {
+  const feston = Array.from({ length: 25 }, (_, k) => new THREE.Vector3(-1.3 + k / 24 * 2.6, 1.86 - 0.14 * Math.abs(Math.sin(k / 6 * Math.PI)), BARRIERE - 0.12));
+  scene.add(guirlande(feston, { epaisseur: 0.045, ecart: 0.26, leger: LEGER }));
+  const arbre = sapin({ leger: LEGER }); arbre.position.set(-3.1, 0, -0.9); arbre.scale.setScalar(0.85); scene.add(arbre);
+  const paquets = cadeaux(); paquets.position.set(2.75, 0, -0.35); scene.add(paquets);
+  scene.add(neige({ largeur: 8, hauteur: 4.5, bas: 0, leger: LEGER }));
+}
+
+// =====================================================================
+// LES JOUEURS : un pion chacun. À gauche ceux qui attendent, au milieu celui
+// qui est au guichet, à droite ceux qui sont passés. Au bilan, les gens
+// libres franchissent la barrière, les autres sont dans la cellule.
+// =====================================================================
+const pions = [];       // { groupe, corps, casquette, etiquette, cible, taille, saut }
+function creerEtiquette() {
+  const c = document.createElement('canvas'); c.width = 384; c.height = 96;
+  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false, fog: false, toneMapped: false }));
+  s.renderOrder = 10;
+  s.userData.ecrire = (texte, o) => {
+    const cle = texte + JSON.stringify(o);
+    if (s.userData.cle === cle) return;
+    s.userData.cle = cle;
+    dessinerPrenom(c.getContext('2d'), texte, o);
+    tex.needsUpdate = true;
+  };
+  return s;
+}
+function creerPions(n) {
+  while (pions.length > n) scene.remove(pions.pop().groupe);
+  while (pions.length < n) {
+    const couleur = COULEURS[pions.length % COULEURS.length];
+    const groupe = new THREE.Group(), corps = pion(couleur), etiquette = creerEtiquette();
+    // Pendant les fêtes, les pions ont déjà leur bonnet : la guérite suffit à reconnaître le Douanier.
+    const chapeau = EN_FETE ? null : casquette();
+    if (chapeau) { chapeau.visible = false; corps.add(chapeau); }
+    etiquette.scale.set(0.8, 0.2, 1); etiquette.visible = false;
+    groupe.add(corps, etiquette);
+    lisserScene(groupe);
+    groupe.position.set(0, 0, 2.4);
+    scene.add(groupe);
+    pions.push({ groupe, corps, casquette: chapeau, etiquette, cible: groupe.position.clone(), taille: 1.15, saut: 0 });
+  }
+}
+// La file : trois rangs de trois au plus, du plus près du guichet au plus loin. cote : -1 attend, 1 est passé.
+function placeFile(k, cote) {
+  const rang = k % 3, ligne = Math.floor(k / 3);
+  return new THREE.Vector3(cote * (0.62 + rang * 0.64), 0, 0.42 + ligne * 0.6 + (rang % 2) * 0.24);
+}
+function placerPions(etat) {
+  const n = etat.joueurs.length, s = etat.phase === 'attente' || etat.phase === 'fin' ? null : etat;
+  creerPions(n);
+  const file = s ? s.file : [], vus = s ? s.vus : [], arretes = s ? s.arretes || [] : [];
+  const attendent = file.filter(i => !vus.includes(i)), passes = vus.filter(i => i !== s.au_guichet);
+  const juge = s && ['vengeance', 'bilan'].includes(s.phase);
+  const libres = file.filter(i => !arretes.includes(i));
+  let debout = 0;
+  pions.forEach((p, i) => {
+    const auGuichet = s && s.phase === 'guichet' && s.au_guichet === i, douanier = s && s.douanier === i;
+    if (douanier) p.cible.set(DOUANIER.x, DOUANIER.y, DOUANIER.z);
+    else if (juge && arretes.includes(i)) p.cible.set(CELLULE.x - 0.4 + arretes.indexOf(i) * 0.4, 0.1, CELLULE.z + 0.12);
+    else if (juge && s.phase === 'bilan' && file.includes(i)) { const k = libres.indexOf(i); p.cible.set(-0.8 + (k % 3) * 0.8, 0, BARRIERE - 0.65 - Math.floor(k / 3) * 0.6); }
+    else if (auGuichet) p.cible.set(GUICHET.x, 0, GUICHET.z);
+    else if (attendent.includes(i)) p.cible.copy(placeFile(attendent.indexOf(i), -1));
+    else if (passes.includes(i)) p.cible.copy(placeFile(passes.indexOf(i), 1));
+    else p.cible.copy(s ? placeFile(5 + debout++, 1) : placeFile(Math.floor(i / 2), i % 2 ? 1 : -1));
+    p.taille = (auGuichet ? 1.75 : douanier ? 1.45 : 1.15) * (etat.partis[i] ? 0.8 : 1);
+    if (p.casquette) p.casquette.visible = !!douanier;
+    p.etiquette.visible = true;
+    p.etiquette.userData.ecrire((douanier ? '🛂 ' : '') + etat.joueurs[i],
+      { couleur: COULEURS[i % COULEURS.length], actif: auGuichet || (douanier && s.phase === 'verdict'), absent: etat.partis[i] });
+  });
+  decor.eclairerGuichet(!!s && s.phase === 'guichet');
+  decor.barriere(!!s && s.phase === 'bilan' && !etat.resultat.annule && libres.length > 0);
+  if (!s) decor.afficher(etat.phase === 'fin' ? 'Frontière fermée' : 'On attend', etat.phase === 'fin' ? 'À la prochaine' : 'Il manque du monde');
+  else if (s.phase === 'papiers') decor.afficher('Douane', etat.joueurs[s.douanier] + ' prend son service');
+  else if (s.phase === 'guichet') { const id = s.identites[s.au_guichet]; decor.afficher(id.nom, id.destination); }
+  else if (s.phase === 'courrier') decor.afficher('Courrier', 'Dernières lettres');
+  else if (s.phase === 'verdict') decor.afficher('Verdict', etat.joueurs[s.douanier] + ' décide');
+  else if (s.phase === 'vengeance') decor.afficher('Qui a parlé ?', 'On cherche l’indic', '#8a2430');
+  else if (etat.resultat.annule) decor.afficher('Fermé', 'Service annulé');
+  else {
+    const c = file.filter(i => etat.roles[i] === 'contrebandier'), pris = c.filter(i => arretes.includes(i)).length;
+    decor.afficher(pris === c.length ? 'Tous arrêtés' : pris ? pris + ' sur ' + c.length : 'Tous passés',
+      pris && pris < c.length ? 'contrebandiers arrêtés' : 'les contrebandiers', pris === c.length ? '#1f7a4a' : pris ? '#1f4fa0' : '#a32a22');
+  }
+}
+const sauter = (i) => { if (pions[i]) pions[i].saut = 1; };
+
+// =====================================================================
+// SON, VIBREUR, ÉCRAN ALLUMÉ
+// =====================================================================
+let son = null, sonActif = true;
+try { sonActif = localStorage.getItem('poste.son') !== '0'; } catch (e) { /* tant pis */ }
+// Un navigateur ne laisse sortir un son qu'après un premier appui sur la page.
+document.addEventListener('pointerdown', () => {
+  try {
+    if (!son) son = new (window.AudioContext || window.webkitAudioContext)();
+    if (son.state !== 'running') son.resume().catch(() => {});
+  } catch (e) { /* pas de son */ }
+});
+function note(frequence, duree, quand = 0, volume = 0.18, forme = 'sine') {
+  if (!sonActif || !son || son.state !== 'running') return;
+  const o = son.createOscillator(), g = son.createGain(), t = son.currentTime + quand;
+  o.type = forme; o.frequency.value = frequence;
+  g.gain.setValueAtTime(volume, t); g.gain.exponentialRampToValueAtTime(0.001, t + duree);
+  o.connect(g).connect(son.destination);
+  o.start(t); o.stop(t + duree);
+}
+const sonAppel = () => { note(784, 0.18); note(588, 0.3, 0.16); };
+const sonTic = () => note(1100, 0.05, 0, 0.06, 'square');
+const sonTampon = () => { note(150, 0.12, 0, 0.35, 'square'); note(90, 0.2, 0.05, 0.3, 'square'); };
+const sonRegistre = () => { note(420, 0.07, 0, 0.12, 'triangle'); note(560, 0.12, 0.08, 0.12, 'triangle'); };
+const sonCellule = () => { note(240, 0.1, 0, 0.3, 'square'); note(160, 0.35, 0.12, 0.3, 'sawtooth'); };
+function vibrer(motif) { try { if (navigator.vibrate) navigator.vibrate(motif); } catch (e) { /* pas de vibreur */ } }
+const btnSon = document.getElementById('btn-son');
+function majBoutonSon() { btnSon.textContent = sonActif ? '🔔 Sons : oui' : '🔕 Sons : non'; }
+btnSon.addEventListener('click', () => {
+  sonActif = !sonActif;
+  try { localStorage.setItem('poste.son', sonActif ? '1' : '0'); } catch (e) { /* tant pis */ }
+  majBoutonSon();
+  if (sonActif) sonAppel();
+});
+majBoutonSon();
+
+// Grande annonce HTML, la même pour tous.
+let annonce = null, minuteurAnnonce = null;
+function annoncer(gros, petit, couleur, duree) {
+  if (annonce) annonce.remove();
+  clearTimeout(minuteurAnnonce);
+  const a = annonce = document.createElement('div');
+  a.className = 'annonce-po';
+  a.style.setProperty('--c', couleur);
+  a.appendChild(element('div', 'gros', gros));
+  if (petit) a.appendChild(element('div', 'petit', petit));
+  document.body.appendChild(a);
+  minuteurAnnonce = setTimeout(() => { a.classList.add('sort'); setTimeout(() => a.remove(), 350); }, duree * 1000);
+}
+
+// =====================================================================
+// CLIENT : messages du serveur
+// =====================================================================
+let MOI = 0;
+const elMessage = document.getElementById('message');
+const elRappel = document.getElementById('rappel');
+const elCompteur = document.getElementById('compteur');
+const elPanneau = document.getElementById('panneau');
+const elJoueurs = document.getElementById('joueurs');
+
+let etatCourant = null;
+let echeanceLocale = null, dureePhase = 1;
+let clePanneau = '';
+let modeChoisi = null;        // null : le réglage par défaut
+let prive = null;             // mon rôle et mon passeport, reçus par moi seul
+let passeportOuvert = false;  // hors de mon tour, il ne se montre que si je le demande
+let coches = [];              // Douanier : qui je m'apprête à arrêter
+let derniereSeconde = null;
+
+function element(balise, classe, texte) {
+  const e = document.createElement(balise);
+  if (classe) e.className = classe;
+  if (texte !== undefined) e.textContent = texte;
+  return e;
+}
+const pluriel = (n, mot) => n + ' ' + mot + (Math.abs(n) > 1 ? 's' : '');
+const signe = (n) => (n > 0 ? '+' : '') + n;
+const couleurCss = (i) => '#' + COULEURS[i % COULEURS.length].toString(16).padStart(6, '0');
+const assis = (etat) => MOI < etat.joueurs.length;
+
+function clientRecevoir(msg) {
+  switch (msg.type) {
+    case 'ton_index':
+      MOI = msg.index;
+      salon.garderPlace(msg);
+      if (!enPartie) salon.panneauAttente();
+      break;
+    case 'joueur_rejoint':
+      salon.joueurs = msg.joueurs;
+      if (enPartie) elRappel.textContent = msg.nom + (msg.retour ? ' est revenu.' : ' rejoint la partie.');
+      else salon.panneauAttente();
+      break;
+    case 'joueur_parti':
+      salon.joueurs = msg.joueurs;
+      if (enPartie) elRappel.textContent = msg.nom + ' a quitté la table.';
+      else salon.panneauAttente();
+      break;
+    case 'po_demarree':
+      enPartie = true;
+      etatCourant = null;
+      prive = null;
+      clePanneau = '';
+      break;
+    case 'po_prive':
+      if (msg.role === 'douanier' && (!prive || prive.service !== msg.service)) coches = msg.coches;
+      if (!prive || prive.service !== msg.service) passeportOuvert = false;
+      prive = msg;
+      // Seul mon secret a changé (ma lettre est partie) : l'état de la table, lui, n'a pas bougé.
+      if (enPartie && etatCourant && etatCourant.service === msg.service) rafraichirPanneau(false);
+      break;
+    case 'po_appel':
+      decor.tamponner();
+      sonAppel();
+      sauter(msg.joueur);
+      if (msg.joueur === MOI) { vibrer([120, 60, 120]); if (etatCourant) annoncer('Au suivant !', 'C’est à toi', '#ffcf24', 1.8); }
+      break;
+    case 'po_registre':
+      sonRegistre();
+      if (etatCourant) annoncer(msg.valeur, 'Le registre, ' + msg.titre.toLowerCase() + ' de ' + etatCourant.joueurs[msg.joueur], '#ffcf24', 3);
+      break;
+    case 'po_arrestation':
+      sonCellule();
+      if (etatCourant) annoncer(msg.arretes.length ? 'Arrêtés !' : 'Tout le monde passe', msg.arretes.map(i => etatCourant.joueurs[i]).join(', '), '#ff7a60', 2.6);
+      if (msg.arretes.includes(MOI)) vibrer([200, 80, 300]);
+      break;
+    case 'po_etat':
+      appliquerEtat(msg);
+      break;
+    case 'erreur':
+      elRappel.textContent = msg.message;
+      if (enPartie && etatCourant) rafraichirPanneau(true);
+      break;
+  }
+}
+
+function appliquerEtat(etat) {
+  const avant = etatCourant;
+  enPartie = true;
+  etatCourant = etat;
+  reglesDoses('poste', etat);
+  // Rejouer reprend le réglage de la partie finie, même sur une page rechargée.
+  if (!modeChoisi && etat.phase === 'fin' && MODES.some(m => m.mode === etat.mode)) modeChoisi = etat.mode;
+  const nouvellePhase = !avant || avant.phase !== etat.phase || avant.service !== etat.service || avant.au_guichet !== etat.au_guichet;
+  const reste = etat.delai === null || etat.delai === undefined ? null : etat.delai * 1000;
+  if (nouvellePhase) dureePhase = reste || 1;
+  echeanceLocale = reste === null ? null : Date.now() + reste;
+  if (avant && nouvellePhase) {
+    derniereSeconde = null;
+    if (etat.phase === 'guichet' || etat.phase === 'papiers') passeportOuvert = false;
+    if (etat.phase === 'papiers' || (etat.phase === 'verdict' && etat.douanier === MOI)) vibrer(120);
+    if (etat.phase === 'bilan') { sonTampon(); if (etat.resultat.boit[MOI]) vibrer([200, 80, 300]); }
+  }
+  placerPions(etat);
+  majBandeau(etat);
+  majScores(etat);
+  rafraichirPanneau(nouvellePhase);
+  majChrono();
+}
+
+// =====================================================================
+// BANDEAU, SCORES, CHRONO
+// =====================================================================
+function majBandeau(etat) {
+  elMessage.textContent = etat.phase === 'fin' ? 'Fin de la partie' : 'Service ' + etat.service + ' sur ' + etat.nb_services;
+  elRappel.textContent = etat.message || '';
+}
+function majScores(etat) {
+  elJoueurs.textContent = '';
+  etat.joueurs.forEach((nom, i) => {
+    const tient = etat.phase === 'guichet' ? etat.au_guichet === i : etat.phase === 'verdict' && etat.douanier === i;
+    const d = element('div', 'joueur' + (etat.partis[i] ? ' absent' : '') + (tient ? ' tient' : ''));
+    const p = element('span', 'pastille');
+    p.style.background = couleurCss(i);
+    d.append(p, element('span', 'nom', (etat.douanier === i && etat.phase !== 'fin' ? '🛂 ' : '') + nom + (i === MOI ? ' (toi)' : '')),
+      element('span', 'info' + (etat.points[i] < 0 ? ' moins' : ''), pluriel(etat.points[i], 'pt')));
+    elJoueurs.appendChild(d);
+  });
+}
+function majChrono() {
+  const etat = etatCourant;
+  if (!etat || !enPartie || etat.phase === 'fin') { elCompteur.textContent = ''; return; }
+  const ms = echeanceLocale ? Math.max(0, echeanceLocale - Date.now()) : 0, s = Math.ceil(ms / 1000);
+  elCompteur.textContent = echeanceLocale ? '⏱ ' + s + ' s' : '';
+  const barre = document.getElementById('temps-po');
+  if (barre) barre.firstChild.style.transform = 'scaleX(' + Math.min(1, ms / dureePhase).toFixed(3) + ')';
+  if (['guichet', 'verdict'].includes(etat.phase) && s <= 5 && s > 0 && s !== derniereSeconde) sonTic();
+  derniereSeconde = s;
+}
+setInterval(majChrono, 200);
+
+// =====================================================================
+// PANNEAUX
+// =====================================================================
+function cacherPanneau() { elPanneau.className = 'cache'; elPanneau.innerHTML = ''; clePanneau = ''; }
+function bouton(texte, classe, onClick) {
+  const b = element('button', classe || '', texte);
+  b.addEventListener('click', onClick);
+  return b;
+}
+function boutonMenuJeux() { return bouton('🎲 Tous les jeux', 'sombre', () => { location.href = 'index.html'; }); }
+function ouvrirPanneau(titre) {
+  elPanneau.className = '';
+  elPanneau.innerHTML = '';
+  if (titre) elPanneau.appendChild(element('h2', '', titre));
+  return elPanneau;
+}
+function aide(texte) { return element('p', 'aide', texte); }
+function rangee(...boutons) { const r = element('div', 'rangee'); r.append(...boutons); return r; }
+// Reste en bas du panneau quand il déborde : le Douanier ne cherche pas son bouton pendant le chrono.
+function rangeeCollee(...boutons) { const r = rangee(...boutons); r.classList.add('lancement'); return r; }
+// Gèle le panneau le temps que l'état suivant arrive ; rendu après 3 s si le message s'est perdu.
+function agir(msg) {
+  elPanneau.querySelectorAll('button').forEach(b => { b.disabled = true; });
+  salon.envoyer(msg);
+  const cle = clePanneau;
+  setTimeout(() => { if (cle === clePanneau) rafraichirPanneau(true); }, 3000);
+}
+
+// Reconstruit seulement quand il change de forme : un bouton ne bouge pas sous le doigt.
+function rafraichirPanneau(forcer) {
+  if (!enPartie || !etatCourant) return;
+  const etat = etatCourant, ph = etat.phase;
+  const cle = JSON.stringify([ph, etat.service, MOI, etat.joueurs.length, passeportOuvert, coches, monSecret(etat),
+    etat.au_guichet, etat.verifications, (etat.prets || []).includes(MOI), etat.arretes, ph === 'bilan' && etat.suivants[MOI],
+    ph === 'fin' && [joueursProchainePartie(etat), modeChoisi]]);
+  if (!forcer && cle === clePanneau) { majLeger(etat); return; }
+  clePanneau = cle;
+  const defile = elPanneau.scrollTop;
+  ({ attente: panneauAbsents, papiers: panneauPapiers, guichet: panneauGuichet, courrier: panneauCourrier, verdict: panneauVerdict,
+    vengeance: panneauVengeance, bilan: panneauBilan, fin: panneauFin })[ph](etat);
+  elPanneau.scrollTop = forcer ? 0 : defile;
+  majLeger(etat);
+  majChrono();
+}
+function majLeger(etat) {
+  const c = elPanneau.querySelector('.compte');
+  if (!c) return;
+  if (etat.phase === 'papiers') c.textContent = etat.prets.length + ' / ' + (etat.file.length + 1) + ' prêts';
+  if (etat.phase === 'bilan') {
+    const pr = etat.joueurs.map((_, i) => i).filter(i => !etat.partis[i]);
+    c.textContent = pr.filter(i => etat.suivants[i]).length + ' / ' + pr.length + ' prêts pour la suite';
+  }
+}
+// Mon secret, s'il est bien celui du service affiché.
+const monSecret = (etat) => (prive && prive.service === etat.service ? prive : null);
+const monRole = (etat) => { const s = monSecret(etat); return s && s.role; };
+const jouer = (type, plus) => agir({ type, service: etatCourant.service, ...plus });
+
+const ROLES = {
+  voyageur: { titre: 'Voyageur', un: 'un voyageur', but: () => 'Tu es en règle. Si on t’arrête à tort, tu gagnes 2 points : tu peux paraître louche, et même mentir.' },
+  contrebandier: { titre: 'Contrebandier', un: 'un contrebandier', but: () => 'Tu dois passer. Ce qui est illisible, invente-le, sans hésiter.' },
+  complice: { titre: 'Complice', un: 'le complice', but: (e, s) => 'Fais-toi arrêter à la place de ' + noms(e, s.sait) + '. Tu es en règle, mais tu peux mentir.' },
+  indic: { titre: 'Indic', un: 'l’indic', but: (e, s) => noms(e, s.sait) + ' est contrebandier. Fais-le savoir au Douanier, sans que les contrebandiers te repèrent.' },
+};
+const noms = (etat, liste) => liste.map(i => etat.joueurs[i]).join(' et ');
+
+function barreTemps() {
+  const d = element('div', 'temps-po');
+  d.id = 'temps-po';
+  d.appendChild(element('i'));
+  return d;
+}
+const nomDe = (etat, i) => (i === MOI && assis(etat) ? 'Toi' : etat.joueurs[i]);
+
+// --- Mon passeport ---
+function passeport(etat, avecRole) {
+  const s = monSecret(etat), id = etat.identites[MOI], d = element('div', 'passe-po');
+  if (avecRole) d.append(element('div', 'qui', ROLES[s.role].titre), element('div', 'but', ROLES[s.role].but(etat, s)));
+  const l = element('dl');
+  [['Nom', id.nom], ['Destination', id.destination], ...s.champs.map(c => [c.titre, c.valeur])].forEach(([titre, valeur]) => {
+    l.append(element('dt', '', titre), element('dd', valeur === null ? 'illisible' : '', valeur === null ? 'illisible' : valeur));
+  });
+  d.appendChild(l);
+  return d;
+}
+// Hors de son tour, il ne s'affiche que sur demande : le téléphone reste souvent posé sur la table.
+function blocPasseport(p, etat) {
+  if (!monSecret(etat) || !monSecret(etat).champs) return;
+  if (passeportOuvert) p.appendChild(passeport(etat, true));
+  p.appendChild(rangee(bouton(passeportOuvert ? 'Cacher mon passeport' : 'Revoir mon passeport', 'sombre petit', () => { passeportOuvert = !passeportOuvert; rafraichirPanneau(false); })));
+}
+function spectateur(p, etat) {
+  p.appendChild(aide(assis(etat) ? 'Tu arrives en cours de service : tu feras la queue au prochain.' : 'La table est complète : tu suis la partie en direct.'));
+}
+function composition(etat) {
+  const c = etat.composition;
+  return [pluriel(c.contrebandier, 'contrebandier'), pluriel(c.complice, 'complice'), c.indic ? pluriel(c.indic, 'indic') : '', pluriel(c.voyageur, 'voyageur')].filter(Boolean).join(', ');
+}
+
+// --- Moins de quatre présents ---
+function panneauAbsents(etat) {
+  const p = ouvrirPanneau('On attend du monde');
+  p.append(aide('Il faut au moins ' + JOUEURS_MIN + ' joueurs présents. La partie reprend dès que quelqu’un revient ; sinon, elle s’arrête à la fin du chrono.'), barreTemps());
+}
+
+// --- Les papiers ---
+function panneauPapiers(etat) {
+  const p = ouvrirPanneau(''), role = monRole(etat);
+  if (!role) { p.append(element('div', 'titre-po', etat.joueurs[etat.douanier] + ' prend son service'), barreTemps()); spectateur(p, etat); return; }
+  if (role === 'douanier') {
+    p.append(element('div', 'titre-po', 'Tu es le Douanier'), barreTemps(),
+      aide('Dans la file : ' + composition(etat) + '.'),
+      aide('Pose tes questions à voix haute, une personne à la fois, contre la montre. Tu pourras vérifier ' + pluriel(etat.peut_verifier, 'réponse') + ' au registre, puis arrêter ' + pluriel(etat.arrestations, 'personne') + ' au plus.'),
+      aide('Une réponse fausse ne prouve rien : les voyageurs aussi ont le droit de mentir.'));
+  } else p.append(barreTemps(), passeport(etat, true), aide('Tu répondras au Douanier à voix haute. Ne montre pas ton écran.'));
+  const pret = etat.prets.includes(MOI), b = bouton(pret ? 'En attente des autres…' : 'Prêt', '', () => jouer('po_pret'));
+  b.disabled = pret;
+  p.append(rangee(b), element('div', 'compte'));
+}
+
+// --- Le guichet ---
+function panneauGuichet(etat) {
+  const p = ouvrirPanneau(''), i = etat.au_guichet, id = etat.identites[i], role = monRole(etat);
+  const vus = etat.verifications.filter(v => v.joueur === i), titre = (v) => etat.questions.find(q => q.cle === v.champ).titre;
+  if (i === MOI && role) {
+    p.append(element('div', 'titre-po', 'À toi, réponds à voix haute !'), barreTemps(), passeport(etat, false));
+    vus.forEach(v => p.appendChild(element('div', 'registre-po', '🔎 Le registre dit : ' + titre(v).toLowerCase() + ', ' + v.valeur)));
+    return;
+  }
+  const t = element('div', 'titre-po');
+  t.append(element('b', '', etat.joueurs[i]), ' au guichet');
+  p.append(t, element('div', 'identite-po', id.nom + ', pour ' + id.destination), barreTemps());
+  if (role === 'douanier') {
+    const l = element('ul', 'questions-po');
+    etat.questions.forEach(q => {
+      const li = element('li'), v = vus.find(x => x.champ === q.cle);
+      li.appendChild(element('span', v ? 'vrai' : '', v ? q.titre + ' : ' + v.valeur : q.question));
+      if (!v && etat.peut_verifier) li.appendChild(bouton('Vérifier', 'sombre', () => jouer('po_verifier', { joueur: i, champ: q.cle })));
+      l.appendChild(li);
+    });
+    p.append(l, aide(etat.peut_verifier ? 'Encore ' + pluriel(etat.peut_verifier, 'vérification') + ' pour toute la file. La table verra la réponse.' : 'Plus de vérification pour ce service.'));
+    const dernier = etat.vus.length >= etat.file.length;
+    p.appendChild(rangeeCollee(bouton(dernier ? 'Fermer le guichet ▶' : 'Au suivant ▶', '', () => jouer('po_au_suivant', { joueur: i }))));
+    return;
+  }
+  vus.forEach(v => p.appendChild(element('div', 'registre-po', '🔎 Registre, ' + titre(v).toLowerCase() + ' : ' + v.valeur)));
+  if (!role) { spectateur(p, etat); return; }
+  blocLettre(p, etat);
+  blocPasseport(p, etat);
+}
+
+// Des noms à toucher. detail(i) : une petite ligne sous le nom.
+function grilleNoms(etat, liste, choisi, toucher, detail) {
+  const g = element('div', 'choix-po');
+  liste.forEach(i => {
+    const b = bouton(etat.joueurs[i], choisi(i) ? 'choisi' : 'sombre', () => toucher(i));
+    b.setAttribute('aria-pressed', choisi(i) ? 'true' : 'false');
+    if (detail && detail(i)) b.appendChild(element('small', '', detail(i)));
+    g.appendChild(b);
+  });
+  return g;
+}
+
+// --- La lettre anonyme : le même écran pour tous les rôles ---
+function blocLettre(p, etat) {
+  const s = monSecret(etat), ecrite = s.a_ecrit;
+  p.appendChild(element('div', 'role-po', !ecrite ? 'Une lettre anonyme au Douanier ?' : s.lettre === null ? 'Tu ne dénonces personne' : 'Ta lettre dénonce ' + etat.joueurs[s.lettre] + (s.marquee ? ', et compte triple' : '')));
+  const ecrire = (cible) => { if (!ecrite || s.lettre !== cible) jouer('po_denoncer', { cible }); };
+  const g = grilleNoms(etat, etat.file.filter(i => i !== MOI), i => ecrite && s.lettre === i, i => ecrire(i));
+  g.appendChild(bouton('Personne', ecrite && s.lettre === null ? 'choisi' : 'sombre', () => ecrire(null)));
+  p.append(g, aide('Contre un contrebandier : 1 point. Contre un innocent : ' + gorgees(dosesDe('poste', etat).calomnie) + '. Tu peux changer d’avis jusqu’au verdict.'));
+}
+function panneauCourrier(etat) {
+  const p = ouvrirPanneau(''), role = monRole(etat);
+  p.append(element('div', 'titre-po', 'Dernière levée du courrier'), barreTemps());
+  if (role === 'douanier') p.appendChild(aide('La file finit ses lettres anonymes. Tu verras bientôt qui est dénoncé, et combien de fois.'));
+  else if (!role) spectateur(p, etat);
+  else { blocLettre(p, etat); blocPasseport(p, etat); }
+}
+
+// --- Le verdict ---
+const lettresContre = (etat, i) => etat.lettres[i] || 0;
+function indices(etat, i) {
+  const n = lettresContre(etat, i);
+  return n ? '✉️ ' + pluriel(n, 'lettre') : 'aucune lettre';
+}
+function registreComplet(p, etat) {
+  if (!etat.verifications.length) return;
+  p.appendChild(element('div', 'registre-po', '🔎 ' + etat.verifications.map(v => etat.joueurs[v.joueur] + ', ' + etat.questions.find(q => q.cle === v.champ).titre.toLowerCase() + ' : ' + v.valeur).join(' · ')));
+}
+function panneauVerdict(etat) {
+  const p = ouvrirPanneau('');
+  if (monRole(etat) === 'douanier') {
+    p.append(element('div', 'titre-po', 'Qui arrêtes-tu ? ' + etat.arrestations + ' au plus'), barreTemps());
+    registreComplet(p, etat);
+    p.appendChild(grilleNoms(etat, etat.file, i => coches.includes(i), (i) => {
+      if (coches.includes(i)) coches = coches.filter(x => x !== i);
+      else coches = [...coches, i].slice(-etat.arrestations);       // un de trop : le premier choisi est relâché
+      salon.envoyer({ type: 'po_cocher', service: etat.service, cibles: coches });
+      rafraichirPanneau(false);
+    }, i => indices(etat, i)));
+    p.appendChild(rangeeCollee(bouton(coches.length ? 'Arrêter ' + noms(etat, coches) : 'Laisser passer tout le monde', 'juger-po', () => jouer('po_juger', { cibles: coches }))));
+    return;
+  }
+  p.append(element('div', 'titre-po', etat.joueurs[etat.douanier] + ' va trancher'), barreTemps());
+  registreComplet(p, etat);
+  const l = element('ul', 'lignes-po');
+  [...etat.file].sort((a, b) => lettresContre(etat, b) - lettresContre(etat, a)).filter(i => lettresContre(etat, i)).forEach(i => {
+    const li = element('li'), pa = element('span', 'pastille');
+    pa.style.background = couleurCss(i);
+    li.append(pa, element('span', 'nom', nomDe(etat, i)), element('span', 'pts', '✉️ ' + pluriel(lettresContre(etat, i), 'lettre')));
+    l.appendChild(li);
+  });
+  p.appendChild(l.children.length ? l : aide('Pas une seule lettre dans la boîte.'));
+  p.appendChild(aide('C’est le moment de plaider, ou de charger quelqu’un.'));
+  if (monRole(etat)) blocPasseport(p, etat);
+}
+
+// --- La vengeance ---
+function panneauVengeance(etat) {
+  const p = ouvrirPanneau(''), s = monSecret(etat);
+  p.append(element('div', 'titre-po', 'Qui est l’indic ?'), barreTemps());
+  p.appendChild(aide('Arrêtés : ' + etat.arretes.map(i => nomDe(etat, i) + ', ' + ROLES[etat.roles[i]].un).join(' ; ') + '.'));
+  if (s && s.role === 'contrebandier' && etat.arretes.includes(MOI)) {
+    if (s.a_accuse) { p.appendChild(aide('Tu accuses ' + etat.joueurs[s.soupcon] + '. Réponse dans un instant.')); return; }
+    p.append(element('div', 'role-po', 'Trouve celui qui t’a vendu : 1 point'),
+      grilleNoms(etat, etat.file.filter(i => !etat.arretes.includes(i)), () => false, i => jouer('po_accuser', { cible: i })));
+  } else p.appendChild(aide('Les contrebandiers arrêtés cherchent l’indic. Reste de marbre.'));
+}
+
+// --- Le bilan ---
+function panneauBilan(etat) {
+  const r = etat.resultat, p = ouvrirPanneau('');
+  const c = Object.keys(r.roles).map(Number).filter(i => r.roles[i] === 'contrebandier'), pris = c.filter(i => r.arretes.includes(i));
+  p.appendChild(element('div', 'verdict-po' + (pris.length === c.length ? '' : ' rate'), r.annule ? 'Service annulé'
+    : pris.length === c.length ? (c.length > 1 ? 'Tous arrêtés !' : 'Contrebandier arrêté !') : pris.length ? pris.length + ' arrêté' + (pris.length > 1 ? 's' : '') + ' sur ' + c.length : (c.length > 1 ? 'Ils sont tous passés !' : 'Le contrebandier est passé !')));
+  if (r.annule) p.appendChild(aide(etat.joueurs[r.douanier] + ' n’était pas là : personne ne marque, personne ne boit.'));
+  else if (assis(etat)) p.appendChild(element('div', 'pour-moi', (r.points[MOI] ? signe(r.points[MOI]) + (Math.abs(r.points[MOI]) > 1 ? ' points, ' : ' point, ') : '') + (r.boit[MOI] ? '🍺 ' + (r.points[MOI] ? 'tu' : 'Tu') + ' bois ' + gorgees(r.boit[MOI]) : (r.points[MOI] ? 'tu' : 'Tu') + ' ne bois pas')));
+  const l = element('ul', 'lignes-po'), ordre = { contrebandier: 0, complice: 1, indic: 2, voyageur: 3 };
+  const file = Object.keys(r.roles).map(Number).sort((a, b) => ordre[r.roles[a]] - ordre[r.roles[b]] || a - b);
+  [r.douanier, ...file].forEach(i => {
+    const li = element('li'), pa = element('span', 'pastille');
+    pa.style.background = couleurCss(i);
+    li.append(pa, element('span', 'nom', (r.arretes.includes(i) ? '🔒 ' : '') + nomDe(etat, i) + ', ' + (i === r.douanier ? 'Douanier' : ROLES[r.roles[i]].titre.toLowerCase())),
+      element('span', 'bu', r.boit[i] ? '🍺 ' + r.boit[i] : ''), element('span', 'pts', r.points[i] ? signe(r.points[i]) : ''));
+    l.appendChild(li);
+  });
+  p.appendChild(l);
+  c.forEach(i => p.appendChild(aide(nomDe(etat, i) + (i === MOI ? ' as' : ' a') + ' tout inventé sur : ' + r.invente[i].map(x => x.toLowerCase()).join(', ') + '.')));
+  const lettres = Object.entries(r.lettres).filter(([, x]) => x !== null).map(([a, x]) => etat.joueurs[a] + ' → ' + etat.joueurs[x]);
+  if (lettres.length) p.appendChild(aide('✉️ Les lettres : ' + lettres.join(', ') + '.'));
+  if (r.repere) p.appendChild(aide('L’indic s’est fait démasquer.'));
+  if (assis(etat)) {
+    const s = bouton(etat.suivants[MOI] ? 'En attente des autres…' : etat.service < etat.nb_services ? 'Service suivant ▶' : 'Voir le résultat ▶', '', () => jouer('po_suivant'));
+    s.disabled = !!etat.suivants[MOI];
+    p.appendChild(rangeeCollee(s));
+  }
+  p.appendChild(element('div', 'compte'));
+}
+
+// --- Fin de partie ---
+function panneauFin(etat) {
+  const f = etat.final, p = ouvrirPanneau('');
+  p.appendChild(element('div', 'verdict-po', '🏆 ' + (f.gagnants.length > 1 ? 'Égalité : ' : '') + f.gagnants.map(i => nomDe(etat, i)).join(', ')));
+  const liste = element('ul', 'lignes-po');
+  let place = 0;
+  f.classement.forEach((i, k) => {
+    if (!k || etat.points[i] !== etat.points[f.classement[k - 1]]) place = k + 1;
+    const l = element('li'), pa = element('span', 'pastille');
+    pa.style.background = couleurCss(i);
+    l.append(element('span', 'pts', place + '.'), pa, element('span', 'nom', nomDe(etat, i)), element('span', 'bu', '🍺 ' + etat.gorgees[i]), element('span', 'pts', pluriel(etat.points[i], 'pt')));
+    liste.appendChild(l);
+  });
+  p.appendChild(liste);
+  if (f.passeur) p.appendChild(element('div', 'titre-soiree', '🧳 Meilleur contrebandier : ' + etat.joueurs[f.passeur.joueur] + ', ' + pluriel(f.passeur.n, 'passage')));
+  if (f.limier) p.appendChild(element('div', 'titre-soiree', '🛂 Meilleur Douanier : ' + etat.joueurs[f.limier.joueur] + ', ' + pluriel(f.limier.n, 'arrestation')));
+  const d = f.derniers.filter(x => x.boit);
+  if (d.length) p.appendChild(aide('Bon dernier, ' + gorgees(d[0].boit) + ' : ' + d.map(x => nomDe(etat, x.joueur)).join(', ') + '.'));
+  const n = joueursProchainePartie(etat);
+  p.appendChild(blocReglage(n, () => rafraichirPanneau(true)));
+  if (n < JOUEURS_MIN) p.appendChild(aide('Il faut au moins ' + JOUEURS_MIN + ' joueurs présents pour rejouer.'));
+  const b = bouton('Rejouer', '', () => Soiree.lancer('poste', (options) => agir({ ...messageDemarrer(), ...options })));
+  b.disabled = n < JOUEURS_MIN || n > JOUEURS_MAX;
+  p.appendChild(rangee(b, boutonMenuJeux()));
+}
+
+// --- Réglage : le nombre de services ---
+const MODES = [
+  { mode: 'court', titre: '4 Douaniers', services: () => 4, pour: (n) => n > 4 },
+  { mode: 'tous', titre: 'Chacun une fois', services: (n) => n, pour: () => true },
+  { mode: 'double', titre: 'Chacun deux fois', services: (n) => 2 * n, pour: (n) => n <= 6 },
+];
+function joueursProchainePartie(etat) {
+  return Math.max(0, (salon.joueurs.length || etat.joueurs.length) - etat.partis.filter(Boolean).length);
+}
+function modePour(n) { return (MODES.find(m => m.mode === modeChoisi && m.pour(n)) || MODES[1]).mode; }
+function messageDemarrer() {
+  return { type: 'po_demarrer', mode: modePour(enPartie && etatCourant ? joueursProchainePartie(etatCourant) : salon.joueurs.length) };
+}
+function blocReglage(n, redessiner) {
+  const d = element('div'), table = Math.max(JOUEURS_MIN, n);
+  // Une minute de papiers, de verdict et de bilan, plus le temps du guichet (poste_config.json).
+  const minutes = (m) => Math.round(m.services(table) * (1 + (table - 1) * (table > 8 ? 16 : 20) / 60));
+  d.appendChild(element('div', 'reglage-titre', 'Qui passe Douanier ?'));
+  d.appendChild(rangee(...MODES.filter(m => m.pour(table)).map(m => bouton(m.titre + ', ' + minutes(m) + ' min', 'sombre petit' + (m.mode === modePour(table) ? ' choisi' : ''), () => { modeChoisi = m.mode; redessiner(); }))));
+  return d;
+}
+
+// =====================================================================
+// ACCUEIL ET SALON
+// =====================================================================
+let enPartie = false;
+const JOUEURS_MIN = 4;
+const JOUEURS_MAX = 10;
+
+// Écran d'accueil, connexion, salle d'attente et QR : communs à tous les jeux.
+// Objet de Grande Soirée (commun/objets-jeu.js) : quand son bouton sert à quelque chose. Le serveur vérifie aussi.
+window.objetPossible = () => {
+  const e = etatCourant, s = e && enPartie && monSecret(e);
+  return !!s && !!s.champs && ['papiers', 'guichet', 'courrier'].includes(e.phase) && !s.marquee;
+};
+
+const salon = creerSalon({
+  jeu: 'poste',
+  titre: 'Le Poste-frontière',
+  accroche: 'Un Douanier, une file, et des passeports pas très nets',
+  joueursMin: JOUEURS_MIN,
+  joueursMax: JOUEURS_MAX,
+  ui: { ouvrirPanneau, cacherPanneau, bouton, aide, message: elMessage, rappel: elRappel, compteur: elCompteur },
+  enPartie: () => enPartie,
+  moi: () => MOI,
+  recevoir: clientRecevoir,
+  attente: {
+    invitation: 'De 4 à 10 joueurs, dans la même pièce : un Douanier pose ses questions à voix haute, les autres jurent qu’ils sont en règle. Le QR de la soirée est sur l’accueil.',
+    reglages: (p, n, redessiner) => p.appendChild(blocReglage(n, redessiner)),
+    bouton: 'Démarrer la partie',
+    demarrer: messageDemarrer,
+    trop: (n) => 'Vous êtes ' + n + ' : Le Poste-frontière se joue à ' + JOUEURS_MAX + ' au plus.',
+    invite: 'En attente du créateur du salon...',
+  },
+  deconnecte: 'Ta place et tes points sont gardés. Reconnecte-toi pour les reprendre.',
+  qrEnPartie: 'Partie en cours : celui qui rejoint fait la queue au prochain service.',
+});
+
+// =====================================================================
+// BOUCLE DE RENDU
+// =====================================================================
+const clock = new THREE.Clock();
+function boucle() {
+  requestAnimationFrame(boucle);
+  const dt = Math.min(clock.getDelta(), 0.1), t = clock.elapsedTime;
+  const k = 1 - Math.exp(-dt * 6);
+  const etat = etatCourant, parle = etat && etat.phase === 'guichet' ? etat.au_guichet : null;
+
+  pions.forEach((p, i) => {
+    p.groupe.position.lerp(p.cible, k * 0.7);
+    p.corps.scale.setScalar(p.corps.scale.x + (p.taille - p.corps.scale.x) * k);
+    p.etiquette.position.y = 0.6 * p.corps.scale.x + 0.1;
+    p.saut = Math.max(0, p.saut - dt * 1.8);
+    // Il marche : un petit rebond tant qu'il n'est pas arrivé.
+    const marche = Math.min(1, p.groupe.position.distanceTo(p.cible) * 2);
+    p.corps.position.y = Math.abs(Math.sin(p.saut * Math.PI * 2)) * 0.18 * p.saut + Math.abs(Math.sin(t * 9 + i)) * 0.07 * marche;
+    if (i === parle) p.corps.rotation.set(0, -0.6 + Math.sin(t * 2.4) * 0.25, Math.sin(t * 3.1) * 0.05);      // il se justifie
+    else p.corps.rotation.set(0, etat && etat.douanier === i ? 0.7 : 0, 0);
+  });
+
+  decor.animer(t, dt);
+  animerFetes(t);
+  camera.position.lerp(CAM_POS, 1 - Math.exp(-dt * 7));
+  camera.lookAt(CAM_CIBLE);
+  zone.appliquer(camera, { points: POINTS }, { pos: CAM_POS, cible: CAM_CIBLE });
+  renderer.render(scene, camera);
+}
+
+// Une file dès l'accueil.
+creerPions(6);
+pions.forEach((p, i) => { p.cible.copy(placeFile(i, -1)); p.groupe.position.copy(p.cible); });
+
+salon.demarrer();
+lisserScene(scene);
+zone.mesurer();
+boucle();
+surveillerFluidite();
+</script>
+<script>
+  // Appli installable (PWA) : voir service-worker.js
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('service-worker.js').catch(() => {});
+</script>
+</body>
+</html>
