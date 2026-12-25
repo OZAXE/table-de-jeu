@@ -334,7 +334,7 @@
     const vue = E.phase + (consulter ? '-classement' : '');
     const avant = fond.querySelector('.corps'), haut = avant && avant.dataset.vue === vue ? avant.scrollTop : 0;
     const choixAvant = fond.querySelector('.choix'), hautChoix = choixAvant && feuille && choixAvant.dataset.nom === feuille.nom ? choixAvant.scrollTop : 0;
-    const contenu = consulter ? ecranClassement() : { attente: ecranAttente, podium: ecranPodium, vols: ecranVols, pause: ecranPause, lancement: ecranLancement, final: ecranFinal }[E.phase]();
+    const contenu = consulter ? ecranClassement() : ({ attente: ecranAttente, podium: ecranPodium, vols: ecranVols, pause: ecranPause, lancement: ecranLancement, final: ecranFinal }[E.phase] || ecranClassement)();   // phase d'un serveur plus récent : le classement
     fond.replaceChildren(...contenu.filter(Boolean), ...(feuille ? [feuilleOuverte()] : []));
     const apres = fond.querySelector('.corps');
     if (apres) { apres.dataset.vue = vue; apres.scrollTop = haut; }
