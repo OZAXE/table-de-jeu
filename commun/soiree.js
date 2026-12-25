@@ -770,7 +770,7 @@
         const creer = adresse.get('gs') === 'creer';
         adresse.delete('gs');
         history.replaceState(null, '', location.pathname + '?' + adresse);
-        if (creer && Soiree.envoyerTable) Soiree.envoyerTable({ type: 'gs_creer' });
+        if (creer && Soiree.envoyerTable) Soiree.envoyerTable({ type: 'gs_creer', jeux: Object.keys(Soiree.JEUX) });
         return;
       }
       // Venu par « Changer de jeu » : il sait très bien à quoi joue sa table, tant qu'elle n'en change pas.
