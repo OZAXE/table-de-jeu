@@ -14,6 +14,7 @@ const HABITUELLES = {
   bombe: { explosion: 3, toutes: 1, fin_dernier: 2 },
   encheres: { rate: 2, defi_perdu: 2, adjuge: 1, table: 0, muet: 1, fin_dernier: 2 },
   petitbac: { refusee: 1, fausse_alerte: 1, dernier: 1, bac_distribue: 2, fin_dernier: 3 },
+  pacte: { trahi: 2, double: 3, sans_signature: 2, indic_rate: 1, fin_dernier: 3 },
 };
 
 // « 1 gorgée », « 3 gorgées », « rien ».
@@ -83,6 +84,9 @@ const PHRASES = {
     'Réponse contestée mais gardée : ' + gorgees(d.fausse_alerte) + ' pour celui qui l’a contestée.',
     'La plus petite feuille de la lettre : ' + gorgees(d.dernier) + '.',
     'Premier « Bac ! », cinq réponses valables : ' + (d.bac_distribue ? gorgees(d.bac_distribue) + ' à distribuer.' : 'rien à distribuer.'),
+    'Dernier de la partie : ' + gorgees(d.fin_dernier) + '.'],
+  pacte: (d) => ['Trahi : ' + gorgees(d.trahi) + '. Deux trahisons : ' + gorgees(d.double) + ' chacun.',
+    'Pas signé à temps : ' + gorgees(d.sans_signature) + '. Pari raté de l’indic : ' + gorgees(d.indic_rate) + '.',
     'Dernier de la partie : ' + gorgees(d.fin_dernier) + '.'],
 };
 

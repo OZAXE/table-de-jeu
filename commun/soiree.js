@@ -63,6 +63,7 @@
     bombe: { titre: 'La Bombe', page: 'bombe-3d-jeu.html', icone: '💣' },
     encheres: { titre: 'Les Enchères', page: 'encheres-3d-jeu.html', icone: '🔨' },
     petitbac: { titre: 'Le Petit Bac du comptoir', page: 'petitbac-3d-jeu.html', icone: '🔤' },
+    pacte: { titre: 'Le Pacte', page: 'pacte-3d-jeu.html', icone: '🤝' },
   };
 
   function lire(cle) {

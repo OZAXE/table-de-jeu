@@ -36,6 +36,7 @@
     baratin: 'Le discours du directeur',
     bombe: 'Le dossier brûlant',
     encheres: 'L\'appel d\'offres',
+    pacte: 'La clause secrète',
     enquete: 'L\'audit interne',
     bingo: 'Le bingo de la réunion',
     tirage: 'Le Secret Santa de la boîte',

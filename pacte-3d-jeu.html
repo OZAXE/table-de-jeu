@@ -1,0 +1,1026 @@
+<!doctype html>
+<html lang="fr" data-famille="bluff">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
+<title>Le Pacte 3D</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" type="image/png" sizes="96x96" href="icons/onglet-96.png?v=4">
+<link rel="apple-touch-icon" href="icons/icon-180.png?v=4">
+<meta name="theme-color" content="#0c1c15">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="SHIELD">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=League+Gothic&family=Archivo+Narrow:wght@400;700&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrious/4.0.2/qrious.min.js"></script>
+<style>
+  html, body { margin: 0; padding: 0; overflow: hidden; height: 100%; background: #0c1c15; }
+  canvas { display: block; }
+
+  #overlay { position: fixed; inset: 0; pointer-events: none; font-family: 'Outfit', system-ui, sans-serif; }
+  #vignette { position: fixed; inset: 0; pointer-events: none; }
+
+  /* --- Liste des joueurs --- */
+  #joueurs { position: absolute; top: 18px; left: 18px; display: flex; flex-direction: column; gap: 6px; max-height: 70vh; overflow: hidden; }
+  .joueur {
+    display: flex; align-items: center; gap: 8px;
+    padding: 6px 12px; font-size: 16px; min-width: 190px;
+    transition: border-color 0.2s, color 0.2s;
+  }
+  .joueur.absent { opacity: 0.45; font-style: italic; }
+  .joueur .pastille { width: 12px; height: 12px; border-radius: 50%; flex: 0 0 auto; }
+  .joueur .nom { flex: 1 1 auto; }
+  .joueur .info { font-size: 13px; color: var(--texte-doux); white-space: nowrap; }
+
+  /* --- Bandeau du haut --- */
+  #bandeau { position: absolute; top: 18px; left: 50%; transform: translateX(-50%); text-align: center; max-width: 52vw; }
+  #message { font-size: 21px; }
+  #rappel { font-size: 15px; margin-top: 4px; }
+  #compteur {
+    display: inline-block; margin-top: 6px; padding: 4px 14px;
+    color: var(--texte); font-size: 14px;
+    background: var(--verre); border: 1px solid var(--bord); border-radius: 999px;
+    backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+  }
+  #compteur:empty { display: none; }
+  #compteur b { color: var(--accent); }
+  #compteur .chrono.urgent { color: #ff8a8a; font-weight: 700; }
+
+  /* --- Panneau du bas --- */
+  #panneau {
+    position: absolute; bottom: 24px; left: 50%; transform: translateX(-50%);
+    pointer-events: auto; padding: 14px 18px;
+    min-width: 320px; max-width: min(720px, 94vw); text-align: center;
+    max-height: 62vh; overflow-y: auto;
+  }
+  #panneau.cache { display: none; }
+  #panneau h2 { margin: 0 0 8px; font-size: 20px; }
+  #panneau p { margin: 0 0 10px; font-size: 16px; }
+  .rangee { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+
+  button {
+    pointer-events: auto; font-family: 'Outfit', system-ui, sans-serif;
+    font-weight: 700; font-size: 18px; padding: 11px 22px; cursor: pointer;
+  }
+  button.petit { font-size: 14px; padding: 7px 14px; }
+  button.gros { font-size: 22px; padding: 14px 30px; letter-spacing: 0.04em; }
+  button.choisi { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+  #joueurs.nombreux { gap: 3px; }
+  .joueur .info b { color: #ff5f7a; font-weight: 700; }
+  .joueur.actif .info b { color: inherit; }
+
+  /* --- La négociation --- */
+  .clause-pa { background: var(--accent); color: var(--noir); padding: 6px 12px; margin: 0 0 8px; font-size: 15px; line-height: 1.3; }
+  .clause-pa b { font: 400 22px/1.1 var(--police-titre); margin-right: 4px; }
+  .pot-pa { display: flex; align-items: center; justify-content: center; gap: 12px; margin: 0 0 6px; }
+  .pot-pa b { font: 400 52px/1 var(--police-titre); color: #ffcf24; }
+  .pot-pa span { font-size: 15px; line-height: 1.35; color: var(--texte); text-align: left; }
+  .casier-pa { font-size: 15px; line-height: 1.4; color: var(--texte); margin: 0 auto 10px; max-width: 520px; }
+  .coeurs { color: #ff5f7a; letter-spacing: 1px; white-space: nowrap; }
+  .coeurs i { color: var(--texte-doux); font-style: normal; opacity: 0.6; }
+  .choix-pa { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 6px; }
+  #panneau .choix-pa button { font-size: 28px !important; min-height: 76px; margin: 0 !important; padding: 8px 6px !important; line-height: 1.05 !important; }
+  #panneau .choix-pa button small { display: block; font: 700 14px/1.2 'Archivo Narrow', Arial, sans-serif; margin-top: 3px; }
+  .signe-pa { font: 400 36px/1.1 var(--police-titre); color: var(--texte); margin: 4px 0 6px; }
+  .issues-pa { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 6px; }
+  #panneau .issues-pa button, #panneau .paires-pa button { margin: 0 !important; padding: 8px 4px !important; font-size: 19px !important; line-height: 1.1 !important; min-height: 48px; }
+  .paires-pa { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 6px; margin-bottom: 8px; }
+  .etape { font-size: 15px; font-weight: 700; color: var(--texte-doux); margin: 6px 0 5px; }
+  .compte { font-size: 15px; color: var(--texte-doux); margin-top: 8px; }
+
+  /* --- Bilans --- */
+  .verdict-pa { font: 400 32px/1.1 var(--police-titre); color: var(--c, var(--texte)); margin: 0 0 6px; overflow-wrap: anywhere; }
+  .lignes-pa { display: grid; gap: 4px; margin: 6px 0 10px; text-align: left; }
+  .ligne-pa { display: grid; grid-template-columns: 28px 1fr auto; align-items: center; gap: 8px; padding: 6px 10px; background: var(--plat); color: var(--texte); font-size: 15px; line-height: 1.3; overflow-wrap: anywhere; }
+  .lignes-pa.serre .ligne-pa { padding: 2px 10px; }
+  .lignes-pa.serre .ligne-pa b { font-size: 20px; }
+  .ligne-pa.moi { outline: 2px solid var(--accent); outline-offset: -2px; }
+  .ligne-pa b { font: 400 24px/1 var(--police-titre); white-space: nowrap; }
+  .ligne-pa small { display: block; font-size: 13px; color: var(--texte-doux); }
+  .titre-soiree { font-size: 16px; margin: 4px 0; color: var(--texte); }
+
+  /* --- Réglages --- */
+  .reglage-titre { font-size: 13px; color: var(--texte-doux); margin: 8px 0 4px; }
+
+  input[type="text"] {
+    pointer-events: auto; font-family: 'Outfit', system-ui, sans-serif;
+    font-size: 18px; text-align: center; padding: 10px 14px; width: 210px; margin: 0 4px;
+  }
+  input#code-salon { width: 120px; letter-spacing: 6px; text-transform: uppercase; }
+  .code-salon { font-size: 38px; letter-spacing: 8px; margin: 2px 0 6px; }
+  .liste-attente { font-size: 17px; margin: 10px 0; line-height: 1.6; }
+  .qr { display: block; margin: 10px auto 4px; width: 168px; height: 168px; }
+  @media (max-width: 760px), (pointer: coarse) { .qr { width: 132px; height: 132px; } }
+
+  /* --- Règles --- */
+  #btn-regles { position: absolute; top: 18px; right: 18px; pointer-events: auto; font-size: 15px; padding: 8px 16px; cursor: pointer; }
+  #modale-regles {
+    position: fixed; inset: 0; z-index: 50; display: flex; align-items: flex-start; justify-content: center;
+    padding: 20px; overflow-y: auto; pointer-events: auto;
+  }
+  #modale-regles.cache { display: none; }
+  .modale { padding: 22px; max-width: 490px; width: 100%; margin: auto; line-height: 1.55; }
+  .modale h2 { font-size: 22px; margin: 0 0 12px; text-align: center; }
+  .modale h3 { font-size: 17px; margin: 16px 0 6px; }
+  .modale p { margin: 0 0 10px; font-size: 15px; }
+  .modale ul { margin: 0 0 10px 18px; font-size: 15px; padding: 0; }
+  .modale li { margin-bottom: 5px; }
+  .modale table { width: 100%; border-collapse: collapse; margin: 8px 0; font-size: 14px; }
+  .modale td { padding: 5px 7px; text-align: left; border-bottom: 1px solid var(--bord); vertical-align: top; }
+  .modale td:first-child { white-space: nowrap; color: var(--texte); }
+  .modale .accent { color: var(--accent); font-weight: 700; }
+
+  .cache { display: none !important; }
+  .note { font-size: 12px; margin-top: 10px; }
+  .alerte { font-size: 13px; color: #e0a05a; margin-top: 8px; }
+
+  /* ================= Téléphones ================= */
+  @media (max-width: 760px), (pointer: coarse) {
+    #joueurs { top: 88px; left: 8px; right: 8px; flex-direction: row; flex-wrap: wrap; gap: 4px; justify-content: center; }
+    .joueur { padding: 3px 9px; font-size: 13px; min-width: 0; gap: 5px; }
+    .joueur .info { font-size: 11px; }
+    #bandeau { top: 12px; left: 8px; transform: none; text-align: left; }
+    #overlay #bandeau { max-width: calc(100vw - 175px); }   /* la place de « Changer de jeu », même avec une police plus large */
+    #message { font-size: 17px; }
+    #rappel { font-size: 12px; }
+    #compteur { font-size: 11px; padding: 2px 9px; margin-top: 3px; white-space: nowrap; }
+    #btn-regles { top: 10px; right: 10px; font-size: 13px; padding: 6px 12px; }
+    #panneau {
+      bottom: 0; left: 0; right: 0; transform: none; width: 100%; max-width: none; min-width: 0; box-sizing: border-box;
+      padding: 10px 10px calc(10px + env(safe-area-inset-bottom, 0px)); max-height: 62vh;
+    }
+    #panneau h2 { font-size: 17px; margin-bottom: 6px; }
+    #panneau p { font-size: 14px; margin-bottom: 8px; }
+    button { font-size: 15px; padding: 9px 14px; }
+    button.gros { font-size: 19px; padding: 12px 24px; }
+    .rangee { gap: 7px; }
+    input[type="text"] { width: 160px; font-size: 16px; }
+    input#code-salon { width: 104px; }
+    .code-salon { font-size: 30px; letter-spacing: 6px; }
+    .modale { padding: 16px; }
+    .modale h2 { font-size: 19px; }
+    .modale p, .modale ul { font-size: 14px; }
+  }
+  @media (max-height: 460px) {
+    #joueurs { top: 80px; }
+    #panneau { max-height: 78vh; padding: 8px 10px; }
+  }
+
+  /* Grande annonce pour toute la table (manche, fin du tour) */
+  .annonce-pa { position: fixed; left: calc(var(--zone-gauche, 0px) + 8px); right: calc(var(--zone-droite, 0px) + 8px); top: calc(var(--haut-libre, 14vh) + 6px); z-index: 60; text-align: center; pointer-events: none; }
+  .annonce-pa .gros { font: 900 clamp(30px, 10vmin, 78px)/1.05 'Outfit', system-ui, sans-serif; letter-spacing: 0.02em; color: var(--c);
+    text-shadow: 0 0 26px var(--c), 0 6px 22px rgba(0, 0, 0, 0.85); animation: pa-pop 0.45s cubic-bezier(.2, 1.6, .4, 1) both; }
+  .annonce-pa .petit { display: inline-block; margin-top: 12px; padding: 7px 16px; border-radius: 999px; background: rgba(0, 0, 0, 0.6);
+    border: 1px solid var(--c); color: #fff; font: 700 clamp(16px, 5vw, 22px)/1.25 'Outfit', system-ui, sans-serif; animation: pa-monte 0.4s 0.15s both; }
+  .annonce-pa.sort { animation: pa-sort 0.35s ease-in forwards; }
+  @keyframes pa-pop { from { opacity: 0; transform: scale(2.2) rotate(-6deg); } to { opacity: 1; transform: none; } }
+  @keyframes pa-monte { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+  @keyframes pa-sort { to { opacity: 0; transform: translateY(-16px) scale(0.92); } }
+  @media (prefers-reduced-motion: reduce) { .annonce-pa .gros, .annonce-pa .petit { animation: none; } }
+</style>
+<!-- Direction artistique commune ; le décor (l'arrière-salle) est dans da/themes/pacte.js. -->
+<link rel="stylesheet" href="da/bar-moderne.css">
+<link rel="stylesheet" href="da/affiche.css">
+<link rel="stylesheet" href="da/mise-en-page.css">
+</head>
+<body>
+
+<div id="overlay">
+  <button id="btn-regles">Règles &#9432;</button>
+  <div id="joueurs"></div>
+  <div id="bandeau">
+    <div id="message">Le Pacte</div>
+    <div id="rappel"></div>
+    <div id="compteur"></div>
+  </div>
+  <div id="panneau"></div>
+</div>
+<div id="vignette"></div>
+
+<div id="modale-regles" class="cache">
+  <div class="modale">
+    <h2>Règles du Pacte</h2>
+    <p>À chaque manche, tu es face à <span class="accent">une seule personne</span>, et vous avez une cagnotte. Parlez-vous, promettez ce que vous voulez, puis chacun signe <span class="accent">en secret</span>.</p>
+    <table>
+      <tr><td>🤝 🤝</td><td>Vous partagez : la moitié chacun.</td></tr>
+      <tr><td>🗡️ 🤝</td><td>Le traître rafle tout. L'autre boit 2 gorgées.</td></tr>
+      <tr><td>🗡️ 🗡️</td><td>Tout est perdu, et vous buvez 3 gorgées chacun.</td></tr>
+    </table>
+
+    <h3>La confiance ♥</h3>
+    <ul>
+      <li>Tu partages : <span class="accent">1 cœur de plus</span>, 4 au maximum. Tu trahis : <span class="accent">plus aucun cœur</span>.</li>
+      <li>Plus vous avez de cœurs à deux, plus votre cagnotte est grosse. À la fin, chaque cœur vaut 3 points.</li>
+      <li>Trahir quelqu'un qui n'a plus de cœur ne te coûte rien : un traître connu finit toujours par payer.</li>
+    </ul>
+
+    <h3>L'indic 🔍</h3>
+    <p>Quand vous êtes un nombre impair, l'un de vous n'a pas de partenaire. Il écoute les autres et parie sur la fin d'un pacte. Bien vu : 5, 6 ou 10 points. Raté : 1 gorgée. Le rôle tourne.</p>
+
+    <h3>Le reste</h3>
+    <ul>
+      <li>Toutes les trois manches, les cagnottes sont doublées, avec une petite contrainte.</li>
+      <li>Tu ne signes pas à temps : tu n'as rien et tu bois 2 gorgées, l'autre garde sa moitié.</li>
+      <li>Les paires changent à chaque manche. À la fin, le dernier boit 3 gorgées.</li>
+    </ul>
+    <p>De 3 à 12 joueurs, 12 minutes environ en 10 manches. Un retardataire entre en cours de partie.</p>
+
+    <div id="bloc-qr-regles" class="cache">
+      <h3>Inviter quelqu'un</h3>
+      <p>Salon <span class="accent" id="qr-code-salon">----</span> : fais scanner ce code, le prénom suffira.</p>
+      <canvas id="qr-regles" class="qr"></canvas>
+      <div id="qr-note-regles" class="note"></div>
+      <div class="rangee" style="margin-top:8px;">
+        <button id="copier-lien-regles" class="sombre">Copier le lien</button>
+      </div>
+    </div>
+
+    <div class="rangee" style="margin-top:14px;">
+      <button id="fermer-regles">Fermer</button>
+      <button id="quitter-table" class="sombre cache">Quitter la table</button>
+      <button id="menu-jeux" class="sombre">🎲 Tous les jeux</button>
+    </div>
+    <p class="note" style="text-align:center;">À consommer avec modération.</p>
+  </div>
+</div>
+
+<script src="commun/soiree.js"></script>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.min.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+} }
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { lisser as lisserScene } from './da/bar-moderne.js';
+import { modeLeger, optionsRendu, reglerRendu, surveillerFluidite } from './da/qualite.js';
+import { eclairer, pion, prenom as dessinerPrenom } from './da/patte.js';
+import { EN_FETE, animerFetes, cadeaux, guirlande, sapin } from './da/fetes3d.js';
+import { suivreZoneLibre } from './da/cadrage.js';
+import { creerSalon } from './commun/salon.js';
+import { dosesDe, gorgees, reglesDoses } from './commun/doses.js';
+import { FOND, LUMIERE, TABLE, preparerAmbiancePacte, creerDecorPacte, contrat, pieces } from './da/themes/pacte.js';
+
+// Version légère (interrupteur de l'accueil) : même scène, moins de détails.
+const LEGER = modeLeger();
+
+const elModaleRegles = document.getElementById('modale-regles');
+document.getElementById('btn-regles').addEventListener('click', () => {
+  salon.majQR();
+  document.getElementById('quitter-table').classList.toggle('cache', !enPartie);
+  elModaleRegles.classList.remove('cache');
+});
+document.getElementById('fermer-regles').addEventListener('click', () => elModaleRegles.classList.add('cache'));
+document.getElementById('menu-jeux').addEventListener('click', () => { location.href = 'index.html'; });
+elModaleRegles.addEventListener('click', e => { if (e.target === elModaleRegles) elModaleRegles.classList.add('cache'); });
+document.getElementById('quitter-table').addEventListener('click', () => salon.quitter());
+
+// =====================================================================
+// CONSTANTES
+// =====================================================================
+const COULEURS = [0x2f7fe0, 0xe2483a, 0x2fae5c, 0xa45ce0, 0xf0b81e, 0x18b3b8, 0xf47c20, 0xee5fa2];
+const MANCHES = [6, 10, 14];
+const DUREES = { 6: 7, 10: 12, 14: 16 };       // minutes, estimées
+const ISSUES = {
+  partage: { icone: '🤝', titre: 'Parole tenue', pari: 'Ils partagent', css: '#7fe0a0' },
+  trahison: { icone: '🗡️', titre: 'Trahison !', pari: 'Un seul trahit', css: '#ff6a55' },
+  double: { icone: '💥', titre: 'Tout est perdu !', pari: 'Les deux trahissent', css: '#ffb02e' },
+  rompu: { icone: '✂️', titre: 'Pacte rompu', css: '#d8cfc4' },
+};
+const SUSPENSE = 1300;       // ms entre « on regarde ce contrat » et ce qu'il contient
+const VERS_SUIVANT = 4200;   // puis la caméra glisse vers le contrat d'après
+
+// =====================================================================
+// SCÈNE / CAMÉRA / RENDU
+// =====================================================================
+const scene = new THREE.Scene();
+scene.fog = new THREE.FogExp2(FOND, 0.02);
+
+// Ce que la caméra doit montrer (da/cadrage.js) : toute la table, ou un seul contrat quand il s'ouvre.
+let POINTS = [[-1.7, 0.9, -0.6], [1.7, 0.9, -0.6], [-1.7, 0, 0.6], [1.7, 0, 0.6]];
+const CAM_CIBLE = new THREE.Vector3(0, 0.2, 0), regard = CAM_CIBLE.clone();
+const CAM_POS = new THREE.Vector3(0, 4, 6);
+const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.1, 50);
+const zone = suivreZoneLibre(cadrer);
+let demiL = 1.7, demiP = 1;
+function cadrer() {
+  const vHalf = THREE.MathUtils.degToRad(camera.fov) / 2;
+  const hHalf = Math.atan(Math.tan(vHalf) * camera.aspect);
+  const d = Math.max(demiL / (Math.tan(hHalf) * zone.c.fracL), demiP / (Math.tan(vHalf) * zone.c.fracH), 2.5) * zone.c.zoom;
+  CAM_POS.copy(CAM_CIBLE).addScaledVector(zone.direction(0.55, 0.72), d);
+  scene.fog.density = Math.min(0.02, 0.2 / d);
+}
+function viser(x0, x1, z0, z1, haut = 0.95) {
+  POINTS = [[x0, haut, z0], [x1, haut, z0], [x0, 0, z1], [x1, 0, z1]];
+  demiL = (x1 - x0) / 2; demiP = Math.max(0.8, (z1 - z0) / 2);
+  CAM_CIBLE.set((x0 + x1) / 2, 0.25, (z0 + z1) / 2);
+  cadrer();
+}
+cadrer();
+camera.position.copy(CAM_POS);
+camera.lookAt(CAM_CIBLE);
+
+const renderer = new THREE.WebGLRenderer(optionsRendu());
+renderer.setSize(window.innerWidth, window.innerHeight);
+reglerRendu(renderer);
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.2;
+document.body.appendChild(renderer.domElement);
+
+function redimensionner() {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  zone.recalculer();
+  cadrer();
+}
+window.addEventListener('resize', redimensionner);
+window.addEventListener('orientationchange', redimensionner);
+
+preparerAmbiancePacte(renderer, scene, { leger: LEGER });
+eclairer(scene, { ...LUMIERE, leger: LEGER });
+creerDecorPacte(scene, { leger: LEGER });
+
+// Pendant les fêtes : guirlande au bord de la table, sapin et cadeaux près de la banquette.
+if (EN_FETE) {
+  const n = 9, bord = Array.from({ length: n * 6 + 1 }, (_, k) =>
+    new THREE.Vector3((k / (n * 6) - 0.5) * (TABLE.l - 0.3), -0.1 - 0.12 * Math.abs(Math.sin(k / 6 * Math.PI)), TABLE.p / 2 + 0.04));
+  scene.add(guirlande(bord, { epaisseur: 0.045, ecart: 0.28, leger: LEGER }));
+  const arbre = sapin({ leger: LEGER }); arbre.position.set(-4.3, -1.2, -2.3); scene.add(arbre);
+  const paquets = cadeaux(); paquets.position.set(4.1, -1.2, -2.2); scene.add(paquets);
+}
+
+// =====================================================================
+// LES JOUEURS, LES CONTRATS, LES PIÈCES
+// =====================================================================
+function sprite(l, h, largeur, hauteur) {
+  const c = document.createElement('canvas'); c.width = l; c.height = h;
+  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false, fog: false, toneMapped: false }));
+  s.renderOrder = 10; s.scale.set(largeur, hauteur, 1);
+  return s;
+}
+const pions = [];       // { groupe, corps, nom, signe, cible, chute, saut }
+function creerPions(n) {
+  while (pions.length > n) scene.remove(pions.pop().groupe);
+  while (pions.length < n) {
+    const groupe = new THREE.Group(), corps = pion(COULEURS[pions.length % COULEURS.length]);
+    corps.scale.setScalar(1.5);
+    lisserScene(corps);
+    const nom = sprite(384, 96, 1.16, 0.29), signe = sprite(96, 96, 0.44, 0.44);
+    nom.position.y = 1.0; signe.position.y = 1.32; signe.visible = false;
+    groupe.add(corps, nom, signe);
+    groupe.position.set(0, 0, -1.2);
+    scene.add(groupe);
+    pions.push({ groupe, corps, nom, signe, cible: groupe.position.clone(), chute: 0, penche: 0, saut: 0 });
+  }
+}
+function ecrireNom(p, texte, options) {
+  const cle = texte + JSON.stringify(options);
+  if (p.nom.userData.cle === cle) return;
+  p.nom.userData.cle = cle;
+  dessinerPrenom(p.nom.material.map.image.getContext('2d'), texte, options);
+  p.nom.material.map.needsUpdate = true;
+}
+function montrerSigne(p, texte) {
+  p.signe.visible = !!texte;
+  if (!texte || p.signe.userData.texte === texte) return;
+  p.signe.userData.texte = texte;
+  const c = p.signe.material.map.image, x = c.getContext('2d');
+  x.clearRect(0, 0, 96, 96);
+  x.font = '70px serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(texte, 48, 54);
+  p.signe.material.map.needsUpdate = true;
+}
+
+const contrats = [];
+function creerContrats(n) {
+  while (contrats.length > n) scene.remove(contrats.pop());
+  while (contrats.length < n) { const c = contrat(); scene.add(c); contrats.push(c); }
+}
+const RANG = 1.45;        // écart entre deux rangées : la place d'un prénom
+// Où se pose le contrat k : une colonne jusqu'à trois, deux colonnes au-delà.
+function place(k, nb) {
+  const cols = nb > 3 ? 2 : 1, rangs = Math.ceil(nb / cols), rang = Math.floor(k / cols);
+  const seul = cols === 2 && nb % 2 && k === nb - 1;      // le dernier d'un nombre impair : au milieu
+  return { x: cols === 1 || seul ? 0 : (k % 2 ? 1.5 : -1.5), z: (rang - (rangs - 1) / 2) * RANG, ecart: cols === 1 ? 0.95 : 0.86 };
+}
+
+const MAX_PIECES = 120;
+const tas = pieces(MAX_PIECES);
+scene.add(tas);
+const jetons = [];      // { de, a, t, attente, visible, paire }
+const MATRICE = new THREE.Matrix4(), POS = new THREE.Vector3(), ROT = new THREE.Quaternion(), UN = new THREE.Vector3(1, 1, 1);
+const nbPieces = (pot) => Math.max(1, Math.min(18, Math.round(pot / 2)));
+// La cagnotte k : trois petites piles au milieu du contrat.
+function pileDepart(l, j) { return new THREE.Vector3(l.x + (j % 3 - 1) * 0.16, 0.035 + Math.floor(j / 3) * 0.025, l.z - 0.06 + (j % 3 === 1 ? 0.05 : 0)); }
+function poserPieces(etat) {
+  jetons.length = 0;
+  etat.paires.forEach((p, k) => {
+    const l = place(k, etat.paires.length);
+    for (let j = 0; j < nbPieces(p.cagnotte) && jetons.length < MAX_PIECES; j++) {
+      const a = pileDepart(l, j);
+      jetons.push({ de: a.clone().setY(a.y + 1.6), a, t: 0, attente: 0.1 + j * 0.03, paire: k, rang: j, visible: true });
+    }
+  });
+}
+// Le pacte k s'ouvre : les pièces vont à qui de droit, ou disparaissent.
+function distribuerPieces(etat, k, direct) {
+  const p = etat.paires[k], l = place(k, etat.paires.length);
+  const miennes = jetons.filter(j => j.paire === k), total = p.gains[0] + p.gains[1];
+  miennes.forEach((j, r) => {
+    const cote = p.gains[0] && p.gains[1] ? r % 2 : p.gains[0] ? 0 : 1;
+    j.de = j.a.clone();
+    j.attente = 0.15 + r * 0.045; j.t = direct ? 1 : 0;
+    const rang = p.gains[0] && p.gains[1] ? Math.floor(r / 2) : r;
+    if (!total) { j.a = new THREE.Vector3(l.x + Math.cos(r * 2.4) * 0.9, -2.5, l.z + Math.sin(r * 2.4) * 0.9); j.perdu = true; }
+    // Celui qui n'a pas signé laisse la moitié de l'autre s'envoler.
+    else if (p.issue === 'rompu' && r % 2) { j.a = j.a.clone().setY(-2.5); j.perdu = true; }
+    else j.a = new THREE.Vector3(l.x + (cote ? 1 : -1) * (l.ecart - 0.34) + (rang % 2) * 0.13 * (cote ? -1 : 1), 0.02 + Math.floor(rang / 2) * 0.025, l.z + 0.3);
+  });
+}
+
+// Tout replacer d'après l'état. ouverts : combien de pactes sont déjà découverts à l'écran.
+let clePaires = '';
+function placerTable(etat) {
+  const nb = etat.paires.length, cle = etat.manche + '|' + etat.paires.map(p => p.joueurs.join('-') + ':' + p.cagnotte).join();
+  const neuf = cle !== clePaires;
+  clePaires = cle;
+  creerPions(etat.joueurs.length);
+  creerContrats(etat.phase === 'fin' || etat.phase === 'attente' ? 0 : nb);
+  if (neuf || !contrats.length) { poserPieces(contrats.length ? etat : { paires: [] }); }
+  pions.forEach((p) => { p.nom.visible = true; p.groupe.visible = false; if (neuf) p.chute = 0; montrerSigne(p, null); });
+  const poser = (i, x, z, tourne) => { const p = pions[i]; if (!p.groupe.visible && neuf && p.groupe.position.y === 0) p.saut = 1; p.groupe.visible = true; p.cible.set(x, 0, z); p.corps.rotation.y = tourne; };
+  if (etat.phase === 'fin' && etat.final) {
+    // Le podium : les trois premiers devant, les autres derrière.
+    etat.final.classement.forEach((i, k) => {
+      const x = k < 3 ? [0, -1.1, 1.1][k] : ((k - 3) % 5 - 2) * 0.95;
+      poser(i, x, k < 3 ? (k ? 0.35 : 0) + 0.4 : -0.7 - Math.floor((k - 3) / 5) * 0.8, 0);
+      pions[i].chute = 0;
+      if (etat.final.gagnants.includes(i)) montrerSigne(pions[i], '🏆');
+    });
+    viser(-2.1, 2.1, -0.9, 0.9);
+  } else {
+    etat.paires.forEach((p, k) => {
+      if (!contrats[k]) return;
+      const l = place(k, nb);
+      contrats[k].position.set(l.x, 0, l.z);
+      p.joueurs.forEach((i, c) => {
+        poser(i, l.x + (c ? 1 : -1) * l.ecart, l.z, c ? -0.6 : 0.6);
+        contrats[k].userData.cachets[c].visible = etat.phase === 'nego' ? etat.a_signe[i] : p.issue !== null ? p.choix[c] !== null : etat.a_signe[i];
+        if (p.issue) {
+          montrerSigne(pions[i], p.choix[c] === 'partager' ? '🤝' : p.choix[c] === 'trahir' ? '🗡️' : '💤');
+          pions[i].chute = p.gains[c] ? 0 : (c ? -1 : 1);
+        }
+      });
+    });
+    const demi = nb > 3 ? 2.9 : 1.5, fond = (Math.ceil(nb / (nb > 3 ? 2 : 1)) - 1) * RANG / 2;
+    if (etat.indic !== null && contrats.length) {
+      poser(etat.indic, 0, -fond - 1.05, 0);
+      montrerSigne(pions[etat.indic], '🔍');
+    }
+    if (etat.phase !== 'revelation') viser(-demi, demi, -fond - (etat.indic !== null ? 1.2 : 0.3), fond + 0.45);
+  }
+  etat.joueurs.forEach((nom, i) => ecrireNom(pions[i], nom, { couleur: COULEURS[i % COULEURS.length], absent: etat.partis[i], actif: i === MOI }));
+  return neuf;
+}
+function viserContrat(k, etat) {
+  if (k >= etat.paires.length) return;
+  // Seuls les deux concernés gardent leur prénom et leur signe : on sait qui regarder.
+  pions.forEach((p, i) => { p.nom.visible = etat.paires[k].joueurs.includes(i); if (!p.nom.visible) p.signe.visible = false; });
+  const l = place(k, etat.paires.length);
+  viser(l.x - l.ecart - 0.55, l.x + l.ecart + 0.55, l.z - 0.35, l.z + 0.45, 1.5);
+}
+
+// Grande annonce HTML, la même pour tous.
+let annonce = null, minuteurAnnonce = null;
+function annoncer(gros, petit, couleur, duree) {
+  if (annonce) annonce.remove();
+  clearTimeout(minuteurAnnonce);
+  const a = annonce = element('div', 'annonce-pa');
+  a.style.setProperty('--c', couleur);
+  a.appendChild(element('div', 'gros', gros));
+  if (petit) a.appendChild(element('div', 'petit', petit));
+  document.body.appendChild(a);
+  minuteurAnnonce = setTimeout(() => { a.classList.add('sort'); setTimeout(() => a.remove(), 350); }, duree * 1000);
+}
+function vibrer(motif) { try { if (navigator.vibrate) navigator.vibrate(motif); } catch (e) { /* pas de vibreur */ } }
+
+// =====================================================================
+// CLIENT : messages du serveur
+// =====================================================================
+let MOI = 0;
+const elMessage = document.getElementById('message');
+const elRappel = document.getElementById('rappel');
+const elCompteur = document.getElementById('compteur');
+const elPanneau = document.getElementById('panneau');
+const elJoueurs = document.getElementById('joueurs');
+
+let etatCourant = null;       // ce que l'écran montre
+let etatSuivant = null;       // reçu, mais retenu le temps du suspense
+let minuteurSuspense = null, minuteurCamera = null;
+let monChoix = null;          // { manche, choix, pari, avocat } : reçu par moi seul
+let enEdition = false;        // je change d'avis
+let paireVisee = null;        // l'indic a choisi un pacte, pas encore son issue
+let echeanceLocale = null;
+let clePanneau = '';
+let manchesChoisies = 10;
+
+function element(balise, classe, texte) {
+  const e = document.createElement(balise);
+  if (classe) e.className = classe;
+  if (texte !== undefined) e.textContent = texte;
+  return e;
+}
+const pluriel = (n, mot) => n + ' ' + mot + (n > 1 ? 's' : '');
+const couleurCss = (i) => '#' + COULEURS[i % COULEURS.length].toString(16).padStart(6, '0');
+const assis = (etat) => MOI < etat.joueurs.length;
+const nomDe = (etat, i) => (i === MOI ? 'toi' : etat.joueurs[i]);
+const maPaire = (etat) => etat.paires.find(p => p.joueurs.includes(MOI)) || null;
+const monAvis = (etat) => (monChoix && monChoix.manche === etat.manche && etat.phase === 'nego' ? monChoix : {});
+
+function clientRecevoir(msg) {
+  switch (msg.type) {
+    case 'ton_index':
+      MOI = msg.index;
+      salon.garderPlace(msg);
+      if (!enPartie) salon.panneauAttente();
+      break;
+    case 'joueur_rejoint':
+      salon.joueurs = msg.joueurs;
+      if (enPartie) elRappel.textContent = msg.nom + (msg.retour ? ' est de retour.' : ' rejoint la partie.');
+      else salon.panneauAttente();
+      break;
+    case 'joueur_parti':
+      salon.joueurs = msg.joueurs;
+      if (enPartie) elRappel.textContent = msg.nom + ' a quitté la table.';
+      else salon.panneauAttente();
+      break;
+    case 'pa_demarree':
+      enPartie = true;
+      arreterSuspense();
+      etatCourant = null;
+      monChoix = null;
+      clePanneau = clePaires = '';
+      break;
+    case 'pa_choix':
+      MOI = msg.index;
+      if (monChoix && monChoix.manche === msg.manche && msg.avocat && !monChoix.avocat) vibrer(80);
+      monChoix = msg;
+      enEdition = false;
+      paireVisee = null;
+      if (etatCourant) rafraichirPanneau(true);
+      break;
+    case 'pa_etat':
+      recevoirEtat(msg);
+      break;
+    case 'erreur':
+      elRappel.textContent = msg.message;
+      if (enPartie && etatCourant) rafraichirPanneau(true);
+      break;
+  }
+}
+
+// =====================================================================
+// APPLICATION DE L'ÉTAT
+// Un pacte qui s'ouvre se regarde d'abord : la caméra y va, et l'écran (issue,
+// points, panneau) suit un peu après. Tout état reçu entre-temps attend aussi.
+// =====================================================================
+function arreterSuspense() { clearTimeout(minuteurSuspense); clearTimeout(minuteurCamera); minuteurSuspense = null; etatSuivant = null; }
+function recevoirEtat(etat) {
+  etat.recuA = Date.now();
+  if (minuteurSuspense) {
+    if (etat.manche === etatSuivant.manche && etat.phase === 'revelation') { etatSuivant = etat; return; }
+    arreterSuspense();         // la partie a déjà avancé : on rattrape
+  }
+  const avant = etatCourant;
+  if (avant && avant.phase === 'revelation' && etat.phase === 'revelation' && avant.manche === etat.manche && etat.devoiles > avant.devoiles) {
+    clearTimeout(minuteurCamera);
+    viserContrat(etat.devoiles - 1, etat);
+    etatSuivant = etat;
+    minuteurSuspense = setTimeout(() => {
+      const e = etatSuivant;
+      arreterSuspense();
+      appliquerEtat(e);
+      minuteurCamera = setTimeout(() => { if (etatCourant && etatCourant.phase === 'revelation') viserContrat(etatCourant.devoiles, etatCourant); }, VERS_SUIVANT - SUSPENSE);
+    }, SUSPENSE);
+    return;
+  }
+  appliquerEtat(etat);
+}
+
+function appliquerEtat(etat) {
+  const avant = etatCourant;
+  enPartie = true;
+  etatCourant = etat;
+  reglesDoses('pacte', etat);
+  if (MANCHES.includes(etat.nb_manches)) manchesChoisies = etat.nb_manches;
+  echeanceLocale = etat.delai === null || etat.delai === undefined ? null : etat.recuA + etat.delai * 1000;
+  const nouvellePhase = !avant || avant.phase !== etat.phase || avant.manche !== etat.manche;
+  if (nouvellePhase) { enEdition = false; paireVisee = null; }
+
+  const neuf = placerTable(etat);
+  if (etat.phase === 'revelation') viserContrat(nouvellePhase ? etat.devoiles : Math.max(0, etat.devoiles - 1), etat);
+  etat.paires.forEach((p, k) => {
+    if (!p.issue) return;
+    const vu = avant && !neuf && avant.paires[k] && avant.paires[k].issue;
+    if (!vu) ouvrirPacte(etat, k, neuf);
+  });
+  if (nouvellePhase && avant) {
+    if (etat.phase === 'nego') {
+      const c = etat.clause;
+      annoncer('Manche ' + etat.manche + ' / ' + etat.nb_manches, c ? c.titre + ' : cagnottes doublées' : etat.indic === MOI ? 'Tu es l’indic' : etat.manche === etat.nb_manches ? 'Dernier pacte' : '', c ? '#ffcf24' : '#7fe0a0', 1.8);
+      vibrer(60);
+    }
+    if (etat.phase === 'revelation') vibrer([60, 60, 60]);
+  }
+  majBandeau(etat);
+  majListe(etat);
+  majCompteur();
+  rafraichirPanneau(nouvellePhase);
+}
+
+function ouvrirPacte(etat, k, direct) {
+  const p = etat.paires[k], q = ISSUES[p.issue];
+  distribuerPieces(etat, k, direct);
+  if (direct) return;
+  annoncer(q.icone + ' ' + q.titre, '', q.css, 2.6);
+  p.joueurs.forEach((i, c) => { if (p.gains[c]) pions[i].saut = 1; });
+  if (p.joueurs.includes(MOI)) vibrer(p.boit[p.joueurs.indexOf(MOI)] ? [120, 60, 240] : 90);
+}
+
+// =====================================================================
+// BANDEAU, COMPTEUR, LISTE DES JOUEURS
+// =====================================================================
+function majBandeau(etat) {
+  elMessage.textContent = etat.phase === 'fin' ? 'Fin de la partie' : etat.phase === 'attente' ? 'En attente' : !assis(etat) ? 'Tu regardes la partie'
+    : etat.phase === 'nego' ? 'Manche ' + etat.manche + ' / ' + etat.nb_manches : 'Révélations';
+  elRappel.textContent = etat.message || '';
+}
+const presents = (etat) => etat.joueurs.map((_, i) => i).filter(i => !etat.partis[i]);
+function majCompteur() {
+  const etat = etatCourant;
+  if (!etat || !enPartie || etat.phase === 'fin') { elCompteur.textContent = ''; return; }
+  const parts = [];
+  if (etat.phase === 'nego') {
+    const attendus = [...etat.paires.flatMap(p => p.joueurs), ...(etat.indic === null ? [] : [etat.indic])];
+    parts.push('Signé ' + attendus.filter(i => etat.a_signe[i]).length + ' / ' + attendus.length);
+  }
+  const s = echeanceLocale ? Math.max(0, Math.ceil((echeanceLocale - Date.now()) / 1000)) : null;
+  if (s !== null && etat.phase !== 'revelation') parts.push('⏱ ' + s + ' s');
+  elCompteur.textContent = parts.join(' · ');
+}
+setInterval(majCompteur, 500);
+
+function majListe(etat) {
+  elJoueurs.textContent = '';
+  const serre = etat.joueurs.length > 8;
+  elJoueurs.classList.toggle('nombreux', serre);
+  etat.joueurs.forEach((nom, i) => {
+    const d = element('div', 'joueur' + (etat.partis[i] ? ' absent' : '') + (i === MOI ? ' actif' : ''));
+    d.style.setProperty('--c', couleurCss(i));
+    const p = element('span', 'pastille');
+    p.style.background = couleurCss(i);
+    const info = element('span', 'info');
+    info.append(element('b', '', '♥' + etat.confiance[i]), document.createTextNode(' · ' + etat.points[i]));
+    info.title = 'confiance · points';
+    d.append(p, element('span', 'nom', serre && i === MOI ? 'Toi' : nom), info);
+    elJoueurs.appendChild(d);
+  });
+}
+function coeurs(etat, i) {
+  const s = element('span', 'coeurs', '♥'.repeat(etat.confiance[i]));
+  s.appendChild(element('i', '', '♡'.repeat(Math.max(0, etat.confiance_max - etat.confiance[i]))));
+  return s;
+}
+
+// =====================================================================
+// PANNEAUX
+// =====================================================================
+function cacherPanneau() { elPanneau.className = 'cache'; elPanneau.innerHTML = ''; clePanneau = ''; }
+function bouton(texte, classe, onClick) {
+  const b = element('button', classe || '', texte);
+  b.addEventListener('click', onClick);
+  return b;
+}
+function boutonMenuJeux() { return bouton('🎲 Tous les jeux', 'sombre', () => { location.href = 'index.html'; }); }
+function ouvrirPanneau(titre) {
+  elPanneau.className = '';
+  elPanneau.innerHTML = '';
+  if (titre) elPanneau.appendChild(element('h2', '', titre));
+  return elPanneau;
+}
+function aide(texte) { return element('p', 'aide', texte); }
+function rangee(...boutons) { const r = element('div', 'rangee'); r.append(...boutons); return r; }
+// Gèle le panneau le temps que la réponse arrive ; rendu après 3 s si le message s'est perdu.
+function agir(msg) {
+  elPanneau.querySelectorAll('button').forEach(b => { b.disabled = true; });
+  salon.envoyer(msg);
+  const cle = clePanneau;
+  setTimeout(() => { if (cle === clePanneau) rafraichirPanneau(true); }, 3000);
+}
+
+// Reconstruit seulement quand il change de forme : les boutons restent sous le doigt.
+function rafraichirPanneau(forcer) {
+  if (!enPartie || !etatCourant) return;
+  const etat = etatCourant;
+  const cle = [etat.phase, etat.manche, MOI, etat.joueurs.length, etat.indic, etat.nb_manches,
+    etat.phase === 'nego' ? JSON.stringify([monAvis(etat), enEdition, paireVisee]) : '', etat.phase === 'revelation' ? etat.devoiles : '',
+    etat.phase === 'bilan' ? etat.suivants[MOI] : '', etat.phase === 'fin' ? joueursProchainePartie(etat) + '/' + manchesChoisies : ''].join('|');
+  if (forcer || cle !== clePanneau) {
+    const defile = elPanneau.scrollTop;
+    clePanneau = cle;
+    ({ nego: panneauNego, revelation: panneauRevelation, bilan: panneauBilan, attente: panneauPause, fin: panneauFin })[etat.phase](etat);
+    if (!forcer) elPanneau.scrollTop = defile;
+  }
+  const c = elPanneau.querySelector('.compte');
+  if (c && etat.phase === 'bilan') {
+    const pr = presents(etat);
+    c.textContent = pr.filter(i => etat.suivants[i]).length + ' / ' + pr.length + ' prêts pour la suite';
+  }
+}
+
+// --- La négociation ---
+function blocClause(p, etat) {
+  if (!etat.clause) return;
+  const d = element('div', 'clause-pa');
+  d.append(element('b', '', etat.clause.titre), document.createTextNode(' Cagnottes doublées. ' + etat.clause.texte));
+  p.appendChild(d);
+}
+function panneauNego(etat) {
+  const paire = maPaire(etat), avis = monAvis(etat);
+  if (!assis(etat) || (!paire && etat.indic !== MOI)) {
+    const p = ouvrirPanneau(assis(etat) ? 'Tu arrives juste après' : 'Tu regardes la partie');
+    blocClause(p, etat);
+    p.appendChild(aide(assis(etat) ? 'Les pactes de cette manche sont déjà formés. Tu en signes un à la prochaine.' : 'La table est complète : tu suis la partie en direct.'));
+    return;
+  }
+  if (!paire) { panneauIndic(etat, avis); return; }
+  const autre = paire.joueurs.find(i => i !== MOI), nom = etat.joueurs[autre], pot = paire.cagnotte;
+  if (avis.choix && !enEdition) {
+    const p = ouvrirPanneau('Ton pacte avec ' + nom);
+    p.appendChild(element('div', 'signe-pa', 'C’est signé 🔏'));
+    p.appendChild(aide((etat.a_signe[autre] ? nom + ' aussi a signé.' : nom + ' n’a pas encore signé.') + ' Tu peux encore changer d’avis.' + (avis.avocat ? ' Ton avocat est sur le coup.' : '')));
+    p.appendChild(rangee(bouton('Revoir mon choix', 'sombre petit', () => { enEdition = true; rafraichirPanneau(true); })));
+    return;
+  }
+  const p = ouvrirPanneau('Ton pacte avec ' + nom);
+  blocClause(p, etat);
+  const d = element('div', 'pot-pa');
+  d.append(element('b', '', String(pot)), element('span', '', 'points à vous deux. Parlez-vous, puis signe sans montrer ton écran.'));
+  p.appendChild(d);
+  // Le casier de l'autre : tout est public.
+  const casier = element('div', 'casier-pa'), dernier = etat.souvenirs[autre + '>' + MOI];
+  casier.append(document.createTextNode(nom + ' '), coeurs(etat, autre), document.createTextNode((etat.partages[autre] + etat.trahisons[autre] ? ' ' + etat.partages[autre] + ' fois loyal, ' + pluriel(etat.trahisons[autre], 'trahison') + '.' : ' Encore aucun pacte signé.')
+    + (dernier ? ' Avec toi, la dernière fois : ' + (dernier === 'trahir' ? 'une trahison.' : 'parole tenue.') : '')));
+  p.appendChild(casier);
+  const g = element('div', 'choix-pa');
+  const choisir = (choix) => () => agir({ type: 'pa_signer', choix });
+  [['🤝 Partager', pot / 2 + ' chacun', 'partager', ''], ['🗡️ Trahir', pot + ' pour toi', 'trahir', 'sombre']].forEach(([t, s, choix, classe]) => {
+    const b = bouton(t, classe + (avis.choix === choix ? ' choisi' : ''), avis.choix === choix ? () => { enEdition = false; rafraichirPanneau(true); } : choisir(choix));
+    b.appendChild(element('small', '', s));
+    g.appendChild(b);
+  });
+  p.appendChild(g);
+  const c = etat.confiance[MOI];
+  p.appendChild(aide(avis.avocat ? 'Ton avocat est là : trahir ne te coûte qu’un cœur, partager t’en rapporte deux.'
+    : !etat.confiance[autre] ? nom + ' n’a plus de cœur : trahir ne te coûterait rien.'
+    : c ? 'Trahir te coûterait ' + (c > 1 ? 'tes ' + c + ' cœurs' : 'ton cœur') + '. Si vous trahissez tous les deux, tout est perdu.'
+    : 'Tu n’as plus de cœur : partage pour en regagner. Si vous trahissez tous les deux, tout est perdu.'));
+}
+
+function panneauIndic(etat, avis) {
+  const p = ouvrirPanneau('🔍 Tu es l’indic');
+  blocClause(p, etat);
+  const duo = (q) => q.joueurs.map(i => etat.joueurs[i]).join(' et ');
+  if (avis.pari && !enEdition) {
+    p.appendChild(element('div', 'signe-pa', 'Pari posé 🔏'));
+    p.appendChild(aide(duo(etat.paires[avis.pari.paire]) + ' : ' + ISSUES[avis.pari.issue].pari.toLowerCase() + '. Tu peux encore écouter, et changer.'));
+    p.appendChild(rangee(bouton('Changer mon pari', 'sombre petit', () => { enEdition = true; paireVisee = avis.pari.paire; rafraichirPanneau(true); })));
+    return;
+  }
+  const visee = etat.paires.length === 1 ? 0 : paireVisee;
+  p.appendChild(aide('Pas de pacte pour toi cette fois. Écoute les autres, puis parie sur la fin d’un pacte.'));
+  if (etat.paires.length > 1) {
+    const g = element('div', 'paires-pa');
+    etat.paires.forEach((q, k) => g.appendChild(bouton(duo(q), 'sombre petit' + (k === visee ? ' choisi' : ''), () => { paireVisee = k; rafraichirPanneau(true); })));
+    p.appendChild(g);
+  } else p.appendChild(element('div', 'etape', duo(etat.paires[0]) + ', cagnotte ' + etat.paires[0].cagnotte));
+  const h = element('div', 'issues-pa');
+  ['partage', 'trahison', 'double'].forEach((issue) => {
+    const b = bouton(ISSUES[issue].pari, '', () => agir({ type: 'pa_parier', paire: visee, issue }));
+    b.appendChild(element('small', '', ' ' + etat.indic_gains[issue] + ' pts'));
+    b.disabled = visee === null;
+    h.appendChild(b);
+  });
+  p.appendChild(h);
+  p.appendChild(aide('Pari raté : ' + gorgees(dosesDe('pacte', etat).indic_rate) + '.'));
+}
+
+// --- Les pactes s'ouvrent un par un : le panneau reste court, la scène fait le spectacle ---
+function panneauRevelation(etat) {
+  const nb = etat.paires.length, k = etat.devoiles;
+  if (!k) {
+    const q = etat.paires[0], p = ouvrirPanneau(nb > 1 ? 'Premier pacte' : 'On ouvre le pacte');
+    p.appendChild(element('div', 'verdict-pa', q.joueurs.map(i => etat.joueurs[i]).join(' et ')));
+    p.appendChild(aide('Cagnotte : ' + q.cagnotte + (nb > 1 ? '. La plus grosse s’ouvre en dernier.' : '.')));
+    return;
+  }
+  const q = etat.paires[k - 1], p = ouvrirPanneau(nb > 1 ? 'Pacte ' + k + ' / ' + nb : 'Le pacte');
+  p.appendChild(ligneVerdict(ISSUES[q.issue].icone + ' ' + etat.message, ISSUES[q.issue].css));
+  p.appendChild(aide(buveurs(etat, [q]) || 'Personne ne boit.'));
+}
+function ligneVerdict(texte, css) { const v = element('div', 'verdict-pa', texte); v.style.setProperty('--c', css); return v; }
+// « 🍺 Alice 2 gorgées, Bruno 3 gorgées »
+function buveurs(etat, paires) {
+  const l = paires.flatMap(p => p.joueurs.map((i, c) => [i, p.boit ? p.boit[c] : 0]));
+  const r = etat.indic_resultat;
+  if (r && (r.paire === null || paires.includes(etat.paires[r.paire]))) l.push([r.joueur, r.boit]);
+  const b = l.filter(([, n]) => n);
+  return b.length ? '🍺 ' + b.map(([i, n]) => (i === MOI ? 'Toi' : etat.joueurs[i]) + ' ' + gorgees(n)).join(', ') : '';
+}
+
+// --- Bilan de la manche ---
+function panneauBilan(etat) {
+  const paire = maPaire(etat), r = etat.indic_resultat, p = ouvrirPanneau('Bilan de la manche ' + etat.manche);
+  let gain = null, boit = 0, css = ISSUES.rompu.css;
+  if (paire && paire.issue) {
+    const c = paire.joueurs.indexOf(MOI);
+    gain = paire.gains[c]; boit = paire.boit[c]; css = gain ? ISSUES.partage.css : ISSUES.trahison.css;
+  } else if (r && r.joueur === MOI) { gain = r.gain; boit = r.boit; css = r.bon ? ISSUES.partage.css : ISSUES.trahison.css; }
+  if (gain !== null && assis(etat)) p.appendChild(ligneVerdict((gain ? '+' + pluriel(gain, 'point') : 'Rien pour toi') + (boit ? ', tu bois ' + gorgees(boit) : ''), css));
+  const l = element('div', 'lignes-pa' + (etat.paires.length > 3 ? ' serre' : ''));
+  etat.paires.forEach((q) => {
+    if (!q.issue) return;
+    const d = element('div', 'ligne-pa' + (q.joueurs.includes(MOI) ? ' moi' : ''));
+    const texte = element('span', '', q.joueurs.map((i, c) => etat.joueurs[i] + (q.choix[c] === 'trahir' ? ' 🗡️' : q.choix[c] ? ' 🤝' : ' 💤')).join('  '));
+    if (q.avocat.some(Boolean)) texte.appendChild(element('small', '', 'Avec un avocat : ' + q.joueurs.filter((_, c) => q.avocat[c]).map(i => etat.joueurs[i]).join(' et ')));
+    d.append(element('span', '', ISSUES[q.issue].icone), texte, element('b', '', q.gains.join(' / ')));
+    l.appendChild(d);
+  });
+  if (r) {
+    const d = element('div', 'ligne-pa' + (r.joueur === MOI ? ' moi' : ''));
+    d.append(element('span', '', '🔍'), element('span', '', etat.joueurs[r.joueur] + (r.pari ? ' misait sur « ' + ISSUES[r.pari].pari.toLowerCase() + ' »' : ' n’a rien parié')), element('b', '', r.bon ? '+' + r.gain : '0'));
+    l.appendChild(d);
+  }
+  p.appendChild(l);
+  p.appendChild(aide(buveurs(etat, etat.paires) || 'Personne ne boit.'));
+  if (assis(etat)) {
+    const s = bouton(etat.suivants[MOI] ? 'En attente des autres…' : etat.manche < etat.nb_manches ? 'Pacte suivant ▶' : 'Voir le résultat ▶', '', () => agir({ type: 'pa_suivant' }));
+    s.disabled = !!etat.suivants[MOI];
+    p.appendChild(rangee(s));
+  }
+  p.appendChild(element('div', 'compte'));
+}
+
+function panneauPause() {
+  const p = ouvrirPanneau('Il manque du monde');
+  p.appendChild(aide('Il faut être deux pour un pacte. La partie reprend dès que quelqu’un revient, sinon on fait les comptes dans une minute.'));
+}
+
+// --- Fin de partie ---
+function panneauFin(etat) {
+  const f = etat.final, d = dosesDe('pacte', etat);
+  const p = ouvrirPanneau(f.gagnants.includes(MOI) && assis(etat) ? '🏆 Tu gagnes la partie !' : '🏆 ' + f.gagnants.map(i => etat.joueurs[i]).join(', ') + (f.gagnants.length > 1 ? ' gagnent !' : ' gagne !'));
+  const l = element('div', 'lignes-pa');
+  f.classement.forEach((i, k) => {
+    const e = element('div', 'ligne-pa' + (i === MOI ? ' moi' : '')), t = element('span', '', etat.joueurs[i]);
+    t.appendChild(element('small', '', pluriel(etat.trahisons[i], 'trahison') + ', ' + etat.partages[i] + ' fois loyal' + (f.bonus[i] ? ', cœurs gardés : +' + f.bonus[i] : '')));
+    e.append(element('span', '', String(k + 1)), t, element('b', '', String(etat.points[i])));
+    l.appendChild(e);
+  });
+  p.appendChild(l);
+  const noms = (liste) => liste.map(i => nomDe(etat, i)).join(', ');
+  if (f.traitres.length) p.appendChild(element('div', 'titre-soiree', '🗡️ Le plus de coups réussis : ' + noms(f.traitres) + ' (' + f.rafles[f.traitres[0]] + ')'));
+  if (f.loyaux.length) p.appendChild(element('div', 'titre-soiree', '😇 Jamais une trahison : ' + noms(f.loyaux)));
+  if (f.derniers.length && d.fin_dernier) p.appendChild(aide('🍺 Pour finir : ' + noms(f.derniers.map(x => x.joueur)) + ', ' + gorgees(d.fin_dernier) + '.'));
+  const n = joueursProchainePartie(etat);
+  p.appendChild(blocReglage(() => rafraichirPanneau(true)));
+  if (n < JOUEURS_MIN) p.appendChild(aide('Il faut au moins ' + JOUEURS_MIN + ' joueurs présents pour rejouer.'));
+  const b = bouton('Rejouer', '', () => Soiree.lancer('pacte', (options) => agir({ ...messageDemarrer(), ...options })));
+  b.disabled = n < JOUEURS_MIN || n > JOUEURS_MAX;
+  p.appendChild(rangee(b, boutonMenuJeux()));
+}
+
+// --- Réglage : le nombre de manches ---
+function joueursProchainePartie(etat) {
+  return Math.max(0, (salon.joueurs.length || etat.joueurs.length) - etat.partis.filter(Boolean).length);
+}
+function messageDemarrer() { return { type: 'pa_demarrer', manches: manchesChoisies }; }
+function blocReglage(redessiner) {
+  const d = element('div');
+  d.appendChild(element('div', 'reglage-titre', 'Nombre de manches (environ ' + DUREES[manchesChoisies] + ' min)'));
+  d.appendChild(rangee(...MANCHES.map(m => bouton(String(m), 'sombre petit' + (m === manchesChoisies ? ' choisi' : ''), () => { manchesChoisies = m; redessiner(); }))));
+  return d;
+}
+
+// =====================================================================
+// ACCUEIL ET SALON
+// =====================================================================
+let enPartie = false;
+const JOUEURS_MIN = 3;
+const JOUEURS_MAX = 12;
+
+// Objet de Grande Soirée (commun/objets-jeu.js) : quand son bouton sert à quelque chose. Le serveur vérifie aussi.
+window.objetPossible = () => {
+  const e = etatCourant;
+  return !!e && enPartie && e.phase === 'nego' && !!maPaire(e) && !monAvis(e).avocat;
+};
+
+const salon = creerSalon({
+  jeu: 'pacte',
+  titre: 'Le Pacte',
+  accroche: 'À deux : partager, ou trahir en secret',
+  joueursMin: JOUEURS_MIN,
+  joueursMax: JOUEURS_MAX,
+  ui: { ouvrirPanneau, cacherPanneau, bouton, aide, message: elMessage, rappel: elRappel, compteur: elCompteur },
+  enPartie: () => enPartie,
+  moi: () => MOI,
+  recevoir: clientRecevoir,
+  attente: {
+    invitation: 'De 3 à 12 joueurs : à chaque manche tu négocies avec un seul pote, puis chacun signe en secret. Le QR de la soirée est sur l’accueil.',
+    reglages: (p, n, redessiner) => p.appendChild(blocReglage(redessiner)),
+    bouton: 'Démarrer la partie',
+    demarrer: messageDemarrer,
+    trop: (n) => 'Vous êtes ' + n + ' : Le Pacte se joue à ' + JOUEURS_MAX + ' au plus.',
+    invite: 'En attente du créateur du salon...',
+  },
+  avantDeconnecte: arreterSuspense,
+  deconnecte: 'Ta place et tes points sont gardés. Reconnecte-toi pour reprendre.',
+  qrEnPartie: 'Partie en cours : celui qui rejoint signe son premier pacte à la manche suivante.',
+});
+
+// =====================================================================
+// BOUCLE DE RENDU
+// =====================================================================
+const clock = new THREE.Clock();
+function boucle() {
+  requestAnimationFrame(boucle);
+  const dt = Math.min(clock.getDelta(), 0.1), t = clock.elapsedTime;
+  const k = 1 - Math.exp(-dt * 6);
+  const nego = etatCourant && etatCourant.phase === 'nego';
+
+  pions.forEach((p, i) => {
+    p.groupe.position.lerp(p.cible, k);
+    p.saut = Math.max(0, p.saut - dt * 1.6);
+    p.penche += (p.chute - p.penche) * k;
+    // On discute : les pions se balancent ; un perdant tombe à la renverse.
+    const parle = nego && !etatCourant.a_signe[i] ? Math.sin(t * 6 + i * 1.7) * 0.05 : 0;
+    p.corps.position.x = p.penche * 0.4;      // couché, il reste à l'écran
+    p.corps.position.y = Math.abs(Math.sin(p.saut * Math.PI * 2)) * 0.25 * p.saut + Math.abs(p.penche) * 0.16;
+    p.corps.rotation.z = parle + p.penche * 1.45;
+  });
+  tas.count = jetons.length;
+  jetons.forEach((j, n) => {
+    if (j.attente > 0) j.attente -= dt; else j.t = Math.min(1, j.t + dt * 2);
+    const u = j.t * j.t * (3 - 2 * j.t);
+    POS.lerpVectors(j.de, j.a, u);
+    if (!j.perdu && j.de.y < 1) POS.y += Math.sin(u * Math.PI) * 0.5;
+    UN.setScalar(j.perdu && j.t >= 1 ? 0.0001 : 1);
+    tas.setMatrixAt(n, MATRICE.compose(POS, ROT, UN));
+  });
+  tas.instanceMatrix.needsUpdate = true;
+
+  animerFetes(t);
+  const c = 1 - Math.exp(-dt * 5);
+  camera.position.lerp(CAM_POS, c);
+  regard.lerp(CAM_CIBLE, c);
+  camera.lookAt(regard);
+  zone.appliquer(camera, { points: POINTS }, { pos: CAM_POS, cible: CAM_CIBLE });
+  renderer.render(scene, camera);
+}
+
+// Deux pactes dès l'accueil : la table a l'air prête.
+function vitrine() {
+  const etat = { paires: [{ joueurs: [0, 1], cagnotte: 16 }, { joueurs: [2, 3], cagnotte: 24 }] };
+  creerPions(4);
+  creerContrats(2);
+  etat.paires.forEach((p, k) => {
+    const l = place(k, 2);
+    contrats[k].position.set(l.x, 0, l.z);
+    contrats[k].userData.cachets[k].visible = true;
+    p.joueurs.forEach((i, c) => { pions[i].cible.set(l.x + (c ? 1 : -1) * l.ecart, 0, l.z); pions[i].groupe.position.copy(pions[i].cible); pions[i].nom.visible = false; });
+  });
+  poserPieces(etat);
+  viser(-1.65, 1.65, -0.9, 1.05);
+}
+vitrine();
+
+salon.demarrer();
+lisserScene(scene);
+zone.mesurer();
+boucle();
+surveillerFluidite();
+</script>
+<script>
+  // Appli installable (PWA) : voir service-worker.js
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('service-worker.js').catch(() => {});
+</script>
+</body>
+</html>

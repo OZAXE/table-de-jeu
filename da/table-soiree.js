@@ -200,6 +200,20 @@ const OBJETS = {
     const c = new THREE.Group(); c.add(cylindre(0.03, 0.03, 0.55, mat(OR), 0, 0, 0), piece3d(new THREE.ConeGeometry(0.03, 0.09, 12), mat(0xf0c98c), 0, 0.32, 0));
     c.rotation.set(Math.PI / 2, 0, -1.2); c.position.set(0.05, 0.035, 0.42); g.add(c);
   },
+  pacte(g) {
+    // Un contrat signé : le parchemin dressé, son cachet de cire, une pile de pièces.
+    const c = piece3d(new THREE.BoxGeometry(0.66, 0.86, 0.03), [0, 1, 2, 3, 4, 5].map((f) => (f === 4 ? mat(0xffffff, { map: image(256, 334, (x) => {
+      x.fillStyle = '#fbf1da'; x.fillRect(0, 0, 256, 334); x.strokeStyle = '#c9a65c'; x.lineWidth = 7; x.strokeRect(12, 12, 232, 310);
+      x.fillStyle = '#3a2a20'; x.textAlign = 'center'; x.font = "400 74px 'League Gothic', Impact, sans-serif"; x.fillText('PACTE', 128, 92);
+      for (let k = 0; k < 6; k++) x.fillRect(40, 122 + k * 24, 176 - (k % 3) * 34, 7);
+    }) }) : mat(0xe6d9bd))), -0.08, 0.47, 0);
+    c.rotation.set(-0.24, 0.12, 0.05);
+    const cire = piece3d(tour([[0, 0], [0.13, 0], [0.15, 0.02], [0.13, 0.05], [0.09, 0.045], [0.08, 0.03], [0, 0.03]], 24), mat(0xc4202e, { roughness: 0.35 }), 0.1, 0.2, 0.09);
+    cire.rotation.x = Math.PI / 2 - 0.24;
+    g.add(c, cire);
+    const or = mat(0xf2a100, { roughness: 0.3, emissive: 0x6a3a00, emissiveIntensity: 0.35 });
+    for (let k = 0; k < 5; k++) g.add(piece3d(new THREE.CylinderGeometry(0.13, 0.13, 0.045, 28), or, 0.4 + (k % 2) * 0.015, 0.025 + k * 0.048, 0.2));
+  },
 };
 function objetDuJeu({ jeu, titre }) {
   const g = new THREE.Group();

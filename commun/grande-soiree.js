@@ -784,7 +784,8 @@
     baratin: 'joueur',
     bombe: 'mot',
     encheres: 'enchère',
-    petitbac: 'réponse' };
+    petitbac: 'réponse',
+    pacte: 'trahison' };
   const compte = (x) => (!UNITES[x.id] || !x.valeur ? '' : UNITES[x.id] === 'fois' ? x.valeur + ' fois' : pluriel(x.valeur, UNITES[x.id]));
   function etapes() {
     const b = E.final.bonus, l = [];
