@@ -807,6 +807,7 @@ const elPanneau = document.getElementById('panneau');
 const elJoueurs = document.getElementById('joueurs');
 
 let etatCourant = null;
+let fourchette = null;        // objet « La fourchette » : { manche, bas, haut }
 let maReponse = null;        // ma réponse à la question en cours (le serveur la garde secrete)
 let mancheReponse = 0;       // la manche de cette réponse
 let enEdition = false;       // je modifie une réponse déjà envoyée
@@ -870,6 +871,9 @@ function clientRecevoir(msg) {
       break;
     case 'jp_distribution':
       quandLibre(() => annoncerDon(msg.joueur, msg.pour, '🎯 ' + prenom(msg.joueur) + ' distribue'));
+      break;
+    case 'jp_fourchette':       // objet de Grande Soirée : deux bornes, pour moi seul
+      quandLibre(() => { fourchette = msg; rafraichirPanneau(true); });
       break;
     case 'jp_reponse':
       quandLibre(() => {
@@ -1133,6 +1137,15 @@ function panneauQuestion(etat) {
   const p = ouvrirPanneau('');
   if (!q) return;
   p.appendChild(blocQuestion(q));
+  if (fourchette && fourchette.manche === etat.manche) {
+    const f = document.createElement('div');
+    f.className = 'ma-reponse';
+    f.innerHTML = '🍴 Entre <b></b> et <b></b>';
+    const bornes = f.querySelectorAll('b');
+    bornes[0].textContent = texteValeur(fourchette.bas, q.unite);
+    bornes[1].textContent = texteValeur(fourchette.haut, q.unite);
+    p.appendChild(f);
+  }
   const uniteAffichee = q.unite === 'année' ? '' : q.unite.replace(/^e /, 'e ');
   if (maReponse !== null && !enEdition) {
     const m = document.createElement('div');
@@ -1367,6 +1380,12 @@ const JOUEURS_MIN = 2;
 const JOUEURS_MAX = 12;
 
 // Écran d'accueil, connexion, salle d'attente et QR : communs à tous les jeux.
+// Objet de Grande Soirée (commun/objets-jeu.js) : quand son bouton sert à quelque chose. Le serveur vérifie aussi.
+window.objetPossible = () => {
+  const e = etatCourant;
+  return !!e && enPartie && MOI < e.joueurs.length && e.phase === 'question';
+};
+
 const salon = creerSalon({
   jeu: 'justepinte',
   titre: 'Le Juste Pinte',

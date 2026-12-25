@@ -886,6 +886,10 @@ function clientRecevoir(msg) {
     case 'uc_egalite':
       quandLibre(() => animerEgalite(msg));
       break;
+    case 'uc_encore':           // objet de Grande Soirée : un indice de plus en fin de tour
+      quandLibre(() => annoncer('🎤 Encore un mot !', prenom(msg.de) + ' redemande un indice à ' + nomDe(msg.a), '#f5c04a', 2.4,
+        msg.a === MOI ? { vibrer: 120 } : {}));
+      break;
     case 'uc_devinette':
       quandLibre(() => animerDevinette(msg.devinette));
       break;
@@ -1541,6 +1545,12 @@ const JOUEURS_MIN = 3;
 const JOUEURS_MAX = 15;
 
 // Écran d'accueil, connexion, salle d'attente et QR : communs à tous les jeux.
+// Objet de Grande Soirée (commun/objets-jeu.js) : quand son bouton sert à quelque chose. Le serveur vérifie aussi.
+window.objetPossible = () => {
+  const e = etatCourant;
+  return !!e && enPartie && MOI < e.joueurs.length && e.phase === 'indices' && !e.departage;
+};
+
 const salon = creerSalon({
   jeu: 'undercover',
   titre: 'Undercover 3D',
