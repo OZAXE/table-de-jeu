@@ -158,6 +158,13 @@ const OBJETS = {
     a.position.set(-0.24, 0.46, 0.08); a.rotation.set(-0.3, -0.1, 0.18); b.position.set(0.27, 0.42, -0.1); b.rotation.set(-0.3, 0.1, -0.2);
     g.add(a, b);
   },
+  eclair(g) {
+    // L'enseigne du stand : l'éclair devant un disque corail cerclé d'ivoire, sur son socle.
+    const forme = new THREE.Shape([[0.05, 0.4], [-0.21, -0.05], [-0.03, -0.05], [-0.1, -0.4], [0.21, 0.09], [0.02, 0.09], [0.17, 0.4]].map(([x, y]) => new THREE.Vector2(x, y)));
+    const disque = cylindre(0.4, 0.4, 0.09, mat(0xe8523f), 0, 0.56, 0); disque.rotation.x = Math.PI / 2;
+    g.add(disque, piece3d(new THREE.TorusGeometry(0.4, 0.045, 12, 44), mat(0xfbf3e2), 0, 0.56, 0.03), cylindre(0.2, 0.27, 0.14, mat(0x1f8f99), 0, 0.07, 0));
+    g.add(piece3d(new THREE.ExtrudeGeometry(forme, { depth: 0.05, bevelEnabled: true, bevelSize: 0.022, bevelThickness: 0.022, bevelSegments: 3 }), mat(0xffc91f, { emissive: 0xffa800, emissiveIntensity: 0.3 }), 0, 0.56, 0.07));
+  },
 };
 function objetDuJeu({ jeu, titre }) {
   const g = new THREE.Group();

@@ -1,0 +1,51 @@
+/* Le calque plein écran d'un mini-jeu et la bande des autres joueurs (voir calque.js).
+   La Tournée garde les mêmes règles dans sa page : à réunir ici le jour où elle passe à calque.js. */
+/* --- Mini-jeu (calque plein écran) --- */
+#calque-minijeu { position: fixed; inset: 0; z-index: 70; background: #1a0c0e; pointer-events: auto; display: none; }
+#calque-minijeu.ouvert { display: block; }
+#calque-minijeu .consignes { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  padding: 24px; text-align: center; color: var(--texte); font-family: 'Outfit', system-ui, sans-serif; gap: 14px; }
+#calque-minijeu .consignes h2 { font-family: var(--police-titre, sans-serif); font-size: 34px; color: var(--accent); margin: 0; font-weight: 400; }
+#calque-minijeu .consignes p { font-size: 18px; max-width: 420px; margin: 0; color: var(--texte-doux); }
+#calque-minijeu .consignes .decompte { font-size: 64px; font-weight: 900; color: #fff; }
+#calque-minijeu .consignes .note-equipes { font-size: 14px; }
+#calque-minijeu .jeu { position: absolute; inset: 0; }
+/* Les autres en direct (commun/minijeux/direct.js) : la bande pousse le mini-jeu vers le bas, jamais par-dessus. */
+.bande-direct { display: flex; justify-content: center; height: 48px; box-sizing: border-box; padding: 3px 4px 0;
+  background: #16110e; color: #fbf3e2; overflow: hidden; }
+#calque-minijeu > .bande-direct { position: absolute; left: 0; right: 0; top: 0; z-index: 2; height: calc(48px + env(safe-area-inset-top, 0px));
+  padding-top: calc(3px + env(safe-area-inset-top, 0px)); pointer-events: none; }
+#calque-minijeu > .bande-direct ~ .jeu { top: calc(48px + env(safe-area-inset-top, 0px)); }
+#panneau .bande-direct { border-radius: 8px; margin: 4px 0 8px; }
+.bande-direct .pote { flex: 1 1 0; min-width: 0; max-width: 118px; height: 44px; position: relative; display: flex;
+  justify-content: center; align-items: center; gap: 4px; padding-bottom: 15px; box-sizing: border-box; }
+.bande-direct svg { flex: none; width: 29px; height: 29px; overflow: visible; }
+.bande-direct svg g { display: none; fill: none; stroke: #1b1613; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.bande-direct svg .calme circle, .bande-direct svg .plein { fill: #1b1613; stroke: none; }
+.bande-direct .pote:not(.joie, .aie, .dodo) .calme, .bande-direct .joie:not(.dodo) .joie, .bande-direct .aie:not(.dodo) .aie, .bande-direct .dodo .dodo { display: block; }
+.bande-direct .couronne { display: none; fill: #f0b81e; stroke: #7a4806; stroke-width: 1.2; }
+.bande-direct .mene .couronne { display: block; }
+.bande-direct b { font: 400 23px/1 "League Gothic", "Arial Narrow", Impact, sans-serif; white-space: nowrap; }
+.bande-direct b.long { font-size: 17px; }
+.bande-direct b:empty { display: none; }
+.bande-direct .aie b { color: #ff8a70; }
+.bande-direct .fini b { color: #ffe08a; }
+.bande-direct .fini b::after { content: ' ✓'; font: 700 12px sans-serif; color: #7fdc9a; }
+.bande-direct span { position: absolute; left: 0; right: 0; bottom: 1px; text-align: center; font: 700 12px/14px "Archivo Narrow", sans-serif; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 0 2px; }
+.bande-direct .dodo { opacity: 0.5; }
+.bande-direct .eq0 span { color: #8fc4ff; }
+.bande-direct .eq1 span { color: #ff9d92; }
+.bande-direct .autre-camp::before { content: ''; position: absolute; left: -1px; top: 3px; bottom: 3px; width: 2px; background: rgba(251, 243, 226, 0.5); }
+.bande-direct.serree { padding-left: 1px; padding-right: 1px; }
+.bande-direct.serree .pote { gap: 2px; }
+.bande-direct.serree svg { width: 24px; height: 24px; }
+.bande-direct.serree b { font-size: 20px; }
+.bande-direct.serree b.long { font-size: 15px; }
+.bande-direct.serree .fini b::after { content: ''; }
+#calque-minijeu .equipes { display: flex; gap: 10px; justify-content: center; margin: 10px 0; flex-wrap: wrap; }
+#calque-minijeu .equipes > div { padding: 8px 12px; border-radius: 12px; background: rgba(255,255,255,0.08); min-width: 120px; }
+#calque-minijeu .equipes > div.mienne { outline: 2px solid var(--accent); }
+#calque-minijeu .equipes b { display: block; font-size: 13px; color: var(--accent); margin-bottom: 2px; }
+#calque-minijeu .consignes .etape-ec { font: 700 16px/1.2 'Outfit', system-ui, sans-serif; color: var(--accent); }
+/* L'onglet des objets de Grande Soirée attend la fin du mini-jeu : il en couvrirait le bord. */
+body:has(#calque-minijeu.ouvert) #objets-jeu { display: none; }

@@ -59,6 +59,7 @@
     loupgarou: { titre: 'Loup-Garou', page: 'loupgarou-3d-jeu.html', icone: '🐺' },
     pichenette: { titre: 'Pichenette FC', page: 'pichenette-3d-jeu.html', icone: '⚽' },
     mime: { titre: 'Le Mime du comptoir', page: 'mime-3d-jeu.html', icone: '🎭' },
+    eclair: { titre: 'Les Épreuves éclair', page: 'eclair-3d-jeu.html', icone: '⚡' },
   };
 
   function lire(cle) {
