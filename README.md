@@ -86,6 +86,8 @@ son état complet (`gs_etat`) à chaque changement ; l'écran se redessine à pa
 - `commun/soiree.js` charge le script au premier message `gs_...`. Les écrans sont un calque dans un « shadow root », pour que le style
   des jeux ne les touche pas. Il est retiré pendant le jeu : il reste l'onglet étoile à droite (classement, réglages de l'hôte).
 - Un autre script du mode reçoit les mêmes messages avec `GrandeSoiree.ecouter(fonction)` et envoie avec `Soiree.envoyerTable(message)`.
+- Ordre d'une pause : podium, moment des vols (phase `vols`, seulement si quelqu'un peut voler), puis mises, défis, achats. Plus aucun vol une fois les
+  mises ouvertes. Un joueur sans rien à voler voit « Gare à tes pièces » : l'écran ne trahit jamais qui peut voler.
 - Un état peut arriver pendant un appui : le calque attend la fin du geste pour se redessiner. Garder ce mécanisme.
 - Objets joués en pleine partie : `commun/objets-jeu.js` (onglet cadeau à gauche, fiche, résultat secret). Une page pose `window.objetPossible = (id) => vrai` quand c'est le bon moment.
 

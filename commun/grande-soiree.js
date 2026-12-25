@@ -90,6 +90,10 @@
     .secret, .boire { margin-top: 10px; padding: 8px 10px; background: var(--noir); color: var(--papier); }
     .boire { font: 400 28px/1 var(--titre); padding-bottom: 6px; }
 
+    .boire.etoile { color: var(--jaune); }
+    .coups { display: grid; gap: 6px; margin-top: 12px; }
+    .coups button { width: 100%; min-height: 62px; padding: 9px 12px 7px; text-align: left; background: var(--noir); color: var(--papier); font-size: 28px; }
+    .coups small { display: block; margin-top: 2px; font: 700 16px/1.2 var(--texte); }
     .tuiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
     .tuiles button { --c: var(--jaune); background: var(--c); color: var(--noir); min-height: 88px; padding: 14px 6px 12px; clip-path: var(--dechire); font-size: 28px; }
     .tuiles small { display: block; margin-top: 3px; font: 700 15px/1.15 var(--texte); }
@@ -159,7 +163,7 @@
       else if (k === 'class') e.className = v;
       else e.setAttribute(k, v === true ? '' : v);
     });
-    e.append(...enfants.flat(3).filter((x) => x != null && x !== false && x !== ''));
+    e.append(...enfants.flat(5).filter((x) => x != null && x !== false && x !== ''));
     return e;
   }
   function dessin(chemin) {
@@ -240,7 +244,7 @@
   const agir = (type, plus) => { if (Soiree.envoyerTable) Soiree.envoyerTable(Object.assign({ type }, plus)); };
   const ouvrir = (f) => { feuille = f; ouverteA = Date.now(); dessiner(); };
   const fermerPuis = (type, plus) => { feuille = null; agir(type, plus); dessiner(); };
-  const PLEIN = ['attente', 'podium', 'pause', 'lancement', 'final'];
+  const PLEIN = ['attente', 'podium', 'vols', 'pause', 'lancement', 'final'];
 
   // Appelé par commun/soiree.js pour chaque message « gs_… » du serveur.
   // Les autres scripts du mode (commun/objets-jeu.js) les reçoivent ensuite, par ecouter().
@@ -265,8 +269,9 @@
     if (c !== cle) {
       const debut = !cle;
       cle = c;
+      if (E.phase === 'vols') debutVols = debut ? Date.now() / 1000 - 25 : derniereNouvelle() + 0.001;
       pari = null; changer = false; feuille = null; montant = 0; consulter = false;
-      if (E.phase === 'pause' && !debut) Soiree.sonnerTour();
+      if (['vols', 'pause'].includes(E.phase) && !debut) Soiree.sonnerTour();
       if (E.phase === 'final') {
         sacreVu = debut;       // page rechargée : pas de suspense une deuxième fois
         if (!debut) setTimeout(() => { if (E && E.phase === 'final') { sacreVu = true; dessiner(); feter(); } }, 3800);
@@ -325,7 +330,7 @@
     const vue = E.phase + (consulter ? '-classement' : '');
     const avant = fond.querySelector('.corps'), haut = avant && avant.dataset.vue === vue ? avant.scrollTop : 0;
     const choixAvant = fond.querySelector('.choix'), hautChoix = choixAvant && feuille && choixAvant.dataset.nom === feuille.nom ? choixAvant.scrollTop : 0;
-    const contenu = consulter ? ecranClassement() : { attente: ecranAttente, podium: ecranPodium, pause: ecranPause, lancement: ecranLancement, final: ecranFinal }[E.phase]();
+    const contenu = consulter ? ecranClassement() : { attente: ecranAttente, podium: ecranPodium, vols: ecranVols, pause: ecranPause, lancement: ecranLancement, final: ecranFinal }[E.phase]();
     fond.replaceChildren(...contenu.filter(Boolean), ...(feuille ? [feuilleOuverte()] : []));
     const apres = fond.querySelector('.corps');
     if (apres) { apres.dataset.vue = vue; apres.scrollTop = haut; }
@@ -427,6 +432,7 @@
       blocs.push(el('section', { class: 'feuille ' + (bilan(m) > 0 ? 'jaune' : 'rouge') },
         el('p', {}, p.titre + (m.detail ? ' : ' + m.detail.charAt(0).toLowerCase() + m.detail.slice(1) : '')),
         el('div', { class: 'place' }, rang(m.place), el('div', { class: 'quoi' }, bilan(m) < 0 ? 'Ce jeu te coûte' : 'Ce jeu te rapporte', el('b', {}, signe(bilan(m)) + (Math.abs(bilan(m)) > 1 ? ' pièces' : ' pièce')))),
+        m.etoile ? el('p', { class: 'boire etoile' }, etoile(), ' Premier du dernier jeu : une étoile !') : null,
         p.nul ? el('p', { class: 'secret' }, 'Tout le monde à égalité : les mises sont rendues, les défis annulés.') : null,
         m.gorgees ? el('p', { class: 'boire' }, 'Pari raté : bois ' + pluriel(m.gorgees, 'gorgée')) : null,
         el('ul', { class: 'bilan' },
@@ -440,7 +446,7 @@
       el('span', {}, l.place ? String(l.place) : ''),
       el('span', { class: 'qui' }, l.nom, el('small', {}, !l.place ? 'n’a pas joué' : [
         l.pari && resultatPari(l.pari) + ', ' + l.pari.texte,
-        l.gorgees && 'boit ' + l.gorgees, l.objet && !l.poche_pleine && 'gagne ' + l.objet.titre].filter(Boolean).join(' · '))),
+        l.etoile && 'gagne une étoile', l.gorgees && 'boit ' + l.gorgees, l.objet && !l.poche_pleine && 'gagne ' + l.objet.titre].filter(Boolean).join(' · '))),
       el('span', {}), el('span', { class: 'pc' }, signe(bilan(l)))))));
     return [barreHaut(), corps(blocs), bas(boutonPret('Continuer'))];
   }
@@ -467,6 +473,32 @@
     bas(el('button', { class: 'principal', onclick: () => { consulter = false; afficher(); } }, E.phase === 'jeu' ? 'Retour au jeu' : 'Retour'))];
   }
 
+  // --- Le moment des vols, avant les mises : personne ne met ses pièces à l'abri en misant ---
+  const nouvelles = (depuis) => E.journal.filter((t) => /^vol/.test(t.genre) && t.quand >= depuis).sort((a, b) => b.quand - a.quand);
+  let debutVols = 0;       // heure du serveur au premier état de cette phase, déduite du journal
+  const derniereNouvelle = () => E.journal.reduce((n, t) => Math.max(n, t.quand), 0);
+  function ecranVols() {
+    const m = moi(), blocs = [], coups = [];
+    if (E.evenement) blocs.push(el('section', { class: 'feuille jaune evenement' }, el('h2', {}, E.evenement.titre), el('p', {}, E.evenement.texte)));
+    const coup = (titre, note, f, plus) => coups.push(el('button', Object.assign({ onclick: () => ouvrir(f) }, plus), el('span', {}, titre, el('small', {}, note))));
+    if (m) {
+      const riches = E.joueurs.filter((j) => !estMoi(j.nom) && j.pieces > 0), etoiles = E.joueurs.filter((j) => !estMoi(j.nom) && j.etoiles > 0);
+      if (m.vol_pieces_possible && riches.length) coup('Voler des pièces', pieces(E.prix.vol_pieces) + ' à qui tu veux', { nom: 'voler', quoi: 'pieces' });
+      m.objets.filter((o) => o.possible).forEach((o) => coup(o.titre, o.texte, o.cible ? { nom: 'cible', objet: o } : { nom: 'objets' }));
+      if (m.vol_etoile_possible && etoiles.length) coup('Voler une étoile', 'ça te coûte ' + pieces(E.prix.vol_etoile), { nom: 'voler', quoi: 'etoile' });
+      else if (E.vol_etoile_ouvert && etoiles.length) coup('Voler une étoile', m.disponible < E.prix.vol_etoile ? 'il te manque ' + pieces(E.prix.vol_etoile - m.disponible) : 'pas maintenant', null, { disabled: true });
+    }
+    // « pret » : rien à voler, ou déjà joué. Le serveur ne dit pas qui d'autre peut encore voler : l'écran non plus.
+    const actifs = !!m && !m.pret;
+    blocs.push(el('section', { class: 'feuille rose' }, el('h2', {}, 'Le moment des vols'),
+      el('p', {}, actifs ? 'C’est maintenant ou jamais : ensuite, place aux mises.' : 'Gare à tes pièces, les voleurs sont de sortie. Les mises ouvrent juste après.'),
+      actifs && coups.length ? el('div', { class: 'coups' }, coups) : null));
+    const vols = nouvelles(debutVols);
+    if (vols.length) blocs.push(el('h2', { class: 'sous-titre' }, 'Ça vient de tomber'), vols.map((t) => el('p', { class: 'nouvelles' }, t.texte)));
+    blocs.push(el('h2', { class: 'sous-titre' }, 'Qui a quoi'), lignesSoiree(E.joueurs));
+    return [barreHaut(), corps(blocs), bas(actifs ? el('button', { class: 'principal', onclick: () => agir('gs_pret', { oui: true }) }, 'Je ne vole pas') : el('p', {}, 'Les mises arrivent…'), reprendreMain())];
+  }
+
   // --- La pause : la mise, et les trois coups possibles ---
   const pas = () => (moi().mise_max > 20 ? 5 : moi().mise_max > 10 ? 2 : 1);
   function ecranPause() {
@@ -474,7 +506,8 @@
     if (E.evenement) blocs.push(el('section', { class: 'feuille rose evenement' }, el('h2', {}, E.evenement.titre), el('p', {}, E.evenement.texte)));
     const bloc = el('section', { class: 'feuille rouge' },
       el('div', { class: 'suivant' }, el('img', { src: image(j.jeu), alt: '' }),
-        el('div', {}, el('span', {}, 'Jeu ' + E.numero + ' sur ' + E.nb_jeux + (E.dernier ? ', il compte double' : '')), el('h2', {}, j.titre))));
+        el('div', {}, el('span', {}, 'Jeu ' + E.numero + ' sur ' + E.nb_jeux + (E.dernier ? ', le dernier' : '')), el('h2', {}, j.titre))));
+    if (E.dernier) bloc.append(el('p', { class: 'secret' }, 'Il compte double' + (E.etoile_dernier ? ', et le premier gagne une étoile !' : '.')));
     if (m) remplirMise(bloc, m, j);
     blocs.push(bloc);
     if (m) {
@@ -482,7 +515,7 @@
       blocs.push(el('div', { class: 'tuiles' },
         el('button', { class: 'bleu', disabled: !m.objets.length, onclick: () => ouvrir({ nom: 'objets' }) }, 'Objets', el('small', {}, m.objet_utilise ? 'utilisé' : m.objets.some((o) => o.jeu === j.jeu) ? 'un sert ici !' : m.objets.length ? m.objets.length + ' en poche' : 'poche vide')),
         el('button', { class: 'rose', onclick: () => ouvrir({ nom: 'defi' }) }, 'Défi', el('small', {}, m.defi ? 'contre ' + m.defi : pieces(E.prix.defi) + ' en jeu')),
-        el('button', { onclick: () => ouvrir({ nom: 'etoile' }) }, 'Étoile', el('small', {}, m.vol_etoile_possible ? 'à voler !' : E.prix.etoile + ' pièces'))));
+        el('button', { onclick: () => ouvrir({ nom: 'etoile' }) }, 'Étoile', el('small', {}, E.prix.etoile + ' pièces'))));
       if (contre.length) blocs.push(el('p', { class: 'nouvelles' }, contre.join(', ') + (contre.length > 1 ? ' te défient.' : ' te défie.')));
     }
     if (E.eau) blocs.push(el('p', { class: 'nouvelles' }, 'Pause verre d’eau pour tout le monde avant ce jeu.'));
@@ -548,7 +581,7 @@
     }
     // Un objet propre à un jeu dit où il sert, et quand ce jeu arrive.
     const usage = (o) => {
-      if (!o.jeu) return o.texte;
+      if (!o.jeu) return o.texte + (o.quand === 'vols' ? ' Se joue au moment des vols, avant les mises.' : '');
       const i = E.programme.findIndex((j) => j.jeu === o.jeu && j.etat === 'a_venir'), titre = (Soiree.JEUX[o.jeu] || {}).titre || o.jeu;
       return o.texte + (i < 0 ? ' Sert à ' + titre + ', qui n’est plus au programme.' : i === E.numero - 1 ? ' Garde-le : il se joue pendant ' + titre + ', le prochain jeu.' : ' Se joue pendant ' + titre + ', jeu ' + (i + 1) + '.');
     };
@@ -560,13 +593,14 @@
       return poser(f.objet.titre + ' : sur qui ?', f.objet.texte, (f.objet.soi ? E.joueurs : autres).map((j) => ligne(estMoi(j.nom) ? 'Moi' : j.nom, '', avoir(j), () => fermerPuis('gs_objet', { objet: f.objet.id, cible: j.nom }))));
     }
     if (f.nom === 'etoile') {
-      const riches = autres.filter((j) => j.etoiles > 0);
       const manque = E.prix.etoile - m.disponible;
-      return poser('Une étoile', 'Le plus d’étoiles gagne la soirée. Tu peux dépenser ' + pieces(m.disponible) + (m.mise ? ', en plus de ta mise.' : '.'),
-        ligne('Acheter une étoile', m.etoile_possible ? '' : manque > 0 ? 'il te manque ' + pieces(manque) : 'pas maintenant', pieces(E.prix.etoile), () => fermerPuis('gs_acheter_etoile'), { disabled: !m.etoile_possible }),
-        E.vol_etoile_ouvert || m.vol_etoile_possible
-          ? riches.map((j) => ligne('Voler celle de ' + j.nom, '', pieces(E.prix.vol_etoile), () => fermerPuis('gs_voler_etoile', { cible: j.nom }), { class: 'fort', disabled: !m.vol_etoile_possible }))
-          : el('p', {}, 'Voler une étoile n’est possible que pendant certaines pauses, pour ' + pieces(E.prix.vol_etoile) + '.'));
+      return poser('Une étoile', 'Le plus d’étoiles gagne la soirée, les pièces départagent. Tu peux dépenser ' + pieces(m.disponible) + (m.mise ? ', en plus de ta mise.' : '.'),
+        ligne('Acheter une étoile', m.etoile_possible ? '' : manque > 0 ? 'il te manque ' + pieces(manque) : 'pas maintenant', pieces(E.prix.etoile), () => fermerPuis('gs_acheter_etoile'), { disabled: !m.etoile_possible }));
+    }
+    if (f.nom === 'voler') {
+      const etoiles = f.quoi === 'etoile';
+      return poser(etoiles ? 'Voler une étoile à qui ?' : 'Voler des pièces à qui ?', etoiles ? 'Tu payes ' + pieces(E.prix.vol_etoile) + '.' : 'Tu lui prends ' + pieces(E.prix.vol_pieces) + ' au plus.',
+        autres.filter((j) => (etoiles ? j.etoiles : j.pieces) > 0).map((j) => ligne(j.nom, '', avoir(j), () => fermerPuis(etoiles ? 'gs_voler_etoile' : 'gs_voler_pieces', { cible: j.nom }))));
     }
     if (f.nom === 'jeu') {
       const n = E.joueurs.filter((j) => j.present).length, actuel = E.programme[f.place];
@@ -583,11 +617,11 @@
     const h = jeSuisHote();
     return poser('Réglages', 'Ton rythme, sans perdre de pièces :',
       CRANS.map(([id, nom]) => ligne(nom, '', '', () => agir('gs_cran', { cran: id }), { 'aria-pressed': id === m.cran ? 'true' : 'false' })),
-      h && E.phase === 'pause' && [el('p', { class: 'partie' }, 'Le niveau de toute la table :'),
-        E.reglages.niveaux.map((k) => ligne(NIVEAUX[k][0], NIVEAUX[k][1], '', () => agir('gs_niveau', { niveau: k }), { 'aria-pressed': k === E.niveau ? 'true' : 'false' })),
+      h && ['vols', 'pause'].includes(E.phase) && [E.phase === 'pause' && [el('p', { class: 'partie' }, 'Le niveau de toute la table :'),
+        E.reglages.niveaux.map((k) => ligne(NIVEAUX[k][0], NIVEAUX[k][1], '', () => agir('gs_niveau', { niveau: k }), { 'aria-pressed': k === E.niveau ? 'true' : 'false' }))],
         el('p', { class: 'partie' }, 'La pause :'),
         ligne(E.attente ? 'Relancer le chrono' : 'Arrêter le chrono', E.attente ? '' : 'le temps d’une vraie pause', '', () => fermerPuis('gs_attendre', { oui: !E.attente })),
-        ligne('Lancer le jeu maintenant', 'sans attendre les autres', '', () => fermerPuis('gs_lancer'))],
+        ligne(E.phase === 'vols' ? 'Passer aux mises' : 'Lancer le jeu maintenant', 'sans attendre les autres', '', () => fermerPuis('gs_lancer'))],
       h && E.phase === 'jeu' && ligne('Finir ce jeu', 'la manche en cours se termine, puis on classe', '', () => { consulter = false; feuille = null; agir('gs_finir_jeu'); afficher(); }),
       h && !['attente', 'final'].includes(E.phase) && ligne('Arrêter la soirée', '', '', () => ouvrir({ nom: 'arreter' }), { class: 'fort' }));
   }
@@ -611,8 +645,7 @@
         el('p', {}, gagne ? 'Tu gagnes la Grande Soirée !' : plusieurs ? 'gagnent la Grande Soirée !' : 'gagne la Grande Soirée !')),
       f.bonus.length ? el('h2', { class: 'sous-titre' }, 'Étoiles bonus') : null,
       f.bonus.map((b) => el('section', { class: 'feuille bleu bonus' }, etoile(), el('div', {}, el('h2', {}, liste(b.noms)), el('p', {}, b.titre + ' : ' + b.texte.charAt(0).toLowerCase() + b.texte.slice(1))))),
-      el('h2', { class: 'sous-titre' }, 'Classement final'), lignesSoiree(f.classement),
-      f.convertis.length ? el('p', { class: 'nouvelles' }, 'Pièces changées en étoiles à la fin : ' + f.convertis.map((c) => c.nom + ' ' + signe(c.etoiles)).join(', ') + '.') : null),
+      el('h2', { class: 'sous-titre' }, 'Classement final'), el('p', { class: 'nouvelles' }, 'Le plus d’étoiles d’abord, puis le plus de pièces.'), lignesSoiree(f.classement)),
     bas(el('button', { class: 'principal', onclick: () => {
       quitte = true;
       if (jeSuisHote()) agir('gs_fermer');
