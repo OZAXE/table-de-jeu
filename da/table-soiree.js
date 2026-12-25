@@ -158,6 +158,16 @@ const OBJETS = {
     a.position.set(-0.24, 0.46, 0.08); a.rotation.set(-0.3, -0.1, 0.18); b.position.set(0.27, 0.42, -0.1); b.rotation.set(-0.3, 0.1, -0.2);
     g.add(a, b);
   },
+  baratin(g) {
+    // Trois fioles de camelot : deux mensonges, et la vraie en or.
+    const liege = mat(0xc89258, { roughness: 0.9 }), blanc = mat(0xfbf3e2);
+    [[-0.3, 0x35b8a6, 0.95], [0, 0xffc02e, 1.25], [0.3, 0xe2483a, 0.95]].forEach(([x, c, e], k) => {
+      const f = new THREE.Group();
+      f.add(piece3d(tour([[0, 0], [0.15, 0], [0.17, 0.025], [0.17, 0.28], [0.14, 0.34], [0.068, 0.4], [0.062, 0.49], [0.08, 0.5], [0.08, 0.53], [0, 0.53]], 28), mat(c, { roughness: 0.18, emissive: c, emissiveIntensity: 0.2 })),
+        cylindre(0.056, 0.048, 0.1, liege, 0, 0.57, 0), piece3d(new THREE.CylinderGeometry(0.173, 0.173, 0.16, 24, 1, true, -0.8, 1.6), blanc, 0, 0.15, 0));
+      f.scale.setScalar(e); f.position.set(x, 0, k === 1 ? 0.12 : -0.08); g.add(f);
+    });
+  },
 };
 function objetDuJeu({ jeu, titre }) {
   const g = new THREE.Group();

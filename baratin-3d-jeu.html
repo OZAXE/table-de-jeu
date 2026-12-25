@@ -1,0 +1,930 @@
+<!doctype html>
+<html lang="fr" data-famille="potes">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
+<title>Le Baratin 3D</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" type="image/png" sizes="96x96" href="icons/onglet-96.png?v=4">
+<link rel="apple-touch-icon" href="icons/icon-180.png?v=4">
+<meta name="theme-color" content="#12142e">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="SHIELD">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=League+Gothic&family=Archivo+Narrow:wght@400;700&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrious/4.0.2/qrious.min.js"></script>
+<style>
+  html, body { margin: 0; padding: 0; overflow: hidden; height: 100%; background: #12142e; }
+  canvas { display: block; }
+
+  #overlay { position: fixed; inset: 0; pointer-events: none; font-family: 'Outfit', system-ui, sans-serif; }
+  #vignette { position: fixed; inset: 0; pointer-events: none; }
+
+  /* --- Liste des joueurs --- */
+  #joueurs { position: absolute; top: 18px; left: 18px; display: flex; flex-direction: column; gap: 6px; max-height: 70vh; overflow: hidden; }
+  .joueur {
+    display: flex; align-items: center; gap: 8px;
+    padding: 6px 12px; font-size: 16px; min-width: 190px;
+    transition: border-color 0.2s, color 0.2s;
+  }
+  .joueur.absent { opacity: 0.45; font-style: italic; }
+  .joueur .pastille { width: 12px; height: 12px; border-radius: 50%; flex: 0 0 auto; }
+  .joueur .nom { flex: 1 1 auto; }
+  .joueur .info { font-size: 13px; color: var(--texte-doux); white-space: nowrap; }
+
+  /* --- Bandeau du haut --- */
+  #bandeau { position: absolute; top: 18px; left: 50%; transform: translateX(-50%); text-align: center; max-width: 52vw; }
+  #message { font-size: 21px; }
+  #rappel { font-size: 15px; margin-top: 4px; }
+  #compteur {
+    display: inline-block; margin-top: 6px; padding: 4px 14px;
+    color: var(--texte); font-size: 14px;
+    background: var(--verre); border: 1px solid var(--bord); border-radius: 999px;
+    backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+  }
+  #compteur:empty { display: none; }
+  #compteur b { color: var(--accent); }
+  #compteur .chrono.urgent { color: #ff8a8a; font-weight: 700; }
+
+  /* --- Panneau du bas --- */
+  #panneau {
+    position: absolute; bottom: 24px; left: 50%; transform: translateX(-50%);
+    pointer-events: auto; padding: 14px 18px;
+    min-width: 320px; max-width: min(720px, 94vw); text-align: center;
+    max-height: 62vh; overflow-y: auto;
+  }
+  #panneau.cache { display: none; }
+  #panneau h2 { margin: 0 0 8px; font-size: 20px; }
+  #panneau p { margin: 0 0 10px; font-size: 16px; }
+  .rangee { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+
+  button {
+    pointer-events: auto; font-family: 'Outfit', system-ui, sans-serif;
+    font-weight: 700; font-size: 18px; padding: 11px 22px; cursor: pointer;
+  }
+  button.petit { font-size: 14px; padding: 7px 14px; }
+  button.gros { font-size: 22px; padding: 14px 30px; letter-spacing: 0.04em; }
+  button.choisi { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+  /* --- La question et les réponses --- */
+  .etape-ba { font-size: 14px; font-weight: 700; color: var(--texte-doux); margin: 0 0 6px; }
+  .question-ba { background: var(--papier); color: var(--noir); padding: 12px 14px 9px; margin: 0 0 10px; font: 400 29px/1.12 var(--police-titre); text-align: center; overflow-wrap: anywhere; }
+  .question-ba.courte { font-size: 23px; padding: 8px 12px 6px; }
+  .question-ba .trou { display: inline-block; min-width: 2.6em; border-bottom: 4px solid var(--c); line-height: 0.9; }
+  .question-ba .trou.plein { min-width: 0; padding: 0 0.1em; }
+  .saisie-ba { display: flex; gap: 8px; margin-bottom: 8px; }
+  #panneau input#mensonge { flex: 1 1 auto; min-width: 0; width: auto; margin: 0; font-size: 19px; text-align: left; }
+  .trouve-ba { background: #ffcf24; color: #241c18; padding: 9px 12px; margin: 0 0 10px; font-size: 16px; font-weight: 700; line-height: 1.35; }
+  .mien-ba { font-size: 18px; line-height: 1.35; color: var(--texte); margin: 4px 0 10px; overflow-wrap: anywhere; }
+  .mien-ba b { color: var(--c); }
+  .liste-ba { display: grid; gap: 6px; margin-bottom: 8px; }
+  #panneau .rep-ba { display: flex; align-items: center; gap: 10px; width: 100%; box-sizing: border-box; min-height: 48px; margin: 0; padding: 6px 12px; text-align: left; font-size: 18px; line-height: 1.2; }
+  .rep-ba .lettre { flex: 0 0 auto; width: 26px; font: 400 27px/1 var(--police-titre); color: var(--c); text-align: center; }
+  .rep-ba .texte { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+  .rep-ba .mot { flex: 0 0 auto; font-size: 13px; }
+  .rep-ba.barree .texte { text-decoration: line-through; }
+  #panneau button.rep-ba.choisi, #panneau button.rep-ba.choisi .lettre { background: var(--c); color: #241c18; }
+
+  /* --- La révélation --- */
+  .ligne-ba { display: flex; gap: 10px; background: #221e1c; padding: 8px 12px; text-align: left; border-left: 5px solid transparent; }
+  .ligne-ba .lettre { flex: 0 0 auto; width: 24px; font: 400 27px/1 var(--police-titre); color: var(--texte-doux); }
+  .ligne-ba .corps { flex: 1 1 auto; min-width: 0; font-size: 17px; line-height: 1.3; color: var(--texte); overflow-wrap: anywhere; }
+  .ligne-ba .qui { font-size: 14px; color: var(--texte-doux); }
+  .ligne-ba .qui b { color: var(--texte); }
+  .ligne-ba.piege { border-left-color: var(--c); }
+  .ligne-ba.vraie { background: #ffcf24; }
+  .ligne-ba.vraie .lettre, .ligne-ba.vraie .corps, .ligne-ba.vraie .qui, .ligne-ba.vraie .qui b { color: #241c18; }
+  .ligne-ba.neuve { animation: ba-ligne 0.3s ease-out; }
+  @keyframes ba-ligne { from { transform: translateX(26px); opacity: 0; } to { transform: none; opacity: 1; } }
+  .info-ba { font-size: 15px; line-height: 1.4; color: var(--texte-doux); margin: 0 0 8px; }
+  .verdict-ba { font: 400 30px/1.12 var(--police-titre); color: var(--c); margin: 4px 0 8px; }
+  .compte { font-size: 15px; color: var(--texte-doux); margin: 8px 0; }
+
+  /* --- Classement --- */
+  .bilan { margin: 6px auto 10px; border-collapse: collapse; font-size: 17px; width: 100%; max-width: 460px; }
+  .bilan td, .bilan th { padding: 5px 8px; color: var(--texte); text-align: left; border-bottom: 1px solid var(--bord); overflow-wrap: anywhere; }
+  .bilan th { font-size: 14px; color: var(--texte-doux); }
+  .bilan th.n, .bilan td.n { text-align: center; }
+  .bilan tr.moi td { font-weight: 700; color: var(--c); }
+  .titre-soiree { font-size: 17px; margin: 6px 0 10px; color: var(--texte); }
+
+  /* --- Réglages --- */
+  .reglage-titre { font-size: 13px; color: var(--texte-doux); margin: 8px 0 4px; }
+
+  input[type="text"] {
+    pointer-events: auto; font-family: 'Outfit', system-ui, sans-serif;
+    font-size: 18px; text-align: center; padding: 10px 14px; width: 210px; margin: 0 4px;
+  }
+  input#code-salon { width: 120px; letter-spacing: 6px; text-transform: uppercase; }
+  .code-salon { font-size: 38px; letter-spacing: 8px; margin: 2px 0 6px; }
+  .liste-attente { font-size: 17px; margin: 10px 0; line-height: 1.6; }
+  .qr { display: block; margin: 10px auto 4px; width: 168px; height: 168px; }
+  @media (max-width: 760px), (pointer: coarse) { .qr { width: 132px; height: 132px; } }
+
+  /* --- Règles --- */
+  #btn-regles { position: absolute; top: 18px; right: 18px; pointer-events: auto; font-size: 15px; padding: 8px 16px; cursor: pointer; }
+  #modale-regles {
+    position: fixed; inset: 0; z-index: 50; display: flex; align-items: flex-start; justify-content: center;
+    padding: 20px; overflow-y: auto; pointer-events: auto;
+  }
+  #modale-regles.cache { display: none; }
+  .modale { padding: 22px; max-width: 490px; width: 100%; margin: auto; line-height: 1.55; }
+  .modale h2 { font-size: 22px; margin: 0 0 12px; text-align: center; }
+  .modale h3 { font-size: 17px; margin: 16px 0 6px; }
+  .modale p { margin: 0 0 10px; font-size: 15px; }
+  .modale ul { margin: 0 0 10px 18px; font-size: 15px; padding: 0; }
+  .modale li { margin-bottom: 5px; }
+  .modale table { width: 100%; border-collapse: collapse; margin: 8px 0; font-size: 14px; }
+  .modale td { padding: 5px 7px; text-align: left; border-bottom: 1px solid var(--bord); vertical-align: top; }
+  .modale td:first-child { white-space: nowrap; color: var(--texte); }
+  .modale .accent { color: var(--accent); font-weight: 700; }
+
+  .cache { display: none !important; }
+  .note { font-size: 12px; margin-top: 10px; }
+  .alerte { font-size: 13px; color: #e0a05a; margin-top: 8px; }
+
+  /* ================= Téléphones ================= */
+  @media (max-width: 760px), (pointer: coarse) {
+    #joueurs { top: 88px; left: 8px; right: 8px; flex-direction: row; flex-wrap: wrap; gap: 4px; justify-content: center; }
+    .joueur { padding: 3px 9px; font-size: 13px; min-width: 0; gap: 5px; }
+    .joueur .info { font-size: 11px; }
+    #bandeau { top: 12px; left: 8px; transform: none; text-align: left; }
+    #overlay #bandeau { max-width: calc(100vw - 175px); }   /* la place de « Changer de jeu », même avec une police plus large */
+    #message { font-size: 17px; }
+    #rappel { font-size: 12px; }
+    #compteur { font-size: 11px; padding: 2px 9px; margin-top: 3px; white-space: nowrap; }
+    #btn-regles { top: 10px; right: 10px; font-size: 13px; padding: 6px 12px; }
+    #panneau {
+      bottom: 0; left: 0; right: 0; transform: none; width: 100%; max-width: none; min-width: 0; box-sizing: border-box;
+      padding: 10px 10px calc(10px + env(safe-area-inset-bottom, 0px)); max-height: 62vh;
+    }
+    #panneau h2 { font-size: 17px; margin-bottom: 6px; }
+    #panneau p { font-size: 14px; margin-bottom: 8px; }
+    button { font-size: 15px; padding: 9px 14px; }
+    button.gros { font-size: 19px; padding: 12px 24px; }
+    .rangee { gap: 7px; }
+    input[type="text"] { width: 160px; font-size: 16px; }
+    input#code-salon { width: 104px; }
+    .code-salon { font-size: 30px; letter-spacing: 6px; }
+    .modale { padding: 16px; }
+    .modale h2 { font-size: 19px; }
+    .modale p, .modale ul { font-size: 14px; }
+  }
+  @media (max-height: 460px) {
+    #joueurs { top: 80px; }
+    #panneau { max-height: 78vh; padding: 8px 10px; }
+  }
+  /* Téléphone couché : le panneau prend la droite, le bandeau se centre dans la place qui reste, les joueurs dessous. */
+  @media (max-height: 460px) and (orientation: landscape) { #bandeau { left: 28vw; } #joueurs { top: 112px; } }
+
+  /* Grande annonce pour toute la table (manche, fin du tour) */
+  .annonce-ba { position: fixed; left: calc(var(--zone-gauche, 0px) + 8px); right: calc(var(--zone-droite, 0px) + 8px); top: calc(var(--haut-libre, 14vh) + 6px); z-index: 60; text-align: center; pointer-events: none; }
+  .annonce-ba .gros { font: 900 clamp(30px, 10vmin, 78px)/1.05 'Outfit', system-ui, sans-serif; letter-spacing: 0.02em; color: var(--c);
+    text-shadow: 0 0 26px var(--c), 0 6px 22px rgba(0, 0, 0, 0.85); animation: ba-pop 0.45s cubic-bezier(.2, 1.6, .4, 1) both; }
+  .annonce-ba .petit { display: inline-block; margin-top: 12px; padding: 7px 16px; border-radius: 999px; background: rgba(0, 0, 0, 0.6);
+    border: 1px solid var(--c); color: #fff; font: 700 clamp(16px, 5vw, 22px)/1.25 'Outfit', system-ui, sans-serif; animation: ba-monte 0.4s 0.15s both; }
+  .annonce-ba.sort { animation: ba-sort 0.35s ease-in forwards; }
+  @keyframes ba-pop { from { opacity: 0; transform: scale(2.2) rotate(-6deg); } to { opacity: 1; transform: none; } }
+  @keyframes ba-monte { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+  @keyframes ba-sort { to { opacity: 0; transform: translateY(-16px) scale(0.92); } }
+  @media (prefers-reduced-motion: reduce) { .annonce-ba .gros, .annonce-ba .petit { animation: none; } }
+</style>
+<!-- Direction artistique commune ; le décor (le stand du camelot) est dans da/themes/foire.js. -->
+<link rel="stylesheet" href="da/bar-moderne.css">
+<link rel="stylesheet" href="da/affiche.css">
+<link rel="stylesheet" href="da/mise-en-page.css">
+</head>
+<body>
+
+<div id="overlay">
+  <button id="btn-regles">Règles &#9432;</button>
+  <div id="joueurs"></div>
+  <div id="bandeau">
+    <div id="message">Le Baratin</div>
+    <div id="rappel"></div>
+    <div id="compteur"></div>
+  </div>
+  <div id="panneau"></div>
+</div>
+<div id="vignette"></div>
+
+<div id="modale-regles" class="cache">
+  <div class="modale">
+    <h2>Règles du Baratin</h2>
+    <p>Une phrase <span class="accent">vraie</span> et absurde s'affiche, avec un trou. Chacun invente en secret de quoi le boucher. Puis toutes les réponses sont mélangées avec la vraie : à toi de la trouver, sans tomber dans les mensonges des autres.</p>
+
+    <h3>Écrire son mensonge</h3>
+    <ul>
+      <li>Il doit être <span class="accent">crédible</span> : court, sérieux, dans le ton de la phrase.</li>
+      <li>Tu peux le changer deux fois, tant que tout le monde n'a pas fini.</li>
+      <li>Tu as écrit la vraie réponse sans le savoir ? Ton téléphone te le dit, à toi seul : <span class="accent">3 points</span>, et tu inventes un mensonge pour piéger les autres.</li>
+      <li>Deux joueurs ont le même mensonge : il n'apparaît qu'une fois, et rapporte aux deux.</li>
+      <li>À peu de joueurs, la maison ajoute ses propres mensonges.</li>
+    </ul>
+
+    <h3>Les points</h3>
+    <table>
+      <tr><td>Vraie réponse</td><td>2 points si tu la trouves.</td></tr>
+      <tr><td>Mensonge</td><td>1 point par joueur que tu as piégé.</td></tr>
+    </table>
+
+    <h3>Les gorgées</h3>
+    <ul>
+      <li>Tu crois un mensonge : 1 gorgée.</li>
+      <li>Tu n'as rien écrit ou pas voté : 1 gorgée.</li>
+      <li>Celui qui piège le plus de monde, au moins 2 joueurs, distribue 2 gorgées.</li>
+      <li>À la fin, le dernier boit 2 gorgées.</li>
+    </ul>
+    <p>De 3 à 12 joueurs. Un retardataire joue dès la question en cours, avec les points du dernier.</p>
+    <div class="rangee"><button id="btn-son" class="sombre petit"></button></div>
+
+    <div id="bloc-qr-regles" class="cache">
+      <h3>Inviter quelqu'un</h3>
+      <p>Salon <span class="accent" id="qr-code-salon">----</span> : fais scanner ce code, le prénom suffira.</p>
+      <canvas id="qr-regles" class="qr"></canvas>
+      <div id="qr-note-regles" class="note"></div>
+      <div class="rangee" style="margin-top:8px;">
+        <button id="copier-lien-regles" class="sombre">Copier le lien</button>
+      </div>
+    </div>
+
+    <div class="rangee" style="margin-top:14px;">
+      <button id="fermer-regles">Fermer</button>
+      <button id="quitter-table" class="sombre cache">Quitter la table</button>
+      <button id="menu-jeux" class="sombre">🎲 Tous les jeux</button>
+    </div>
+    <p class="note" style="text-align:center;">À consommer avec modération.</p>
+  </div>
+</div>
+
+<script src="commun/soiree.js"></script>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.min.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+} }
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { lisser as lisserScene } from './da/bar-moderne.js';
+import { modeLeger, optionsRendu, reglerRendu, surveillerFluidite } from './da/qualite.js';
+import { eclairer, pion, prenom as dessinerPrenom } from './da/patte.js';
+import { EN_FETE, animerFetes, cadeaux, guirlande, sapin } from './da/fetes3d.js';
+import { suivreZoneLibre } from './da/cadrage.js';
+import { creerSalon } from './commun/salon.js';
+import { dosesDe, gorgees, reglesDoses } from './commun/doses.js';
+import { blocDistribution, texteDistribution } from './commun/distribuer.js';
+import { FOND, ETAL, ESTRADE, preparerAmbianceFoire, creerDecorFoire } from './da/themes/foire.js';
+
+// Version légère (interrupteur de l'accueil) : même scène, moins de détails.
+const LEGER = modeLeger();
+
+const elModaleRegles = document.getElementById('modale-regles');
+document.getElementById('btn-regles').addEventListener('click', () => {
+  salon.majQR();
+  document.getElementById('quitter-table').classList.toggle('cache', !enPartie);
+  elModaleRegles.classList.remove('cache');
+});
+document.getElementById('fermer-regles').addEventListener('click', () => elModaleRegles.classList.add('cache'));
+document.getElementById('menu-jeux').addEventListener('click', () => { location.href = 'index.html'; });
+elModaleRegles.addEventListener('click', e => { if (e.target === elModaleRegles) elModaleRegles.classList.add('cache'); });
+document.getElementById('quitter-table').addEventListener('click', () => salon.quitter());
+
+// =====================================================================
+// CONSTANTES
+// =====================================================================
+const COULEURS = [0x2f7fe0, 0xe2483a, 0x2fae5c, 0xa45ce0, 0xf0b81e, 0x18b3b8, 0xf47c20, 0xee5fa2, 0x9a6238, 0xa5d13a, 0x74879a, 0xf3e3c0];
+const QUESTIONS = [5, 7, 10];
+const CATEGORIES = { animaux: 'Drôles de bêtes', histoire: 'Ça s’est passé', science: 'Des savants très sérieux', bar: 'Au comptoir', mots: 'Drôles de mots', monde: 'Records et concours', ecran: 'Films et marques' };
+const LONGUEUR = 60;         // baratin_questions.py, BA_REPONSE_MAX
+const URGENT = 10;           // dernières secondes : le chrono rougit
+
+// =====================================================================
+// SCÈNE / CAMÉRA / RENDU
+// =====================================================================
+const scene = new THREE.Scene();
+scene.fog = new THREE.FogExp2(FOND, 0.03);
+
+// Le stand et le public tiennent dans la zone libre de l'écran (da/cadrage.js).
+const POINTS = [[-2.0, 0, 1.15], [2.0, 0, 1.15], [-2.25, 2.5, -0.16], [2.25, 2.5, -0.16], [0, 3.3, -0.42]];
+const CAM_CIBLE = new THREE.Vector3(0, 1.3, -0.4);
+const CAM_POS = new THREE.Vector3(0, 3, 6);
+const camera = new THREE.PerspectiveCamera(46, window.innerWidth / window.innerHeight, 0.1, 40);
+const zone = suivreZoneLibre(cadrer);
+function cadrer() {
+  const vHalf = THREE.MathUtils.degToRad(camera.fov) / 2;
+  const hHalf = Math.atan(Math.tan(vHalf) * camera.aspect);
+  const d = Math.max(2.35 / (Math.tan(hHalf) * zone.c.fracL), 2.05 / (Math.tan(vHalf) * zone.c.fracH), 4) * zone.c.zoom;
+  CAM_POS.copy(CAM_CIBLE).addScaledVector(zone.direction(0.2, 0.4), d);
+  scene.fog.density = Math.min(0.03, 0.25 / d);
+}
+cadrer();
+camera.position.copy(CAM_POS);
+camera.lookAt(CAM_CIBLE);
+
+const renderer = new THREE.WebGLRenderer(optionsRendu());
+renderer.setSize(window.innerWidth, window.innerHeight);
+reglerRendu(renderer);
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.2;
+document.body.appendChild(renderer.domElement);
+
+function redimensionner() {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  zone.recalculer();
+  cadrer();
+}
+window.addEventListener('resize', redimensionner);
+window.addEventListener('orientationchange', redimensionner);
+
+preparerAmbianceFoire(renderer, scene, { leger: LEGER });
+eclairer(scene, { echelle: 2, chaud: 0xffe2b8, ambiance: 0x8f9ae0, rebond: 0x7a4a3a, force: 0.8, fond: 1.15, leger: LEGER });
+const decor = creerDecorFoire(scene, { leger: LEGER });
+
+// Pendant les fêtes : guirlande le long de l'étal, sapin et cadeaux à côté du stand.
+if (EN_FETE) {
+  const feston = Array.from({ length: 37 }, (_, k) => new THREE.Vector3(-ETAL.demi + k / 36 * ETAL.demi * 2, ETAL.y - 0.1 - 0.12 * Math.abs(Math.sin(k / 6 * Math.PI)), ETAL.z + 0.42));
+  scene.add(guirlande(feston, { epaisseur: 0.045, ecart: 0.26, leger: LEGER }));
+  const arbre = sapin({ leger: LEGER }); arbre.position.set(-3.35, 0, -2.0); scene.add(arbre);
+  const paquets = cadeaux(); paquets.position.set(3.1, 0, -0.5); scene.add(paquets);
+}
+
+// =====================================================================
+// LES JOUEURS : un pion chacun, en public devant l'étal. Le meilleur
+// menteur de la question monte sur la caisse du camelot.
+// =====================================================================
+const pions = [];       // { groupe, corps, cible, taille, saut }
+const etiquette = (() => {
+  const c = document.createElement('canvas'); c.width = 512; c.height = 128;
+  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false, fog: false, toneMapped: false }));
+  s.renderOrder = 10; s.scale.set(1.5, 0.375, 1); s.visible = false;
+  s.position.set(0, ESTRADE.y + 1.62, ESTRADE.z);
+  scene.add(s);
+  return s;
+})();
+function ecrireEtiquette(texte, couleur) {
+  const cle = texte + couleur;
+  if (etiquette.userData.cle === cle) return;
+  etiquette.userData.cle = cle;
+  dessinerPrenom(etiquette.material.map.image.getContext('2d'), texte, { couleur });
+  etiquette.material.map.needsUpdate = true;
+}
+function creerPions(n) {
+  while (pions.length > n) scene.remove(pions.pop().groupe);
+  while (pions.length < n) {
+    const groupe = new THREE.Group(), corps = pion(COULEURS[pions.length % COULEURS.length]);
+    groupe.add(corps);
+    lisserScene(groupe);
+    groupe.position.set(0, 0, 1);
+    scene.add(groupe);
+    pions.push({ groupe, corps, cible: groupe.position.clone(), taille: 1, saut: 0 });
+  }
+}
+// Le public, de part et d'autre : le milieu reste libre pour voir les fioles.
+function placerPions(n, roi = null, partis = []) {
+  creerPions(n);
+  const public_ = Array.from({ length: n }, (_, i) => i).filter(i => i !== roi);
+  [0, 1].forEach((cote) => {
+    const rangee_ = public_.filter((_, k) => k % 2 === cote);
+    rangee_.forEach((i, k) => {
+      const rang = k % 2, colonne = Math.floor(k / 2), x = 1.82 - colonne * 0.5 - rang * 0.25;
+      pions[i].cible.set(cote ? x : -x, 0, 0.35 + rang * 0.5);
+      pions[i].taille = (n > 8 ? 1 : 1.2) * (partis[i] ? 0.8 : 1);
+    });
+  });
+  if (roi !== null) { pions[roi].cible.set(0, ESTRADE.y, ESTRADE.z); pions[roi].taille = 2.1; }
+}
+function couronner(etat, roi) {
+  placerPions(etat.joueurs.length, roi, etat.partis);
+  etiquette.visible = roi !== null;
+  if (roi !== null) ecrireEtiquette('🗣️ ' + etat.joueurs[roi], couleurCss(roi));
+}
+
+// =====================================================================
+// SON, VIBREUR, ÉCRAN ALLUMÉ
+// =====================================================================
+let son = null, sonActif = true;
+try { sonActif = localStorage.getItem('baratin.son') !== '0'; } catch (e) { /* tant pis */ }
+// Un navigateur ne laisse sortir un son qu'après un premier appui sur la page.
+document.addEventListener('pointerdown', () => {
+  try {
+    if (!son) son = new (window.AudioContext || window.webkitAudioContext)();
+    if (son.state !== 'running') son.resume().catch(() => {});
+  } catch (e) { /* pas de son */ }
+});
+function note(frequence, duree, quand = 0, volume = 0.18, forme = 'sine') {
+  if (!sonActif || !son || son.state !== 'running') return;
+  const o = son.createOscillator(), g = son.createGain(), t = son.currentTime + quand;
+  o.type = forme; o.frequency.value = frequence;
+  g.gain.setValueAtTime(volume, t); g.gain.exponentialRampToValueAtTime(0.001, t + duree);
+  o.connect(g).connect(son.destination);
+  o.start(t); o.stop(t + duree);
+}
+const sonPiege = () => { note(330, 0.12, 0, 0.14, 'triangle'); note(220, 0.25, 0.1, 0.16, 'triangle'); };
+const sonVrai = () => { note(660, 0.12); note(880, 0.12, 0.1); note(1320, 0.35, 0.2); };
+const sonAppel = () => { note(660, 0.1); note(990, 0.2, 0.09); };
+function vibrer(motif) { try { if (navigator.vibrate) navigator.vibrate(motif); } catch (e) { /* pas de vibreur */ } }
+const btnSon = document.getElementById('btn-son');
+function majBoutonSon() { btnSon.textContent = sonActif ? '🔔 Sons : oui' : '🔕 Sons : non'; }
+btnSon.addEventListener('click', () => {
+  sonActif = !sonActif;
+  try { localStorage.setItem('baratin.son', sonActif ? '1' : '0'); } catch (e) { /* tant pis */ }
+  majBoutonSon();
+  if (sonActif) sonAppel();
+});
+majBoutonSon();
+
+// Grande annonce HTML, la même pour tous.
+let annonce = null, minuteurAnnonce = null;
+function annoncer(gros, petit, couleur, duree) {
+  if (annonce) annonce.remove();
+  clearTimeout(minuteurAnnonce);
+  const a = annonce = document.createElement('div');
+  a.className = 'annonce-ba';
+  a.style.setProperty('--c', couleur);
+  a.appendChild(element('div', 'gros', gros));
+  if (petit) a.appendChild(element('div', 'petit', petit));
+  document.body.appendChild(a);
+  minuteurAnnonce = setTimeout(() => { a.classList.add('sort'); setTimeout(() => a.remove(), 350); }, duree * 1000);
+}
+
+// =====================================================================
+// CLIENT : messages du serveur
+// =====================================================================
+let MOI = 0;
+const elMessage = document.getElementById('message');
+const elRappel = document.getElementById('rappel');
+const elCompteur = document.getElementById('compteur');
+const elPanneau = document.getElementById('panneau');
+const elJoueurs = document.getElementById('joueurs');
+
+let etatCourant = null;
+let moi = null;               // ma partie secrète : mensonge, vote, vraie réponse si je l'ai écrite
+let echeanceLocale = null;
+let clePanneau = '';
+let brouillon = '';           // ce que je tape : survit à un panneau reconstruit
+let corrige = false;          // je réécris un mensonge déjà envoyé
+let reglage = { manches: 7, categories: [] };      // aucune catégorie choisie : toutes
+let montrees = 0, minuteurRevelation = null, choixDon = [];
+
+function element(balise, classe, texte) {
+  const e = document.createElement(balise);
+  if (classe) e.className = classe;
+  if (texte !== undefined) e.textContent = texte;
+  return e;
+}
+const pluriel = (n, mot) => n + ' ' + mot + (n > 1 ? 's' : '');
+const couleurCss = (i) => '#' + COULEURS[i % COULEURS.length].toString(16).padStart(6, '0');
+const assis = (etat) => MOI < etat.joueurs.length;
+
+function clientRecevoir(msg) {
+  switch (msg.type) {
+    case 'ton_index':
+      MOI = msg.index;
+      salon.garderPlace(msg);
+      if (!enPartie) salon.panneauAttente();
+      break;
+    case 'joueur_rejoint':
+      salon.joueurs = msg.joueurs;
+      if (enPartie) elRappel.textContent = msg.nom + (msg.retour ? ' est revenu.' : ' rejoint la partie.');
+      else salon.panneauAttente();
+      break;
+    case 'joueur_parti':
+      salon.joueurs = msg.joueurs;
+      if (enPartie) elRappel.textContent = msg.nom + ' a quitté la table.';
+      else salon.panneauAttente();
+      break;
+    case 'ba_demarree':
+      enPartie = true;
+      etatCourant = moi = null;
+      brouillon = clePanneau = '';
+      corrige = false;
+      break;
+    case 'ba_moi':
+      MOI = msg.index;
+      if (!moi || moi.manche !== msg.manche || moi.mensonge !== msg.mensonge) { corrige = false; if (!msg.trouve || msg.mensonge) brouillon = ''; }
+      if (msg.trouve && !(moi && moi.manche === msg.manche && moi.trouve)) { brouillon = ''; if (msg.phase === 'ecriture') { sonVrai(); vibrer([80, 60, 80]); } }
+      moi = msg;
+      if (etatCourant) rafraichirPanneau();
+      break;
+    case 'ba_etat':
+      appliquerEtat(msg);
+      break;
+    case 'erreur':
+      elRappel.textContent = msg.message;
+      if (enPartie && etatCourant) rafraichirPanneau(true);
+      break;
+  }
+}
+
+// Ma partie secrète, si elle parle bien de la question affichée.
+const mienne = (etat) => (moi && moi.manche === etat.manche && assis(etat) ? moi : null);
+
+function appliquerEtat(etat) {
+  const avant = etatCourant;
+  enPartie = true;
+  etatCourant = etat;
+  reglesDoses('baratin', etat);
+  // Rejouer reprend les réglages de la partie finie, même sur une page rechargée.
+  if (!avant && etat.phase !== 'ecriture' && QUESTIONS.includes(etat.nb_manches)) reglage.manches = etat.nb_manches;
+  echeanceLocale = etat.delai === null || etat.delai === undefined ? null : Date.now() + etat.delai * 1000;
+
+  const nouvellePhase = !avant || avant.phase !== etat.phase || avant.manche !== etat.manche;
+  if (nouvellePhase) {
+    clearInterval(minuteurRevelation);
+    if (etat.phase === 'ecriture') { brouillon = ''; corrige = false; }
+    decor.poser(etat.phase === 'vote' ? etat.reponses.length : etat.phase === 'revelation' ? etat.resultat.reponses.length : 0);
+    couronner(etat, null);
+    if (etat.phase === 'revelation') lancerRevelation(etat, !avant);
+    if (etat.phase === 'fin') { couronner(etat, etat.final.gagnants[0]); pions.forEach((p, i) => { if (etat.final.gagnants.includes(i)) p.saut = 1; }); }
+    if (avant && etat.phase === 'ecriture') annoncer('Question ' + etat.manche, etat.manche === etat.nb_manches ? 'La dernière !' : 'sur ' + etat.nb_manches, '#ff9fc6', 1.6);
+    if (avant && etat.phase === 'vote') { sonAppel(); vibrer(100); }
+  } else {
+    if (avant.joueurs.length !== etat.joueurs.length || avant.partis.join() !== etat.partis.join()) couronner(etat, etat.phase === 'revelation' && toutMontre(etat) ? etat.resultat.roi : etat.phase === 'fin' ? etat.final.gagnants[0] : null);
+    // Un pion saute quand son joueur a répondu.
+    if (etat.phase !== 'revelation') etat.fait.forEach((f, i) => { if (f && !avant.fait[i] && pions[i]) pions[i].saut = 1; });
+  }
+  majBandeau(etat);
+  majScores(etat);
+  rafraichirPanneau(nouvellePhase);
+  majChrono();
+}
+
+// =====================================================================
+// LA RÉVÉLATION : les mensonges un par un, du plus boudé au plus réussi,
+// puis la vraie réponse. Chaque téléphone la joue de son côté.
+// =====================================================================
+function ordreRevelation(etat) {
+  const r = etat.resultat.reponses;
+  return r.map((_, k) => k).sort((a, b) => r[a].vraie - r[b].vraie || r[a].votes.length - r[b].votes.length || a - b);
+}
+const toutMontre = (etat) => montrees >= etat.resultat.reponses.length;
+function lancerRevelation(etat, dUnCoup) {
+  montrees = 0;
+  choixDon = [];
+  if (dUnCoup) { while (!toutMontre(etat)) montrer(etat, true); return; }
+  let attente = 1;            // en pas de 0,5 s : un mensonge qui a piégé reste plus longtemps à l'écran
+  minuteurRevelation = setInterval(() => {
+    if (etatCourant.phase !== 'revelation') { clearInterval(minuteurRevelation); return; }
+    if (--attente > 0) return;
+    const k = montrer(etatCourant, false);
+    if (toutMontre(etatCourant)) clearInterval(minuteurRevelation);
+    attente = etatCourant.resultat.reponses[k].votes.length ? 4 : 2;
+    rafraichirPanneau();
+    majScores(etatCourant);
+  }, 500);
+}
+function montrer(etat, muet) {
+  const k = ordreRevelation(etat)[montrees++], r = etat.resultat.reponses[k];
+  if (r.vraie) decor.illuminer(k); else decor.tomber(k);
+  if (toutMontre(etat)) couronner(etat, etat.resultat.roi);
+  if (muet) return k;
+  if (r.vraie) { sonVrai(); [...r.votes, ...etat.resultat.ecrite_par].forEach(i => { if (pions[i]) pions[i].saut = 1; }); }
+  else if (r.votes.length) { sonPiege(); if (r.votes.includes(MOI) && assis(etat)) vibrer(200); }
+  return k;
+}
+function passerRevelation() {
+  clearInterval(minuteurRevelation);
+  while (!toutMontre(etatCourant)) montrer(etatCourant, true);
+  majScores(etatCourant);
+  rafraichirPanneau();
+}
+
+// =====================================================================
+// BANDEAU, SCORES, CHRONO
+// =====================================================================
+const cachee = (etat) => etat.phase === 'revelation' && !toutMontre(etat);
+function majBandeau(etat) {
+  elMessage.textContent = etat.phase === 'fin' ? 'Fin de la partie' : 'Question ' + etat.manche + ' sur ' + etat.nb_manches;
+  // Le message du serveur dit déjà qui a trouvé : il attend la fin de la révélation.
+  elRappel.textContent = cachee(etat) ? 'Qui a menti ?' : etat.message || '';
+}
+function majScores(etat) {
+  if (etat.phase === 'revelation') majBandeau(etat);
+  elJoueurs.textContent = '';
+  const caches = cachee(etat) ? etat.resultat.points : null;
+  etat.joueurs.forEach((nom, i) => {
+    const attendu = etat.phase === 'ecriture' || etat.phase === 'vote';
+    const d = element('div', 'joueur' + (attendu && !etat.fait[i] && !etat.partis[i] ? ' actif' : '') + (etat.partis[i] ? ' absent' : ''));
+    const p = element('span', 'pastille');
+    p.style.background = couleurCss(i);
+    const points = etat.points[i] - (caches ? caches[i] : 0);
+    d.append(p, element('span', 'nom', nom + (i === MOI ? ' (toi)' : '')),
+      element('span', 'info', (attendu && etat.fait[i] ? '✓ ' : '') + pluriel(points, 'pt')));
+    elJoueurs.appendChild(d);
+  });
+}
+function majChrono() {
+  const etat = etatCourant;
+  if (!etat || !enPartie || etat.phase === 'fin' || !echeanceLocale) { elCompteur.textContent = ''; return; }
+  const s = Math.max(0, Math.ceil((echeanceLocale - Date.now()) / 1000));
+  elCompteur.textContent = '';
+  const c = element('span', 'chrono' + (s <= URGENT && etat.phase !== 'revelation' ? ' urgent' : ''), '⏱ ' + s + ' s');
+  elCompteur.appendChild(c);
+}
+setInterval(majChrono, 200);
+
+// =====================================================================
+// PANNEAUX
+// =====================================================================
+function cacherPanneau() { elPanneau.className = 'cache'; elPanneau.innerHTML = ''; clePanneau = ''; }
+function bouton(texte, classe, onClick) {
+  const b = element('button', classe || '', texte);
+  b.addEventListener('click', onClick);
+  return b;
+}
+function boutonMenuJeux() { return bouton('🎲 Tous les jeux', 'sombre', () => { location.href = 'index.html'; }); }
+function ouvrirPanneau(titre) {
+  elPanneau.className = '';
+  elPanneau.innerHTML = '';
+  if (titre) elPanneau.appendChild(element('h2', '', titre));
+  return elPanneau;
+}
+function aide(texte) { return element('p', 'aide', texte); }
+function rangee(...boutons) { const r = element('div', 'rangee'); r.append(...boutons); return r; }
+// Gèle le panneau le temps que l'état suivant arrive ; rendu après 3 s si le message s'est perdu.
+function agir(msg) {
+  elPanneau.querySelectorAll('button').forEach(b => { b.disabled = true; });
+  salon.envoyer(msg);
+  const cle = clePanneau;
+  setTimeout(() => { if (cle === clePanneau) rafraichirPanneau(true); }, 3000);
+}
+
+// Reconstruit seulement quand il change de forme : celui qui tape son mensonge
+// garde son clavier et son texte pendant que les autres répondent.
+function rafraichirPanneau(forcer) {
+  if (!enPartie || !etatCourant) return;
+  const etat = etatCourant, m = mienne(etat), d = etat.resultat && etat.resultat.distribution;
+  const cle = [etat.phase, etat.manche, MOI, m ? [m.mensonge, m.trouve, m.envois, m.vote, m.mienne, m.barrees].join('/') : '', corrige,
+    etat.phase === 'revelation' ? [montrees, etat.fait[MOI], d && d.pour].join('/') : '',
+    etat.phase === 'fin' ? joueursProchainePartie(etat) + '/' + JSON.stringify(reglage) : '', etat.joueurs.length].join('|');
+  if (!forcer && cle === clePanneau) { majLeger(etat); return; }
+  const memePhase = clePanneau.startsWith(etat.phase + '|' + etat.manche + '|');
+  const saisie = document.activeElement && document.activeElement.id === 'mensonge';
+  clePanneau = cle;
+  const defile = elPanneau.scrollTop;
+  ({ ecriture: panneauEcriture, vote: panneauVote, revelation: panneauRevelation, fin: panneauFin })[etat.phase](etat, m);
+  elPanneau.scrollTop = memePhase ? defile : 0;
+  if (etat.phase === 'revelation' && montrees) {      // la dernière réponse révélée reste en vue
+    if (toutMontre(etat)) { if (memePhase && !defile) elPanneau.scrollTop = 0; } else elPanneau.scrollTop = elPanneau.scrollHeight;
+  }
+  const champ = document.getElementById('mensonge');
+  if (saisie && memePhase && champ) champ.focus();
+  majLeger(etat);
+}
+function majLeger(etat) {
+  const c = elPanneau.querySelector('.compte');
+  if (!c) return;
+  const pr = etat.joueurs.map((_, i) => i).filter(i => !etat.partis[i]), n = pr.filter(i => etat.fait[i]).length;
+  c.textContent = n + ' / ' + pr.length + ({ ecriture: ' ont fini d’écrire', vote: ' ont voté', revelation: ' prêts pour la suite' })[etat.phase];
+}
+
+// La phrase, son trou vide ou rempli par la vraie réponse.
+function carteQuestion(etat, { courte = false, reponse = null } = {}) {
+  const d = element('div', 'question-ba' + (courte ? ' courte' : '')), [debut, ...fin] = etat.question.texte.split('...');
+  d.append(document.createTextNode(debut), element('span', 'trou' + (reponse ? ' plein' : ''), reponse || '\u00a0'), document.createTextNode(fin.join('...')));
+  return d;
+}
+
+// --- Écrire son mensonge ---
+function panneauEcriture(etat, m) {
+  const p = ouvrirPanneau('');
+  p.appendChild(element('div', 'etape-ba', etat.question.nom_categorie));
+  p.appendChild(carteQuestion(etat));
+  if (!assis(etat)) { p.append(aide('Tu regardes la partie : chacun invente son mensonge.'), element('div', 'compte')); return; }
+  if (m && m.trouve) p.appendChild(element('div', 'trouve-ba', '🎯 « ' + m.trouve + ' », c’est la vraie réponse ! ' + (m.mensonge ? 'Tes 3 points sont gardés.' : '3 points pour toi. Garde le secret, et invente un mensonge pour piéger les autres.')));
+  if (m && m.mensonge && !corrige) {
+    const d = element('div', 'mien-ba');
+    d.append('Ton mensonge : ', element('b', '', '« ' + m.mensonge + ' »'));
+    p.appendChild(d);
+    if (m.envois > 0 || m.trouve) p.appendChild(rangee(bouton('Changer', 'sombre petit', () => {
+      corrige = true; brouillon = m.mensonge; rafraichirPanneau();
+      const c = document.getElementById('mensonge'); if (c) c.focus();
+    })));
+    p.appendChild(element('div', 'compte'));
+    return;
+  }
+  const f = element('form', 'saisie-ba'), champ = element('input');
+  champ.type = 'text'; champ.id = 'mensonge'; champ.maxLength = LONGUEUR; champ.autocomplete = 'off'; champ.enterKeyHint = 'send';
+  champ.placeholder = 'Ton mensonge'; champ.value = brouillon;
+  champ.setAttribute('aria-label', 'Ton mensonge');
+  const envoyer = bouton('Envoyer', '', () => {});
+  envoyer.type = 'submit';
+  const maj = () => { envoyer.disabled = !champ.value.trim(); };
+  champ.addEventListener('input', () => { brouillon = champ.value; maj(); });
+  f.addEventListener('submit', (e) => {
+    e.preventDefault();
+    if (envoyer.disabled) return;
+    if (corrige && champ.value.trim() === (m && m.mensonge)) { corrige = false; brouillon = ''; rafraichirPanneau(); return; }
+    agir({ type: 'ba_ecrire', manche: etat.manche, texte: champ.value });
+  });
+  maj();
+  f.append(champ, envoyer);
+  p.appendChild(f);
+  if (!(m && m.trouve)) p.appendChild(aide('Bouche le trou avec un mensonge crédible : 1 point par joueur piégé.'));
+  p.appendChild(element('div', 'compte'));
+}
+
+// --- Trouver la vraie ---
+const lettre = (k) => String.fromCharCode(65 + k);
+function panneauVote(etat, m) {
+  const p = ouvrirPanneau('');
+  p.appendChild(element('div', 'etape-ba', m && m.trouve ? 'Tu connais la vérité : regarde-les chercher' : assis(etat) ? 'Où est la vraie réponse ?' : 'Tu regardes la partie'));
+  p.appendChild(carteQuestion(etat, { courte: true }));
+  const liste = element('div', 'liste-ba');
+  etat.reponses.forEach((texte, k) => {
+    const mien = m && m.mienne === k, barree = !!m && m.barrees.includes(k), vraie = m && m.trouve === texte;
+    const b = bouton('', 'sombre rep-ba' + (m && m.vote === k ? ' choisi' : '') + (barree ? ' barree' : ''), () => agir({ type: 'ba_voter', manche: etat.manche, choix: k }));
+    b.append(element('span', 'lettre', lettre(k)), element('span', 'texte', texte));
+    if (mien) b.appendChild(element('span', 'mot', 'ton mensonge'));
+    if (vraie) b.appendChild(element('span', 'mot', 'la vraie'));
+    b.disabled = !m || mien || barree || !!m.trouve;
+    liste.appendChild(b);
+  });
+  p.appendChild(liste);
+  if (m && m.vote !== null) p.appendChild(aide('C’est noté. Tu peux changer tant que tout le monde n’a pas voté.'));
+  p.appendChild(element('div', 'compte'));
+}
+
+// --- La révélation ---
+const nomDe = (etat, i) => (i === MOI && assis(etat) ? 'toi' : etat.joueurs[i]);
+const noms = (etat, liste) => liste.map(i => nomDe(etat, i)).join(', ');
+function ligneReponse(etat, k, neuve) {
+  const r = etat.resultat.reponses[k];
+  const d = element('div', 'ligne-ba' + (r.vraie ? ' vraie' : r.votes.length ? ' piege' : '') + (neuve ? ' neuve' : ''));
+  const corps = element('div', 'corps'), qui = element('div', 'qui');
+  corps.appendChild(element('div', '', r.texte));
+  if (r.vraie) {
+    qui.appendChild(element('b', '', 'La vraie réponse. '));
+    const t = etat.resultat.trouvee_par;
+    qui.append(t.length ? 'Trouvée par ' + noms(etat, t) + '.' : 'Personne ne l’a trouvée !');
+  } else {
+    qui.append('Mensonge signé ', element('b', '', r.auteurs.length ? noms(etat, r.auteurs) : 'la maison'));
+    if (r.votes.length) qui.append(', a piégé ', element('b', '', noms(etat, r.votes)));
+  }
+  corps.appendChild(qui);
+  d.append(element('span', 'lettre', lettre(k)), corps);
+  return d;
+}
+function panneauRevelation(etat) {
+  const r = etat.resultat, p = ouvrirPanneau(''), fini = toutMontre(etat);
+  p.appendChild(carteQuestion(etat, { courte: true, reponse: fini ? etat.question.reponse : null }));
+  if (fini) p.appendChild(element('p', 'info-ba', etat.question.info));
+  if (fini && assis(etat)) {
+    const boit = r.boit[MOI], pts = r.points[MOI], d = dosesDe('baratin', etat);
+    p.appendChild(element('div', 'verdict-ba', (pts ? '+' + pts + ' point' + (pts > 1 ? 's' : '') : 'Aucun point') + (boit ? ' · 🍺 Tu bois ' + gorgees(boit) : '')));
+    // Soirée douce : on ne boit que tous les 2 ou 3 pièges.
+    const eu = r.reponses.some(x => !x.vraie && x.votes.includes(MOI)), reste = d.coups - etat.eus[MOI] % d.coups;
+    if (eu && d.coups > 1 && d.gorgees && reste < d.coups) p.appendChild(aide('Piégé ! Encore ' + reste + ' fois et tu bois ' + gorgees(d.gorgees) + '.'));
+  }
+  const don = fini && r.distribution;
+  if (don && don.pour) p.appendChild(aide('🍺 ' + (don.joueur === MOI ? 'Tu donnes' : etat.joueurs[don.joueur] + ' donne') + ' : ' + texteDistribution(don.pour, i => nomDe(etat, i)) + '.'));
+  else if (don && don.joueur === MOI && assis(etat)) {
+    p.appendChild(blocDistribution({
+      nb: don.nb, choix: choixDon, bouton, rangee,
+      joueurs: etat.joueurs.map((nom, index) => ({ index, nom, couleur: couleurCss(index) })).filter(j => j.index !== MOI && !etat.partis[j.index]),
+      donner: (pour) => agir({ type: 'ba_distribuer', pour }),
+    }));
+  } else if (don) p.appendChild(aide(etat.joueurs[don.joueur] + ' a piégé le plus de monde et distribue ' + gorgees(don.nb) + '…'));
+  // Avant la liste : à douze, elle est longue, et le bouton passerait sous l'écran.
+  // Celui qui distribue donne d'abord : les deux boutons se touchaient.
+  if (fini && assis(etat) && !(don && don.joueur === MOI && !don.pour)) {
+    const s = bouton(etat.fait[MOI] ? 'En attente des autres…' : etat.manche < etat.nb_manches ? 'Question suivante ▶' : 'Voir le résultat ▶', '', () => agir({ type: 'ba_suivant' }));
+    s.disabled = etat.fait[MOI];
+    p.appendChild(rangee(s));
+  }
+  if (fini) p.appendChild(element('div', 'compte'));
+  const liste = element('div', 'liste-ba'), ordre = ordreRevelation(etat).slice(0, montrees);
+  // La vraie en tête une fois tout montré : c'est elle qu'on veut relire.
+  (fini ? [...ordre].reverse() : ordre).forEach((k, n) => liste.appendChild(ligneReponse(etat, k, !fini && n === ordre.length - 1)));
+  p.appendChild(liste);
+  if (!fini) p.appendChild(rangee(bouton('Tout montrer', 'sombre petit', passerRevelation)));
+}
+
+// --- Fin de partie ---
+function panneauFin(etat) {
+  const f = etat.final, moiGagne = f.gagnants.includes(MOI) && assis(etat);
+  const p = ouvrirPanneau('🏆 ' + (moiGagne && f.gagnants.length === 1 ? 'Tu gagnes !' : noms(etat, f.gagnants).replace(/^t/, 'T') + (f.gagnants.length > 1 ? ' gagnent !' : ' gagne !')));
+  if (f.baratineurs.length) p.appendChild(element('div', 'titre-soiree', '🗣️ ' + (f.baratineurs.length > 1 ? 'Meilleurs menteurs' : 'Meilleur menteur') + ' : ' + noms(etat, f.baratineurs) + ' (' + pluriel(etat.pieges[f.baratineurs[0]], 'joueur') + ' piégé' + (etat.pieges[f.baratineurs[0]] > 1 ? 's' : '') + ')'));
+  f.derniers.filter(d => d.boit).forEach(d => p.appendChild(aide('🍺 ' + (d.joueur === MOI ? 'Dernier : tu bois ' : etat.joueurs[d.joueur] + ' finit en dernier et boit ') + gorgees(d.boit) + '.')));
+  const t = element('table', 'bilan'), tete = element('tr');
+  [['Joueur', ''], ['Points', 'n'], ['Piégés', 'n'], ['Gorgées', 'n']].forEach(([x, c]) => tete.appendChild(element('th', c, x)));
+  t.appendChild(tete);
+  f.classement.forEach((i) => {
+    const tr = element('tr', i === MOI ? 'moi' : '');
+    tr.append(element('td', '', etat.joueurs[i]), element('td', 'n', String(etat.points[i])), element('td', 'n', String(etat.pieges[i])), element('td', 'n', String(etat.gorgees[i])));
+    t.appendChild(tr);
+  });
+  p.appendChild(t);
+  const n = joueursProchainePartie(etat);
+  p.appendChild(blocReglage(() => rafraichirPanneau(true)));
+  if (n < JOUEURS_MIN) p.appendChild(aide('Il faut au moins ' + JOUEURS_MIN + ' joueurs présents pour rejouer.'));
+  const b = bouton('Rejouer', '', () => Soiree.lancer('baratin', (options) => agir({ ...messageDemarrer(), ...options })));
+  b.disabled = n < JOUEURS_MIN || n > JOUEURS_MAX;
+  p.appendChild(rangee(b, boutonMenuJeux()));
+}
+
+// --- Réglages : nombre de questions, thèmes ---
+function joueursProchainePartie(etat) {
+  return Math.max(0, (salon.joueurs.length || etat.joueurs.length) - etat.partis.filter(Boolean).length);
+}
+function messageDemarrer() { return { type: 'ba_demarrer', manches: reglage.manches, categories: reglage.categories }; }
+function blocReglage(redessiner) {
+  const d = element('div'), c = reglage.categories;
+  d.appendChild(element('div', 'reglage-titre', 'Nombre de questions (environ 1 min 30 chacune)'));
+  d.appendChild(rangee(...QUESTIONS.map(n => bouton(String(n), 'sombre petit' + (n === reglage.manches ? ' choisi' : ''), () => { reglage.manches = n; redessiner(); }))));
+  d.appendChild(element('div', 'reglage-titre', 'Thèmes'));
+  d.appendChild(rangee(bouton('Tous', 'sombre petit' + (c.length ? '' : ' choisi'), () => { reglage.categories = []; redessiner(); }),
+    ...Object.entries(CATEGORIES).map(([id, nom]) => bouton(nom, 'sombre petit' + (c.includes(id) ? ' choisi' : ''), () => {
+      reglage.categories = c.includes(id) ? c.filter(x => x !== id) : [...c, id]; redessiner();
+    }))));
+  return d;
+}
+
+// =====================================================================
+// ACCUEIL ET SALON
+// =====================================================================
+let enPartie = false;
+const JOUEURS_MIN = 3;
+const JOUEURS_MAX = 12;
+
+// Écran d'accueil, connexion, salle d'attente et QR : communs à tous les jeux.
+// Objet de Grande Soirée (commun/objets-jeu.js) : quand son bouton sert à quelque chose. Le serveur vérifie aussi.
+window.objetPossible = () => {
+  const e = etatCourant;
+  return !!e && enPartie && assis(e) && e.phase === 'vote' && !!moi && moi.vote === null && !moi.trouve && !moi.barrees.length;
+};
+
+const salon = creerSalon({
+  jeu: 'baratin',
+  titre: 'Le Baratin',
+  accroche: 'Invente un mensonge crédible, et trouve la vérité parmi ceux des autres',
+  joueursMin: JOUEURS_MIN,
+  joueursMax: JOUEURS_MAX,
+  ui: { ouvrirPanneau, cacherPanneau, bouton, aide, message: elMessage, rappel: elRappel, compteur: elCompteur },
+  enPartie: () => enPartie,
+  moi: () => MOI,
+  recevoir: clientRecevoir,
+  attente: {
+    invitation: 'De 3 à 12 joueurs, chacun sur son téléphone. Le QR de la soirée est sur l’accueil.',
+    reglages: (p, n, redessiner) => p.appendChild(blocReglage(redessiner)),
+    bouton: 'Démarrer la partie',
+    demarrer: messageDemarrer,
+    trop: (n) => 'Vous êtes ' + n + ' : Le Baratin se joue à ' + JOUEURS_MAX + ' au plus.',
+    invite: 'En attente du créateur du salon...',
+  },
+  deconnecte: 'Ta place et tes points sont gardés. Reconnecte-toi pour reprendre.',
+  qrEnPartie: 'Partie en cours : celui qui rejoint joue dès la question en cours.',
+});
+
+// =====================================================================
+// BOUCLE DE RENDU
+// =====================================================================
+const clock = new THREE.Clock();
+function boucle() {
+  requestAnimationFrame(boucle);
+  const dt = Math.min(clock.getDelta(), 0.1), t = clock.elapsedTime;
+  const k = 1 - Math.exp(-dt * 6);
+  const roi = etiquette.visible ? pions.findIndex(p => p.taille > 2) : -1;
+  pions.forEach((p, i) => {
+    p.groupe.position.lerp(p.cible, k);
+    p.groupe.scale.setScalar(p.groupe.scale.x + (p.taille - p.groupe.scale.x) * k);
+    p.saut = Math.max(0, p.saut - dt * 1.6);
+    p.corps.position.y = Math.abs(Math.sin(p.saut * Math.PI * 2)) * 0.2 * p.saut;
+    // Le meilleur menteur harangue la foule.
+    if (i === roi) p.corps.rotation.set(Math.sin(t * 7) * 0.05, Math.sin(t * 1.6) * 0.45, 0);
+    else p.corps.rotation.set(0, 0, 0);
+  });
+  decor.animer(t, dt);
+  animerFetes(t);
+  camera.position.lerp(CAM_POS, 1 - Math.exp(-dt * 7));
+  camera.lookAt(CAM_CIBLE);
+  zone.appliquer(camera, { points: POINTS }, { pos: CAM_POS, cible: CAM_CIBLE });
+  renderer.render(scene, camera);
+}
+
+// Quelques curieux et des fioles dès l'accueil : le stand a l'air ouvert.
+placerPions(6);
+pions.forEach((p) => p.groupe.position.copy(p.cible));
+decor.poser(5);
+
+salon.demarrer();
+lisserScene(scene);
+zone.mesurer();
+boucle();
+surveillerFluidite();
+</script>
+<script>
+  // Appli installable (PWA) : voir service-worker.js
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('service-worker.js').catch(() => {});
+</script>
+</body>
+</html>
