@@ -91,10 +91,39 @@
     celebration,
   };
 
-  // --- Confettis, ou flocons (neige) : un calque <canvas> qui laisse passer les doigts ---
-  // duree en ms (0 = sans fin, renvoie de quoi l'arrêter) ; densite : confettis par seconde.
-  function confettis({ duree = 6000, densite = 70, parent = document.body, zIndex = 99997, doux = false, neige = false } = {}) {
+  // --- La neige qui tombe sur une page : un élément par flocon, sans <canvas> ---
+  // Sur un Android, le calque canvas plein écran gardait par endroits les anciennes positions
+  // des flocons (longs traits blancs sur l'accueil) : ici il n'y a rien à effacer.
+  function flocons({ densite, parent, zIndex }) {
+    const calque = document.createElement('div');
+    calque.className = 'fete-neige';
+    calque.setAttribute('aria-hidden', 'true');
+    calque.style.cssText = 'position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:' + zIndex;
+    if (!calque.animate) return () => {};
+    parent.appendChild(calque);
+    const horloge = setInterval(() => {
+      if (document.hidden) return;
+      const f = document.createElement('i');
+      const taille = 3.3 + Math.random() * 2.5;
+      f.style.cssText = 'position:absolute;left:0;top:-12px;border-radius:50%;background:#fff;width:' + taille + 'px;height:' + taille +
+        'px;opacity:' + (0.35 + Math.random() * 0.3);
+      calque.appendChild(f);
+      const x = Math.random() * innerWidth, derive = (Math.random() - 0.5) * 40, chute = innerHeight + 32;
+      const secondes = chute / (30 + Math.random() * 30);
+      const pas = [0, 1, 2, 3, 4].map((k) => ({
+        transform: 'translate3d(' + (x + derive * secondes * k / 4 + (k % 2 ? 9 : 0)) + 'px,' + (chute * k / 4) + 'px,0)',
+      }));
+      f.animate(pas, { duration: secondes * 1000, fill: 'both' }).onfinish = () => f.remove();
+    }, 1000 / densite);
+    return () => { clearInterval(horloge); calque.remove(); };
+  }
+
+  // --- Confettis : un calque <canvas> qui laisse passer les doigts ---
+  // duree en ms (0 = sans fin, renvoie de quoi l'arrêter) ; densite : morceaux par seconde.
+  // neige : des flocons à la place, sans fin, qui disparaissent dès qu'on les arrête.
+  function confettis({ duree = 6000, densite = 70, parent = document.body, zIndex = 99997, neige = false } = {}) {
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) return () => {};
+    if (neige) return flocons({ densite, parent, zIndex });
     const c = document.createElement('canvas');
     c.setAttribute('aria-hidden', 'true');
     c.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:' + zIndex;
@@ -120,9 +149,9 @@
         cumul += densite * dt;
         while (cumul >= 1) {
           cumul -= 1;
-          bouts.push({ x: Math.random() * innerWidth, y: -12, vx: (Math.random() - 0.5) * 40, vy: doux ? 30 + Math.random() * 30 : 90 + Math.random() * 120,
-            r: Math.random() * Math.PI, vr: (Math.random() - 0.5) * 8, l: doux ? 4 + Math.random() * 3 : 6 + Math.random() * 6,
-            c: couleurs[(Math.random() * couleurs.length) | 0], o: doux ? 0.35 + Math.random() * 0.3 : 1 });
+          bouts.push({ x: Math.random() * innerWidth, y: -12, vx: (Math.random() - 0.5) * 40, vy: 90 + Math.random() * 120,
+            r: Math.random() * Math.PI, vr: (Math.random() - 0.5) * 8, l: 6 + Math.random() * 6,
+            c: couleurs[(Math.random() * couleurs.length) | 0] });
         }
       }
       ctx.clearRect(0, 0, innerWidth, innerHeight);
@@ -131,19 +160,17 @@
         b.x += b.vx * dt + Math.sin(t / 600 + i) * 0.3; b.y += b.vy * dt; b.r += b.vr * dt;
         if (b.y > innerHeight + 20) { bouts.splice(i, 1); continue; }
         ctx.save();
-        ctx.globalAlpha = b.o;
         ctx.translate(b.x, b.y); ctx.rotate(b.r);
-        ctx.fillStyle = neige ? '#ffffff' : b.c;
-        if (neige) { ctx.beginPath(); ctx.arc(0, 0, b.l / 2.4, 0, 2 * Math.PI); ctx.fill(); }
-        else ctx.fillRect(-b.l / 2, -b.l / 4, b.l, b.l / 2);
+        ctx.fillStyle = b.c;
+        ctx.fillRect(-b.l / 2, -b.l / 4, b.l, b.l / 2);
         ctx.restore();
       }
       if (!emettre && !bouts.length) { removeEventListener('resize', taille); c.remove(); return; }
       requestAnimationFrame(tic);
     }
     requestAnimationFrame(tic);
-    // Les confettis finissent leur chute ; les flocons, trop lents (jusqu'à 30 s), s'effacent tout de suite.
-    return () => { fini = true; if (neige) bouts.length = 0; };
+    // Arrêtés, les confettis finissent leur chute.
+    return () => { fini = true; };
   }
 
   // --- Minuit : « Bonne année » plein écran, une fois par appareil ---
