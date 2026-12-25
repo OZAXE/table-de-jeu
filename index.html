@@ -57,6 +57,13 @@
       <div class="erreur" id="soiree-erreur" role="alert"></div>
     </section>
 
+    <!-- Affichée quand on est dans une soirée (voir majGrandeSoiree) -->
+    <section class="grande-soiree" id="grande-soiree-accueil" aria-labelledby="titre-grande-soiree" hidden>
+      <h3 id="titre-grande-soiree">Grande Soirée</h3>
+      <p id="gs-texte"></p>
+      <button type="button" id="gs-bouton"></button>
+    </section>
+
     <section class="nouvel-an" id="nouvel-an" aria-labelledby="titre-nouvel-an">
       <div class="na-surtitre">Soirée du Nouvel An, thème métiers</div>
       <h3 id="titre-nouvel-an">Avant minuit</h3>
@@ -534,6 +541,40 @@
       contenu.appendChild(note);
     }
 
+    // --- La Grande Soirée : l'ouvrir, ou rejoindre celle de la soirée ---
+    let gsVue;                 // déjà en cours à la lecture précédente ? (undefined : première lecture)
+    function majGrandeSoiree(s, info) {
+      const bloc = document.getElementById('grande-soiree-accueil');
+      // Serveur pas encore à jour : il ne connaît pas le mode, on n'en parle pas.
+      if (!info || !('grande_soiree' in info)) { bloc.hidden = true; gsVue = undefined; return; }
+      const g = info.grande_soiree;
+      bloc.hidden = false;
+      document.getElementById('gs-texte').textContent = !g ? 'Les jeux s’enchaînent tout seuls. Tu paries sur ta place, tu achètes ou voles des étoiles, et un seul gagne la soirée.'
+        : g.phase === 'attente' ? 'Elle se prépare : la table se remplit.'
+          : g.phase === 'final' ? 'Elle est finie : va voir le classement.' : 'Elle est en cours, jeu ' + g.numero + ' sur ' + g.nb_jeux + '. Tu peux entrer en route.';
+      const b = document.getElementById('gs-bouton');
+      b.textContent = !g ? 'Préparer la Grande Soirée' : g.phase === 'final' ? 'Voir le classement' : 'Rejoindre la Grande Soirée';
+      const aller = () => {
+        if (!prenomOk()) return;
+        const table = g ? g.table : s.table;
+        const t = (info.tables || []).find((x) => x.code === table);
+        Soiree.memoriser(table, s.serveur);
+        location.href = Soiree.lienGrandeSoiree(table, g && t && t.jeu, !g);
+      };
+      b.onclick = async () => {
+        const t = !g && (info.tables || []).find((x) => x.code === s.table);
+        if (t && t.jeu && !await Soiree.confirmer('Une partie de ' + Soiree.JEUX[t.jeu].titre + ' est à ta table.\nPréparer la Grande Soirée quand même ?', 'Préparer', 'Annuler')) return;
+        aller();
+      };
+      // Quelqu'un vient de l'ouvrir pendant que je suis sur l'accueil.
+      const nouvelle = gsVue === false && !!g && g.phase !== 'final';
+      gsVue = !!g;
+      if (nouvelle && !propose) {
+        propose = true;
+        Soiree.confirmer('La Grande Soirée se prépare.\nTu la rejoins ?', 'Rejoindre', 'Plus tard').then((ok) => { propose = false; if (ok) aller(); });
+      }
+    }
+
     async function avecSoiree(s, perime) {
       majLiens(s.table);
       contenu.textContent = '';
@@ -636,7 +677,8 @@
       }
       majPresents(presents, s, info);
       signatureTables = signer(info.tables);
-      proposerJeuTable(s, info.tables);
+      majGrandeSoiree(s, info);
+      if (!info.grande_soiree) proposerJeuTable(s, info.tables);
       suivrePresents(s, presents);
       const tables = info.tables.slice();
       // Ma table a pu être libérée (tout le monde parti un moment) : elle
@@ -781,6 +823,7 @@
           // sauf pendant la saisie du prénom.
           if (signer(info.tables) !== signatureTables && document.activeElement !== champPrenom) { afficher(); return; }
           majPresents(bloc, s, info);
+          majGrandeSoiree(s, info);
         } catch (e) { /* on réessaiera */ }
       }, 8000);
     }
@@ -794,6 +837,7 @@
       const numero = ++affichage;
       document.getElementById('parallele-sans-soiree').hidden = !!s;
       document.getElementById('pastille-soiree').hidden = !s;
+      if (!s) majGrandeSoiree(null, null);
       return s ? avecSoiree(s, () => numero !== affichage) : sansSoiree();
     }
 

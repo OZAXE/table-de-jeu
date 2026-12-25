@@ -369,6 +369,39 @@
     depart = setTimeout(() => { location.href = Soiree.lienJeu(page || jeu, s && s.table); }, 1200);
   }
 
+  // La Grande Soirée (commun/grande-soiree.js) : le serveur enchaîne les jeux lui-même.
+  let grandeSoiree = null;       // sa phase, null hors Grande Soirée
+  function recevoirGrandeSoiree(msg, jeuPage) {
+    if (msg.type === 'gs_etat') {
+      grandeSoiree = msg.phase === 'fermee' ? null : msg.phase;
+      if (grandeSoiree && grandeSoiree !== 'jeu') {
+        // Entre deux jeux, la table n'a plus de partie : c'est voulu, elle n'est pas perdue.
+        clearTimeout(partiePerdue);
+        partiePerdue = null;
+        partieVue = false;
+        cacherBandeau();
+      }
+      // Téléphone rallumé ou page rouverte sur un autre jeu : il rattrape la table sans rien demander.
+      const enCours = grandeSoiree === 'jeu' && msg.moi && (msg.programme || []).find((j) => j.etat === 'en_cours');
+      if (enCours && enCours.jeu !== jeuPage && !depart) suivreGroupe(enCours.jeu);
+    }
+    chargerScript('grande-soiree.js', 'GrandeSoiree', () => GrandeSoiree.recevoir(msg));
+  }
+  // Un script de commun/, chargé la première fois qu'on en a besoin. Les suites passent dans l'ordre.
+  const scriptsAttendus = {};
+  function chargerScript(fichier, nom, suite) {
+    if (window[nom]) { suite(); return; }
+    if (!ICI) return;
+    if (scriptsAttendus[nom]) { scriptsAttendus[nom].push(suite); return; }
+    scriptsAttendus[nom] = [suite];
+    const sc = document.createElement('script');
+    sc.src = ICI.replace(/soiree\.js(\?.*)?$/, fichier);
+    sc.onload = () => { scriptsAttendus[nom].forEach((f) => f()); delete scriptsAttendus[nom]; };
+    // Réseau coupé : le prochain état retentera.
+    sc.onerror = () => { delete scriptsAttendus[nom]; sc.remove(); };
+    document.head.appendChild(sc);
+  }
+
   // Kinito, Buckshot, BeerBattle : un joueur qui ne fait rien pendant 90 s perd
   // son tour. Le serveur le prévient, puis dit à la table pourquoi ça avance.
   let finTourInactif = null;
@@ -669,6 +702,10 @@
       const assis = (info.tables || []).flatMap((t) => t.joueurs || []);
       return (info.presents || []).filter((x) => !assis.some((n) => egal(n, x.nom)));
     },
+    // La Grande Soirée se retrouve à une table : la page du jeu où elle en est, Kinito sinon.
+    lienGrandeSoiree(table, jeu, creer) {
+      return Soiree.lienJeu(JEUX[jeu] ? jeu : 'kinito', table) + '&gs=' + (creer ? 'creer' : 'rejoindre');
+    },
     lienJeu(jeu, code) {
       const page = JEUX[jeu] ? JEUX[jeu].page : jeu;
       return code ? page + '?salon=' + encodeURIComponent(code) : page;
@@ -689,6 +726,7 @@
       suivrePartie(msg, jeuPage);
       if (suivreInactif(msg)) return true;
       if (msg.type === 'soiree_alerte') { recevoirAlerte(msg); return true; }
+      if (msg.type.startsWith('gs_')) { recevoirGrandeSoiree(msg, jeuPage); return true; }
       if (/^vote_(ouvert|etat|fin|refus)$/.test(msg.type)) {
         // Un vote a fait changer de jeu : la partie s'arrête exprès, elle n'est pas perdue.
         if (msg.gagnant) { clearTimeout(partiePerdue); partieVue = false; }
@@ -719,6 +757,16 @@
       chargerChanger();
       const s = ici();
       if (!s) return;
+      if (grandeSoiree) return;       // elle emmène chacun au bon jeu
+      // Venu de l'accueil pour la Grande Soirée : on l'ouvre une fois assis à la table.
+      const adresse = new URLSearchParams(location.search);
+      if (adresse.has('gs')) {
+        const creer = adresse.get('gs') === 'creer';
+        adresse.delete('gs');
+        history.replaceState(null, '', location.pathname + '?' + adresse);
+        if (creer && Soiree.envoyerTable) Soiree.envoyerTable({ type: 'gs_creer' });
+        return;
+      }
       // Venu par « Changer de jeu » : il sait très bien à quoi joue sa table, tant qu'elle n'en change pas.
       // Le repère quitte l'adresse : il ne vaut que pour cette arrivée (ni retour arrière, ni rechargement).
       const parametres = new URLSearchParams(location.search);

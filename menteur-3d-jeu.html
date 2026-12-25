@@ -953,6 +953,8 @@ let etatCourant = null;
 let maMain = [];
 let selection = [];          // indices de ma main choisis pour la pose
 let dernierEvenement = '';
+// Grande Soirée : « Oreille fine » se joue pendant une manche, tant qu'on est en vie (commun/objets-jeu.js).
+window.objetPossible = () => !!etatCourant && etatCourant.phase === 'jeu' && !!etatCourant.vivants[MOI];
 let modeChoisi = 'classique';
 let echeanceLocale = null;   // Date.now() de l'échéance annoncée par le serveur
 let derniereRevelation = 0;  // numéro de la dernière révélation animée
