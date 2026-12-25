@@ -780,7 +780,13 @@
   // --- La révélation : les étoiles bonus une par une (le critère, puis qui la gagne), et le vainqueur ---
   // Le chiffre de l'étoile bonus, avec son unité (critères : grande_soiree_config.json du serveur). Critère inconnu : sans chiffre.
   const UNITES = { flambeur: 'pièce', parieur: 'pari', duelliste: 'défi', voleur: 'pièce', vole: 'pièce', exploits: 'exploit', outille: 'objet', remontee: 'place', chasseur: 'fois', perdant: 'pièce',
-    regulier: 'fois', poisse: 'fois', cible: 'défi', fortune: 'pièce', ambitieux: 'pari', kinito: 'fois', buckshot: 'fois', beerbattle: 'fois', menteur: 'duel', justepinte: 'fois', quidenous: 'pari', mime: 'mot' };
+    regulier: 'fois', poisse: 'fois', cible: 'défi', fortune: 'pièce', ambitieux: 'pari', kinito: 'fois', buckshot: 'fois', beerbattle: 'fois', menteur: 'duel', justepinte: 'fois', quidenous: 'pari', mime: 'mot',
+    baratin: 'joueur',
+    bombe: 'mot',
+    encheres: 'enchère',
+    petitbac: 'réponse',
+    pacte: 'trahison',
+    eclair: 'épreuve' };
   const compte = (x) => (!UNITES[x.id] || !x.valeur ? '' : UNITES[x.id] === 'fois' ? x.valeur + ' fois' : pluriel(x.valeur, UNITES[x.id]));
   function etapes() {
     const b = E.final.bonus, l = [];

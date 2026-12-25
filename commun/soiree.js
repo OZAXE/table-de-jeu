@@ -59,6 +59,12 @@
     loupgarou: { titre: 'Loup-Garou', page: 'loupgarou-3d-jeu.html', icone: '🐺' },
     pichenette: { titre: 'Pichenette FC', page: 'pichenette-3d-jeu.html', icone: '⚽' },
     mime: { titre: 'Le Mime du comptoir', page: 'mime-3d-jeu.html', icone: '🎭' },
+    baratin: { titre: 'Le Baratin', page: 'baratin-3d-jeu.html', icone: '🗣️' },
+    bombe: { titre: 'La Bombe', page: 'bombe-3d-jeu.html', icone: '💣' },
+    encheres: { titre: 'Les Enchères', page: 'encheres-3d-jeu.html', icone: '🔨' },
+    petitbac: { titre: 'Le Petit Bac du comptoir', page: 'petitbac-3d-jeu.html', icone: '🔤' },
+    pacte: { titre: 'Le Pacte', page: 'pacte-3d-jeu.html', icone: '🤝' },
+    eclair: { titre: 'Les Épreuves éclair', page: 'eclair-3d-jeu.html', icone: '⚡' },
   };
 
   function lire(cle) {
@@ -764,7 +770,7 @@
         const creer = adresse.get('gs') === 'creer';
         adresse.delete('gs');
         history.replaceState(null, '', location.pathname + '?' + adresse);
-        if (creer && Soiree.envoyerTable) Soiree.envoyerTable({ type: 'gs_creer' });
+        if (creer && Soiree.envoyerTable) Soiree.envoyerTable({ type: 'gs_creer', jeux: Object.keys(Soiree.JEUX) });
         return;
       }
       // Venu par « Changer de jeu » : il sait très bien à quoi joue sa table, tant qu'elle n'en change pas.
