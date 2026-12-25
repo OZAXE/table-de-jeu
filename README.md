@@ -78,6 +78,17 @@ Serveur endormi (plan gratuit Render, 30 à 60 s de réveil) : `soiree.js` sonne
 passent par `Soiree.appelReveil(url, surAttente)`, qui réessaie jusqu'à 90 s en affichant
 `Soiree.texteReveil(secondes)`. Un pingueur cron-job.org garde aussi le serveur éveillé.
 
+## La Grande Soirée (`commun/grande-soiree.js`)
+Le mode qui enchaîne les jeux : pièces, paris, défis, étoiles, un vainqueur. Le serveur tient les règles, les prix et le temps, et envoie
+son état complet (`gs_etat`) à chaque changement ; l'écran se redessine à partir de lui.
+- L'accueil affiche le bloc « Grande Soirée » quand on est dans une soirée et que le serveur connaît le mode (clé `grande_soiree`
+  de `GET /soiree/<code>`). Le bouton ouvre la page de jeu de la table avec `&gs=creer` ou `&gs=rejoindre`.
+- `commun/soiree.js` charge le script au premier message `gs_...`. Les écrans sont un calque dans un « shadow root », pour que le style
+  des jeux ne les touche pas. Il est retiré pendant le jeu : il reste l'onglet étoile à gauche (classement, réglages de l'hôte).
+- Un autre script du mode reçoit les mêmes messages avec `GrandeSoiree.ecouter(fonction)` et envoie avec `Soiree.envoyerTable(message)`.
+- Un état peut arriver pendant un appui : le calque attend la fin du geste pour se redessiner. Garder ce mécanisme.
+- Objets joués en pleine partie : `commun/objets-jeu.js` (onglet cadeau à gauche, fiche, résultat secret). Une page pose `window.objetPossible = (id) => vrai` quand c'est le bon moment.
+
 ## Le pari des éliminés (`commun/paris.js`)
 
 Panneau et textes communs à BeerBattle et Cal 12 ; les règles sont dans `paris.py` au serveur.

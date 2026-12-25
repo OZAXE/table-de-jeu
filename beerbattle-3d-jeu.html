@@ -1628,6 +1628,8 @@ const elPanneau = document.getElementById('panneau');
 const elJoueurs = document.getElementById('joueurs');
 
 let etatCourant = null;      // dernier état APPLIQUÉ (sert de référence de diff)
+// Grande Soirée : « Nouvelle donne » se joue à son tour, avant d'agir (commun/objets-jeu.js).
+window.objetPossible = () => !!etatCourant && etatCourant.phase === 'jeu' && etatCourant.joueur_courant === MOI && !etatCourant.action_faite;
 let maMain = [];
 let carteChoisie = null;
 let carteDeMaCase = null;    // contenu de ma case, révélé par le serveur
@@ -2329,7 +2331,9 @@ function panneauVictoire(gagnant) {
   // verre rempli et le dernier pion tombé n'arriveraient jamais. Une
   // victoire veut dire qu'il ne reste qu'un debout, donc on peut terminer
   // l'affichage sans rien inventer.
-  if (etatCourant) {
+  // Grande Soirée, temps écoulé : plusieurs joueurs sont encore debout, l'état reçu juste avant est complet.
+  const temps = !!(etatCourant && etatCourant.temps_ecoule);
+  if (etatCourant && !temps) {
     etatCourant.joueurs.forEach((nom, i) => {
       if (nom === gagnant) return;
       if (verres[i]) verres[i].objectif = 1;
@@ -2339,11 +2343,13 @@ function panneauVictoire(gagnant) {
 
   // « Personne » : tous les joueurs en lice ont quitté la table, le serveur arrête la partie.
   const arretee = gagnant === 'Personne';
-  messageCentral(arretee ? '🍺' : '🏆', arretee ? 'Partie arrêtée' : gagnant + ' gagne', '#ecd29a', 6);
-  elMessage.textContent = arretee ? 'Partie arrêtée' : gagnant + ' remporte la partie';
+  const plusieurs = temps && gagnant.includes(' et ');
+  messageCentral(arretee ? '🍺' : '🏆', arretee ? 'Partie arrêtée' : gagnant + (plusieurs ? ' gagnent' : ' gagne'), '#ecd29a', 6);
+  elMessage.textContent = arretee ? 'Partie arrêtée' : gagnant + (plusieurs ? ' remportent' : ' remporte') + ' la partie';
   elRappel.textContent = '';
   const p = ouvrirPanneau('Fin de la partie');
-  p.appendChild(aide(arretee ? 'Il ne reste plus de joueur en lice à table.' : 'Dernier debout : ' + gagnant + '.'));
+  p.appendChild(aide(arretee ? 'Il ne reste plus de joueur en lice à table.'
+    : temps ? 'Temps écoulé, verre le moins rempli : ' + gagnant + '.' : 'Dernier debout : ' + gagnant + '.'));
 
   // Celui qui regardait entre dans la partie suivante : le serveur repart de
   // tous les connectés. C'est le seul moment où il peut être intégré, les
