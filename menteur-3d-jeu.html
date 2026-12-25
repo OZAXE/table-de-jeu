@@ -297,6 +297,7 @@ import { eclairer, pinte, sousBock, remplir, prenom } from './da/patte.js';
 import { animerFetes, decorerFetes } from './da/fetes3d.js';
 import { suivreZoneLibre } from './da/cadrage.js';
 import { creerSalon } from './commun/salon.js';
+import { dosesDe, gorgees, reglesDoses } from './commun/doses.js';
 import { blocPari, nouveauxParis, textePari } from './commun/paris.js';
 import {
   FOND as FOND_DOCKS, POLICE_TEXTE, POLICE_TITRE, preparerAmbianceDocks, creerTableDocks, creerDecorDocks,
@@ -953,6 +954,8 @@ let etatCourant = null;
 let maMain = [];
 let selection = [];          // indices de ma main choisis pour la pose
 let dernierEvenement = '';
+// Grande Soirée : « Oreille fine » se joue pendant une manche, tant qu'on est en vie (commun/objets-jeu.js).
+window.objetPossible = () => !!etatCourant && etatCourant.phase === 'jeu' && !!etatCourant.vivants[MOI];
 let modeChoisi = 'classique';
 let echeanceLocale = null;   // Date.now() de l'échéance annoncée par le serveur
 let derniereRevelation = 0;  // numéro de la dernière révélation animée
@@ -1039,6 +1042,7 @@ function appliquerEtat(etat) {
     else construireTable(etat.joueurs);
   }
   etatCourant = etat;
+  reglesDoses('menteur', etat);
   echeanceLocale = etat.delai === null || etat.delai === undefined ? null : Date.now() + etat.delai * 1000;
   // « Rejouer » repart du mode de la partie (après un rechargement, il était
   // revenu à Classique sans que personne ne l'ait choisi).
@@ -1073,7 +1077,7 @@ function appliquerEtat(etat) {
   });
   if (etat.phase === 'fin' && (!avant || avant.phase !== 'fin')) {
     const g = etat.gagnant;
-    quandLibre(() => messageCentral('🏆 ' + (g === null ? 'Personne' : g === MOI ? 'Tu gagnes' : etat.joueurs[g]),
+    quandLibre(() => messageCentral('🏆 ' + (g === null ? (etat.temps_ecoule ? 'Égalité' : 'Personne') : g === MOI ? 'Tu gagnes' : etat.joueurs[g]),
       g === null || g === MOI ? 'fin de la partie' : 'gagne la partie', '#ffd98a', 3.5));
   }
   majSurbrillance();
@@ -1211,19 +1215,21 @@ function animerTirs(rev, annoncerVotes) {
       if (s) majBarillet(s, t.numero, chambres, t.resultat === 'balle');
       if (t.resultat === 'balle') {
         eclair();
-        messageCentral('💥 BANG !', (t.joueur === MOI ? 'Cul sec, tu es éliminé' : nom + ' : cul sec, éliminé'), '#ff3b4e', 1.8,
+        const peine = t.gorgees ? gorgees(t.gorgees) : 'cul sec';
+        messageCentral('💥 BANG !', (t.joueur === MOI ? peine.charAt(0).toUpperCase() + peine.slice(1) + ', tu es éliminé' : nom + ' : ' + peine + ', éliminé'), '#ff3b4e', 1.8,
           { flash: true, vibrer: t.joueur === MOI ? [200, 80, 300] : null });
         if (s) { majMort(s, true); s.objectif = 1; }
-        dernierEvenement = nom + (t.joueur === MOI ? ' prends' : ' prend') + ' la balle : cul sec !';
+        dernierEvenement = nom + (t.joueur === MOI ? ' prends' : ' prend') + ' la balle : ' + peine + ' !';
       } else {
-        messageCentral('😮‍💨 clic…', (t.joueur === MOI ? 'Ouf ! Tu bois ' : 'Ouf ! ' + nom + ' boit ') + (t.gorgees || 1) + ' gorgée', '#cfe8ff', 1.4);
-        if (s) {
+        const bu = t.gorgees === undefined ? 1 : t.gorgees;   // 0 : un clic ne fait pas boire
+        messageCentral('😮‍💨 clic…', bu ? (t.joueur === MOI ? 'Ouf ! Tu bois ' : 'Ouf ! ' + nom + ' boit ') + gorgees(bu) : 'Ouf ! Rien à boire', '#cfe8ff', 1.4);
+        if (s && bu) {
           encaisser(t.joueur);
-          texteFlottant(s.chope.position, '+' + (t.gorgees || 1), 'gorgée', '#ffb44c', 0.36);
-          bues[t.joueur] = (bues[t.joueur] || 0) + (t.gorgees || 1);
+          texteFlottant(s.chope.position, '+' + bu, bu > 1 ? 'gorgées' : 'gorgée', '#ffb44c', 0.36);
+          bues[t.joueur] = (bues[t.joueur] || 0) + bu;
           if (etatCourant) s.objectif = niveauGorgees((etatCourant.gorgees[t.joueur] || 0) + bues[t.joueur]);
         }
-        dernierEvenement = 'Clic : ' + (t.joueur === MOI ? 'tu bois' : nom + ' boit') + ' une gorgée.';
+        dernierEvenement = 'Clic : ' + (bu ? (t.joueur === MOI ? 'tu bois ' : nom + ' boit ') + (bu > 1 ? gorgees(bu) : 'une gorgée') : 'rien à boire') + '.';
       }
       elRappel.textContent = dernierEvenement;
       attendre(0.9, suivant);
@@ -1449,7 +1455,7 @@ function panneauRevelation(etat) {
 
 function panneauElimine(etat) {
   const p = ouvrirPanneau('💀 Tu es éliminé');
-  p.appendChild(aide('Cul sec ! Tu regardes la fin de la partie. '
+  p.appendChild(aide((dosesDe('menteur', etat).balle ? '' : 'Cul sec ! ') + 'Tu regardes la fin de la partie. '
     + (etat.phase === 'jeu' ? 'Au tour de ' + etat.joueurs[etat.courant] + '.' : '')));
   // Pendant la révélation, les paris sont fermés : le serveur sait déjà qui tombe.
   if (etat.phase === 'jeu' || etat.phase === 'cible') {
@@ -1474,7 +1480,7 @@ function bilan(etat) {
     a.textContent = (etat.gagnant === x.i ? '🏆 ' : etat.vivants[x.i] ? '' : '💀 ') + x.nom + (x.i === MOI ? ' (toi)' : '');
     const b = document.createElement('td');
     b.className = 'n';
-    b.textContent = etat.gorgees[x.i] + ' 🍺' + (etat.vivants[x.i] ? '' : ' + cul sec');
+    b.textContent = etat.gorgees[x.i] + ' 🍺' + (etat.vivants[x.i] || dosesDe('menteur', etat).balle ? '' : ' + cul sec');
     tr.append(a, b);
     t.appendChild(tr);
   });
@@ -1500,7 +1506,7 @@ function choixModes(surChoix) {
 
 function panneauFin(etat) {
   const g = etat.gagnant;
-  const p = ouvrirPanneau(g === null ? 'Personne ne s’en sort' : g === MOI ? '🏆 Tu gagnes !' : '🏆 ' + etat.joueurs[g] + ' gagne !');
+  const p = ouvrirPanneau(g === null ? (etat.temps_ecoule ? 'Temps écoulé : égalité' : 'Personne ne s’en sort') : g === MOI ? '🏆 Tu gagnes !' : '🏆 ' + etat.joueurs[g] + ' gagne !');
   p.appendChild(bilan(etat));
   p.appendChild(aide('Une autre ? Choisis le mode. Ceux qui sont arrivés en cours de partie s’assoient.'));
   p.appendChild(choixModes(() => panneauFin(etat)));

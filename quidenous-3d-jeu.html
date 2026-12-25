@@ -301,6 +301,7 @@ import { eclairer, pinte, remplir, sousBock, prenom as dessinerPrenom } from './
 import { animerFetes, decorerFetes } from './da/fetes3d.js';
 import { suivreZoneLibre } from './da/cadrage.js';
 import { creerSalon } from './commun/salon.js';
+import { dosesDe, gorgees, reglesDoses } from './commun/doses.js';
 import { blocDistribution, texteDistribution } from './commun/distribuer.js';
 import {
   FOND as FOND_SALLE, preparerAmbiancePlateau, creerTablePlateau, creerDecorPlateau, creerTabouretPlateau,
@@ -730,6 +731,7 @@ const elJoueurs = document.getElementById('joueurs');
 
 let etatCourant = null;
 let monVote = null;          // { cible, pari } envoyé pour la carte en cours (le serveur le garde secret)
+let monSecours = null;       // objet « Roue de secours » : { manche, joueur }, mon second pari
 let cleVote = '';            // la carte de ce vote (manche et texte) : une nouvelle carte efface le choix
 let enEdition = false;       // je change un vote déjà envoyé
 let choixCible = null;       // sélection en cours (survit aux rafraîchissements)
@@ -795,11 +797,15 @@ function clientRecevoir(msg) {
     case 'qn_etat':
       quandLibre(() => appliquerEtat(msg));
       break;
+    case 'qn_secours':          // objet de Grande Soirée : mon second pari est noté
+      quandLibre(() => { monSecours = { manche: msg.manche, joueur: msg.secours }; rafraichirPanneau(true); });
+      break;
     case 'qn_vote':
       quandLibre(() => {
         MOI = msg.index;
         monVote = { cible: msg.cible, pari: msg.pari };
         cleVote = cleCarte(etatCourant);
+        if (typeof msg.secours === 'number' && etatCourant) monSecours = { manche: etatCourant.manche, joueur: msg.secours };
         enEdition = false;
         choixCible = msg.cible; choixPari = msg.pari;
         rafraichirPanneau(true);
@@ -824,6 +830,7 @@ function appliquerEtat(etat) {
     else construireTable(etat.joueurs);
   }
   etatCourant = etat;
+  reglesDoses('quidenous', etat);
   echeanceLocale = etat.delai === null || etat.delai === undefined ? null : Date.now() + etat.delai * 1000;
   if (PAQUETS[etat.paquet]) paquetChoisi = etat.paquet;
   if (typeof etat.anonyme === 'boolean') anonymeChoisi = etat.anonyme;
@@ -866,19 +873,20 @@ function appliquerEtat(etat) {
 function annoncerManche(etat) {
   const res = etat.resultat;
   if (!res) return;
+  const d = dosesDe('quidenous', etat);
   const designes = res.designes;
   const pari = res.paris.find(p => p.joueur === MOI);
   if (designes.includes(MOI) && aveuDe(res, MOI)) {
     annoncer('👉 C’EST TOI !', 'Alors, vrai ou pas ?', '#ff3ca8', 2.0, { flash: true, vibrer: [80, 50, 160] });
   } else if (designes.includes(MOI)) {
-    annoncer('👉 C’EST TOI !', 'La table t’a désigné : ' + res.boit[MOI] + ' gorgée' + (res.boit[MOI] > 1 ? 's' : ''), '#ff3ca8', 2.6, { flash: true, vibrer: [80, 50, 160] });
+    annoncer('👉 C’EST TOI !', 'La table t’a désigné : ' + gorgees(res.boit[MOI]), '#ff3ca8', 2.6, { flash: true, vibrer: [80, 50, 160] });
     encaisser(MOI);
   } else if (designes.length) {
     const qui = designes.map(j => prenom(j)).join(', ');
-    const sousTitre = pari ? (pari.bon ? '🔮 Bien vu : +1 point' : '❌ Mauvais pari : 1 gorgée') : (res.sans_vote.includes(MOI) ? '⏱ Pas de vote : 1 gorgée' : '');
+    const sousTitre = pari ? (pari.bon ? '🔮 Bien vu : +1 point' : '❌ Mauvais pari' + (d.mauvais_pari ? ' : ' + gorgees(d.mauvais_pari) : '')) : (res.sans_vote.includes(MOI) ? '⏱ Pas de vote : ' + gorgees(d.sans_vote) : '');
     annoncer('👉 ' + qui, sousTitre, pari && pari.bon ? '#9fe0b4' : '#3ce8ff', 2.2, pari && pari.bon ? { vibrer: 60 } : {});
   } else {
-    annoncer('Personne n’a voté', '1 gorgée chacun', '#ff8a6a', 2.0);
+    annoncer('Personne n’a voté', d.sans_vote ? gorgees(d.sans_vote) + ' chacun' : '', '#ff8a6a', 2.0);
   }
   res.boit.forEach((b, j) => { if (b && j !== MOI) encaisser(j); });
 }
@@ -1099,6 +1107,13 @@ function panneauVote(etat) {
   const p = ouvrirPanneau('');
   if (!etat.carte) return;
   p.appendChild(blocCarte(etat.carte));
+  if (monSecours && monSecours.manche === etat.manche) {
+    const s = document.createElement('div');
+    s.className = 'mon-vote';
+    s.innerHTML = '🛟 Second pari : <b class="p"></b>';
+    s.querySelector('b').textContent = monSecours.joueur === MOI ? 'toi' : prenom(monSecours.joueur);
+    p.appendChild(s);
+  }
   if (monVote && !enEdition) {
     const m = document.createElement('div');
     m.className = 'mon-vote';
@@ -1197,7 +1212,7 @@ function tableauManche(etat) {
     tr.className = j === MOI ? 'moi' : '';
     const cells = [[(res.designes.includes(j) ? '👉 ' : '') + nom + (j === MOI ? ' (toi)' : '')]];
     if (avecVotes) cells.push([vote ? etat.joueurs[vote.cible] : '·']);
-    cells.push(pari ? [(pari.bon ? '✓ ' : '✗ ') + etat.joueurs[pari.pari], pari.bon ? 'ok' : 'ko'] : ['pas de vote', 'ko']);
+    cells.push(pari ? [(pari.bon ? '✓ ' : '✗ ') + etat.joueurs[pari.pari] + (typeof pari.secours === 'number' ? ' ou ' + etat.joueurs[pari.secours] : ''), pari.bon ? 'ok' : 'ko'] : ['pas de vote', 'ko']);
     cells.push([res.boit[j] ? String(res.boit[j]) : '', 'n']);
     cells.forEach(([txt, cl]) => { const td = document.createElement('td'); td.textContent = txt; if (cl) td.className = cl; tr.appendChild(td); });
     t.appendChild(tr);
@@ -1296,11 +1311,11 @@ function panneauFin(etat) {
     ts.querySelector('b').textContent = f.titre.map(j => j === MOI ? 'toi' : etat.joueurs[j]).join(', ') + ' (' + etat.designations[f.titre[0]] + ' désignations)';
     p.appendChild(ts);
   }
-  if (f.derniers.length) {
+  if (f.derniers.length && f.derniers[0].boit) {
     const qui = f.derniers.map(d => d.joueur);
     const n = f.derniers[0].boit;
-    p.appendChild(aide('🍺 ' + (qui.length === 1 && qui[0] === MOI ? 'Tu es dernier : tu bois ' + n + ' gorgées.'
-      : qui.map(j => nomDe(j)).join(', ') + ' : dernier' + (qui.length > 1 ? 's, boivent ' : ', boit ') + n + ' gorgées.')));
+    p.appendChild(aide('🍺 ' + (qui.length === 1 && qui[0] === MOI ? 'Tu es dernier : tu bois ' + gorgees(n) + '.'
+      : qui.map(j => nomDe(j)).join(', ') + ' : dernier' + (qui.length > 1 ? 's, boivent ' : ', boit ') + gorgees(n) + '.')));
   }
   p.appendChild(aide('Une autre ? Ceux qui sont arrivés en cours de partie s’assoient.'));
   const n = joueursProchainePartie(etat);
@@ -1438,6 +1453,12 @@ const JOUEURS_MIN = 3;
 const JOUEURS_MAX = 12;
 
 // Écran d'accueil, connexion, salle d'attente et QR : communs à tous les jeux.
+// Objet de Grande Soirée (commun/objets-jeu.js) : quand son bouton sert à quelque chose. Le serveur vérifie aussi.
+window.objetPossible = () => {
+  const e = etatCourant;
+  return !!e && enPartie && MOI < e.joueurs.length && e.phase === 'vote' && !(monSecours && monSecours.manche === e.manche);
+};
+
 const salon = creerSalon({
   jeu: 'quidenous',
   titre: 'Qui de nous ?',

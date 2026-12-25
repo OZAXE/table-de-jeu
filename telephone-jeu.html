@@ -478,7 +478,7 @@ function zoneDessin() {
   toile.addEventListener('pointerup', fin);
   toile.addEventListener('pointercancel', fin);
   toile.addEventListener('lostpointercapture', fin);
-  requestAnimationFrame(() => { peindre(toile, travail.traits); majEncre(); });
+  requestAnimationFrame(() => { if (travail) { peindre(toile, travail.traits); majEncre(); } });   // la partie a pu finir entre-temps
 
   const couleurs = el('div', { class: 'couleurs' });
   const outils = el('div', { class: 'outils' });

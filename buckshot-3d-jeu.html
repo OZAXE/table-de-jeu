@@ -366,6 +366,7 @@ import { eclairer, pinte, sousBock, remplir, prenom } from './da/patte.js';
 import { animerFetes, decorerFetes } from './da/fetes3d.js';
 import { suivreZoneLibre } from './da/cadrage.js';
 import { creerSalon } from './commun/salon.js';
+import { dosesDe, dosesReglees, gorgees, gorgeesDues, reglesDoses } from './commun/doses.js';
 import {
   FOND as FOND_SALOON, POLICE_TEXTE, POLICE_TITRE, preparerAmbianceSaloon, creerTableSaloon,
   creerDecorSaloon, quandPolicesSaloon, creerChaiseSaloon, LUMIERE,
@@ -1410,6 +1411,8 @@ let suivi = null;             // fourchette publique des réelles restantes
 let monRegard = null;         // { position, nature } : ce que MA Loupe / MON Téléphone a montré
 let gorgeesDebutManche = null;
 let dernierEvenement = '';
+// Grande Soirée : « Œil de lynx » se joue à son tour de tirer (commun/objets-jeu.js).
+window.objetPossible = () => !!etatCourant && etatCourant.phase === 'objets' && etatCourant.courant === MOI;
 let compoTotal = 6, compoReel = 2;
 
 // Les noms du serveur sont sans accents (BT_OBJETS) : on affiche les nôtres.
@@ -1512,6 +1515,7 @@ function appliquerEtat(etat) {
     else construireTable(etat.joueurs);
   }
   etatCourant = etat;
+  reglesDoses('buckshot', etat);
 
   const nouvelleManche = etat.phase === 'objets' && (!avant || avant.phase !== 'objets');
   const finDeManche = etat.phase === 'composition' && avant && avant.phase === 'objets';
@@ -1531,7 +1535,7 @@ function appliquerEtat(etat) {
     const ch = etat.joueurs[etat.chargeur];
     dernierEvenement = 'Manche terminée. ' + (etat.chargeur === MOI ? 'Tu recharges.' : ch + ' recharge.');
     quandLibre(() => (etat.double
-      ? messageCentral('DERNIÈRE MANCHE', 'les gorgées comptent double', '#ff6a4c', 2.6)
+      ? messageCentral('DERNIÈRE MANCHE', (dosesReglees('buckshot', etat) ? 'les coups' : 'les gorgées') + ' comptent double', '#ff6a4c', 2.6)
       : messageCentral('Fin de manche', etat.chargeur === MOI ? 'à toi de recharger' : ch + ' recharge', '#f0d59a', 2.2)));
   }
 
@@ -1687,14 +1691,16 @@ function animerTir(msg) {
       const s = sieges[msg.cible];
       if (s && etatCourant) s.objectif = niveauGorgees((etatCourant.gorgees[msg.cible] || 0) + msg.gorgees);
       encaisser(msg.cible);
-      texteFlottant(pos, '+' + msg.gorgees, msg.gorgees > 1 ? 'gorgées' : 'gorgée', '#ff8a5c', 0.42);
-      Soiree.annonce('💥 RÉELLE !', (msg.cible === MOI ? 'Tu bois ' : nomCible + ' boit ') + msg.gorgees
-        + (msg.gorgees > 1 ? ' gorgées' : ' gorgée') + (etatCourant && etatCourant.double ? ' (dernière manche : double)' : msg.gorgees > 1 ? ' (scie)' : ''), {
+      const regle = dosesReglees('buckshot', etatCourant), unite = regle ? 'coup' : 'gorgée';
+      const boit = regle && !msg.a_boire ? (msg.cible === MOI ? 'Tu encaisses, rien à boire' : nomCible + ' encaisse, rien à boire')
+        : (msg.cible === MOI ? 'Tu bois ' : nomCible + ' boit ') + gorgees(regle ? msg.a_boire : msg.gorgees);
+      texteFlottant(pos, '+' + msg.gorgees, unite + (msg.gorgees > 1 ? 's' : ''), '#ff8a5c', 0.42);
+      Soiree.annonce('💥 RÉELLE !', boit + (etatCourant && etatCourant.double ? ' (dernière manche : double)' : msg.gorgees > 1 ? ' (scie)' : ''), {
         couleur: '#ff6a4c', duree: 2.2, flash: true,
         // Avant tout toucher de l'écran, le navigateur refuse la vibration
         // (et l'inscrit en erreur dans la console) : on ne la demande pas.
         vibrer: msg.cible === MOI && peutVibrer() ? [120, 60, 160] : null });
-      dernierEvenement += 'réelle ! ' + (msg.cible === MOI ? 'Tu bois ' : nomCible + ' boit ') + msg.gorgees + '.';
+      dernierEvenement += 'réelle ! ' + boit + '.';
     } else {
       texteFlottant(pos, '♥', 'à blanc', '#cfe2ea', 0.42);
       Soiree.annonce('♥ À BLANC', msg.soi
@@ -1739,11 +1745,17 @@ function ecranFinManche(msg) {
   const perdants = max > 0 ? assis.filter(n => bues[n] === max) : [];
   const gagnants = max > min ? assis.filter(n => bues[n] === min) : [];
   const moi = MOI < msg.joueurs.length ? msg.joueurs[MOI] : null;
-  const total = valeurs.reduce((a, b) => a + b, 0);
+  // Le verdict compare les coups encaissés ; ce qui s'affiche, c'est ce qu'on a vraiment bu.
+  const regle = dosesReglees('buckshot', etatCourant), d = dosesDe('buckshot', etatCourant);
+  if (regle) assis.forEach(nom => {
+    const i = msg.joueurs.indexOf(nom);
+    bues[nom] = gorgeesDues(d, gorgeesDebutManche[i] || 0, msg.gorgees[i] || 0);
+  });
+  const total = Object.values(bues).reduce((a, b) => a + b, 0);
   Soiree.ecranResultat({
     evt: 'manche', perdants, gagnants, bues, joueurs: assis,
     titre: moi && perdants.includes(moi) ? 'Tournée pour toi !' : moi && gagnants.includes(moi) ? 'Tu t’en sors bien !' : 'Fin de la manche',
-    sous: (perdants.length ? perdants.join(' et ') + (perdants.length > 1 ? ' ont' : ' a') + ' le plus bu (' + max + ')' : 'Personne n’a bu')
+    sous: (perdants.length ? perdants.join(' et ') + (perdants.length > 1 ? ' ont' : ' a') + (regle ? ' le plus encaissé (' + max + ' coup' + (max > 1 ? 's' : '') + ')' : ' le plus bu (' + max + ')') : 'Personne n’a bu')
       + ' · ' + total + ' gorgée' + (total > 1 ? 's' : '') + ' servie' + (total > 1 ? 's' : '') + ' cette manche',
     duree: 6,
   });
@@ -1792,7 +1804,7 @@ function majBandeau(etat) {
 
 function majCompteur(etat) {
   const manche = etat.manche && etat.phase !== 'fin'
-    ? 'Manche ' + etat.manche + '/' + etat.manches + (etat.double ? ' · <span class="scie">gorgées ×2</span>' : '') : '';
+    ? 'Manche ' + etat.manche + '/' + etat.manches + (etat.double ? ' · <span class="scie">' + (dosesReglees('buckshot', etat) ? 'coups' : 'gorgées') + ' ×2</span>' : '') : '';
   if (etat.phase !== 'objets') { elCompteur.innerHTML = manche; return; }
   const cartes = etat.pile_reste + ' carte' + (etat.pile_reste > 1 ? 's' : '');
   let reelles;
@@ -1836,7 +1848,7 @@ function majListeJoueurs(etat) {
     const v = document.createElement('span');
     v.className = 'val';
     v.textContent = etat.gorgees[i];
-    v.title = 'gorgées bues';
+    v.title = dosesReglees('buckshot', etat) ? 'coups encaissés' : 'gorgées bues';
 
     d.append(p, n, o, j, v);
     elJoueurs.appendChild(d);
@@ -1845,7 +1857,7 @@ function majListeJoueurs(etat) {
   etat.joueurs.forEach((nom, i) => {
     if (!sieges[i]) return;
     const actif = (etat.phase === 'objets' && etat.courant === i) || (etat.phase === 'composition' && etat.chargeur === i);
-    majEtiquette(sieges[i].etiquette, nom + ' · ' + etat.gorgees[i] + ' 🍺', actif, etat.partis[i]);
+    majEtiquette(sieges[i].etiquette, nom + ' · ' + etat.gorgees[i] + (dosesReglees('buckshot', etat) ? ' 💥' : ' 🍺'), actif, etat.partis[i]);
   });
 }
 
@@ -1962,7 +1974,7 @@ function panneauFin(etat) {
   const noms = perdants.map(i => etat.joueurs[i]);
   const p = ouvrirPanneau(perdants.length === 1 && perdants[0] === MOI ? '💀 Tu perds la partie'
     : noms.length ? '💀 ' + noms.join(' et ') + (noms.length > 1 ? ' perdent' : ' perd') + ' la partie' : 'Personne n’a bu !');
-  if (noms.length) p.appendChild(aide('Le plus de gorgées au bout de ' + etat.manches + ' manches.'));
+  if (noms.length) p.appendChild(aide((dosesReglees('buckshot', etat) ? 'Le plus de coups encaissés' : 'Le plus de gorgées') + ' au bout de ' + etat.manches + ' manches.'));
   p.appendChild(bilanManche(etat));
   const r = rangee();
   r.appendChild(bouton('Rejouer', '', () => Soiree.lancer('buckshot', o => envoyerIntention(MOI, { type: 'bt_demarrer', ...o }))));

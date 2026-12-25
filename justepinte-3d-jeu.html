@@ -273,6 +273,7 @@ import { boite, eclairer, pinte, remplir, sousBock, prenom as dessinerPrenom } f
 import { animerFetes, decorerFetes } from './da/fetes3d.js';
 import { suivreZoneLibre } from './da/cadrage.js';
 import { creerSalon } from './commun/salon.js';
+import { dosesDe, gorgees, reglesDoses } from './commun/doses.js';
 import { blocDistribution, texteDistribution } from './commun/distribuer.js';
 import {
   FOND as FOND_SALLE, preparerAmbiancePub, creerTablePub, creerDecorPub, creerChaisePub,
@@ -807,6 +808,7 @@ const elPanneau = document.getElementById('panneau');
 const elJoueurs = document.getElementById('joueurs');
 
 let etatCourant = null;
+let fourchette = null;        // objet « La fourchette » : { manche, bas, haut }
 let maReponse = null;        // ma réponse à la question en cours (le serveur la garde secrete)
 let mancheReponse = 0;       // la manche de cette réponse
 let enEdition = false;       // je modifie une réponse déjà envoyée
@@ -871,6 +873,9 @@ function clientRecevoir(msg) {
     case 'jp_distribution':
       quandLibre(() => annoncerDon(msg.joueur, msg.pour, '🎯 ' + prenom(msg.joueur) + ' distribue'));
       break;
+    case 'jp_fourchette':       // objet de Grande Soirée : deux bornes, pour moi seul
+      quandLibre(() => { fourchette = msg; rafraichirPanneau(true); });
+      break;
     case 'jp_reponse':
       quandLibre(() => {
         MOI = msg.index;
@@ -899,6 +904,7 @@ function appliquerEtat(etat) {
     else construireTable(etat.joueurs);
   }
   etatCourant = etat;
+  reglesDoses('justepinte', etat);
   echeanceLocale = etat.delai === null || etat.delai === undefined ? null : Date.now() + etat.delai * 1000;
   if (etat.categories && etat.categories.length) categoriesChoisies = etat.categories.slice();
   if (MANCHES.includes(etat.nb_manches)) manchesChoisies = etat.nb_manches;
@@ -941,12 +947,12 @@ function annoncerManche(etat) {
   const mille = res.mille.map(m => m.joueur);
   const don = res.distribution;
   if (mille.includes(MOI)) {
-    annoncer('🎯 DANS LE MILLE', don && don.joueur === MOI ? 'Choisis qui boit tes ' + don.nb + ' gorgées' : 'Un point de plus', '#9fe0b4', 2.4, { flash: true, vibrer: [60, 40, 120] });
+    annoncer('🎯 DANS LE MILLE', don && don.joueur === MOI ? 'Choisis qui boit ' + (don.nb > 1 ? 'tes ' + don.nb + ' gorgées' : 'ta gorgée') : 'Un point de plus', '#9fe0b4', 2.4, { flash: true, vibrer: [60, 40, 120] });
   } else if (moi && moi.boit) {
     annoncer('🍺 Tu bois ' + moi.boit, 'Trop loin cette fois', '#ff8a6a', 2.0, { vibrer: 200 });
     encaisser(MOI);
   } else if (res.sans_reponse.some(s => s.joueur === MOI)) {
-    annoncer('⏱ Trop tard', 'Pas de réponse : 2 gorgées', '#ff8a6a', 2.0);
+    annoncer('⏱ Trop tard', 'Pas de réponse : ' + gorgees(res.sans_reponse.find(s => s.joueur === MOI).boit), '#ff8a6a', 2.0);
     encaisser(MOI);
   } else if (mille.length) {
     annoncer('🎯 ' + mille.map(j => prenom(j)).join(', '), 'Dans le mille !', '#9fe0b4', 2.0);
@@ -970,7 +976,7 @@ function majArdoise(etat) {
       bas: etat.question.info || '' });
   } else if (etat.phase === 'fin' && etat.final) {
     const top = etat.final.classement.slice(0, 3).map((j, k) => ['🥇', '🥈', '🥉'][k] + ' ' + etat.joueurs[j] + ' : ' + etat.points[j] + ' pts');
-    decor.ecrireArdoise({ titre: 'Classement', lignes: top, bas: 'Le dernier boit 3 !' });
+    decor.ecrireArdoise({ titre: 'Classement', lignes: top, bas: dosesDe('justepinte', etat).fin_dernier ? 'Le dernier boit ' + dosesDe('justepinte', etat).fin_dernier + ' !' : '' });
   }
 }
 
@@ -1133,6 +1139,15 @@ function panneauQuestion(etat) {
   const p = ouvrirPanneau('');
   if (!q) return;
   p.appendChild(blocQuestion(q));
+  if (fourchette && fourchette.manche === etat.manche) {
+    const f = document.createElement('div');
+    f.className = 'ma-reponse';
+    f.innerHTML = '🍴 Entre <b></b> et <b></b>';
+    const bornes = f.querySelectorAll('b');
+    bornes[0].textContent = texteValeur(fourchette.bas, q.unite);
+    bornes[1].textContent = texteValeur(fourchette.haut, q.unite);
+    p.appendChild(f);
+  }
   const uniteAffichee = q.unite === 'année' ? '' : q.unite.replace(/^e /, 'e ');
   if (maReponse !== null && !enEdition) {
     const m = document.createElement('div');
@@ -1244,7 +1259,7 @@ function panneauRevelation(etat) {
     const moi = don.joueur === MOI;
     const rapide = don.egalite ? ' (le plus rapide)' : '';
     p.appendChild(aide('🎯 ' + (don.pour ? (moi ? 'Tu distribues' : prenom(don.joueur) + ' distribue') + rapide + ' : ' + texteDistribution(don.pour, i => (i === MOI ? 'toi' : prenom(i))) + '.'
-      : prenom(don.joueur) + rapide + (etat.partis[don.joueur] ? ' est parti avec ses ' : ' choisit qui boit ses ') + don.nb + ' gorgées.')));
+      : prenom(don.joueur) + rapide + (etat.partis[don.joueur] ? ' est parti avec ' : ' choisit qui boit ') + (don.nb > 1 ? 'ses ' + don.nb + ' gorgées.' : 'sa gorgée.'))));
   }
   p.appendChild(tableauManche(etat));
   const r = rangee();
@@ -1283,8 +1298,8 @@ function panneauFin(etat) {
   if (f.derniers.length) {
     const qui = f.derniers.map(d => d.joueur);
     const n = f.derniers[0].boit;
-    p.appendChild(aide('🍺 ' + (qui.length === 1 && qui[0] === MOI ? 'Tu es dernier : tu bois ' + n + ' gorgées.'
-      : qui.map(j => nomDe(j)).join(', ') + ' : dernier' + (qui.length > 1 ? 's, boivent ' : ', boit ') + n + ' gorgées.')));
+    p.appendChild(aide('🍺 ' + (qui.length === 1 && qui[0] === MOI ? 'Tu es dernier : tu bois ' + gorgees(n) + '.'
+      : qui.map(j => nomDe(j)).join(', ') + ' : dernier' + (qui.length > 1 ? 's, boivent ' : ', boit ') + gorgees(n) + '.')));
   }
   p.appendChild(aide('Une autre ? Ceux qui sont arrivés en cours de partie s’assoient.'));
   const n = joueursProchainePartie(etat);
@@ -1367,6 +1382,12 @@ const JOUEURS_MIN = 2;
 const JOUEURS_MAX = 12;
 
 // Écran d'accueil, connexion, salle d'attente et QR : communs à tous les jeux.
+// Objet de Grande Soirée (commun/objets-jeu.js) : quand son bouton sert à quelque chose. Le serveur vérifie aussi.
+window.objetPossible = () => {
+  const e = etatCourant;
+  return !!e && enPartie && MOI < e.joueurs.length && e.phase === 'question';
+};
+
 const salon = creerSalon({
   jeu: 'justepinte',
   titre: 'Le Juste Pinte',
