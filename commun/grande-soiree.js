@@ -22,6 +22,7 @@
     :host(.fete) { --noir: #0f2238; --papier: #f7fbff; --rouge: #f4574a; --jaune: #f3c44d; --bleu: #a6d8f2; --rose: #6cc596; --plat: #24405f; --doux: #c9d9e8; }
     * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
     [hidden] { display: none !important; }
+    .tout { position: absolute; inset: 0; background: var(--noir); }
     .fond { position: fixed; inset: 0; display: flex; flex-direction: column; background: var(--noir); color: var(--papier);
       font: 700 18px/1.3 var(--texte); touch-action: manipulation; }
     button { font: 400 26px/1 var(--titre); color: inherit; background: none; border: 0; border-radius: 0; cursor: pointer; min-height: 52px; padding: 5px 14px 2px; touch-action: manipulation; }
@@ -31,6 +32,19 @@
     svg { width: 0.86em; height: 0.86em; vertical-align: -0.06em; fill: currentColor; }
     h1, h2 { font: 400 44px/0.95 var(--titre); }
     h2 { font-size: 34px; }
+
+    /* La table des potes (da/table-soiree.js), derrière l'écran : la page glisse par-dessus. */
+    .avec-table .fond { background: none; }
+    .avec-table .haut { background: linear-gradient(rgba(12, 10, 14, 0.82), rgba(12, 10, 14, 0.5) 70%, transparent); }
+    .avec-table .corps { padding-left: 0; padding-right: 0; }
+    .avec-table .corps > .large { margin-top: var(--table); padding: 8px 10px 12px; background: var(--noir); min-height: calc(100% - var(--table)); }
+    .avec-table .bas { background: var(--noir); }
+    .avec-table .suspense { align-content: end; padding: 40px 16px 26px; background: linear-gradient(transparent 38%, rgba(12, 10, 14, 0.86) 58%, var(--noir) 74%); }
+    .avec-table .suivant { display: block; }
+    .avec-table .suivant div { display: flex; align-items: baseline; gap: 10px; }
+    .avec-table .suivant h2 { font-size: 28px; }
+    .avec-table .suivant + .pose { margin-top: 4px; }
+    .avec-table .suivant img { display: none; }
 
     /* Ma bourse et le temps, toujours en haut */
     .haut { display: flex; align-items: center; gap: 16px; padding: max(8px, env(safe-area-inset-top)) 14px 6px; font: 400 34px/1 var(--titre); }
@@ -94,6 +108,9 @@
     .coups { display: grid; gap: 6px; margin-top: 12px; }
     .coups button { width: 100%; min-height: 62px; padding: 9px 12px 7px; text-align: left; background: var(--noir); color: var(--papier); font-size: 28px; }
     .coups small { display: block; margin-top: 2px; font: 700 16px/1.2 var(--texte); }
+    .coups button:has(.voix) { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+    .coups button[aria-pressed="true"] { background: var(--papier); color: var(--noir); box-shadow: inset 0 0 0 3px var(--noir); }
+    .bleu .coups button:disabled { opacity: 1; }
     .tuiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
     .tuiles button { --c: var(--jaune); background: var(--c); color: var(--noir); min-height: 88px; padding: 14px 6px 12px; clip-path: var(--dechire); font-size: 28px; }
     .tuiles small { display: block; margin-top: 3px; font: 700 15px/1.15 var(--texte); }
@@ -189,7 +206,7 @@
   const egal = (a, b) => String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase();
 
   // --- Le calque ---
-  let hote = null, racine = null, fond = null;
+  let hote = null, racine = null, fond = null, tout = null;
   function poserCalque() {
     if (hote) return;
     hote = document.createElement('div');
@@ -198,7 +215,8 @@
     hote.style.cssText = 'position:fixed;inset:0;z-index:99985';
     racine = hote.attachShadow({ mode: 'open' });
     fond = el('div', { class: 'fond', role: 'dialog', 'aria-label': 'Grande Soirée' });
-    racine.append(el('style', {}, STYLE), fond);
+    tout = el('div', { class: 'tout' }, fond);
+    racine.append(el('style', {}, STYLE), tout);
     document.body.appendChild(hote);
     habiller();
     // Un état arrive dès que quelqu'un est prêt. Redessiner entre l'appui et le relâchement ferait
@@ -218,10 +236,93 @@
   function habiller() { if (hote) hote.classList.toggle('fete', !!(window.Fete && Fete.active())); }
   window.addEventListener('shield-fete', habiller);
   function retirerCalque() {
+    fermerTable();
     if (hote) hote.remove();
-    hote = racine = fond = null;
+    hote = racine = fond = tout = null;
     doigt = aRedessiner = false;
   }
+
+  // --- La table des potes, en 3D, derrière les écrans (da/table-soiree.js) ---
+  // Un décor : s'il ne se charge pas (3D absente, réseau), les écrans vivent très bien sans lui.
+  let moduleTable = null, demandee = false, table = null;
+  function chargerTable() {
+    if (demandee || !document.querySelector('script[type="importmap"]')) return;      // la page n'a pas de 3D
+    demandee = true;
+    import(new URL('../da/table-soiree.js', ICI).href).then((m) => { moduleTable = m; if (fond) { dresser(); dessiner(); } }).catch(() => {});
+  }
+  function ouvrirTable() {
+    if (table || !moduleTable || !tout) return;
+    const lieu = el('div', {});
+    tout.insertBefore(lieu, fond);
+    try { table = moduleTable.creerTableSoiree(lieu, { image: vraieImage }); } catch (e) { moduleTable = null; lieu.remove(); return; }
+    if (!racine.querySelector('.st-table')) racine.prepend(el('style', { class: 'st-table' }, moduleTable.STYLE_TABLE));
+    figer(true);
+    // On arrive au podium avec les bourses d'avant le jeu : les gains tombent sous les yeux de tous.
+    if (E.phase === 'podium') table.etat(surTable(true));
+  }
+  function fermerTable() {
+    if (table) table.fermer();
+    table = null;
+    figer(false);
+  }
+  // Deux scènes 3D à la fois, c'est trop pour un téléphone : celle du jeu, cachée dessous, attend.
+  const vraieImage = window.requestAnimationFrame.bind(window);
+  let figee = false, attendent = [];
+  window.requestAnimationFrame = (f) => {
+    if (!figee || (f.name !== 'boucle' && f.name !== 'animer')) return vraieImage(f);
+    attendent.push(f);
+    return 0;
+  };
+  function figer(oui) {
+    figee = oui;
+    if (oui) return;
+    const l = attendent; attendent = [];
+    l.forEach(vraieImage);
+  }
+  const jeuPose = () => (E.phase === 'final' ? { jeu: 'trophee' } : E.phase === 'podium' ? { jeu: E.podium.jeu, titre: E.podium.titre } : suivant());
+  function surTable(avantJeu) {
+    let joueurs = E.joueurs.map((j) => Object.assign({}, j));
+    if (avantJeu) {
+      joueurs.forEach((j) => {
+        const l = E.podium.lignes.find((x) => egal(x.nom, j.nom));
+        if (l) { j.pieces -= bilan(l); j.etoiles -= l.etoile ? 1 : 0; }
+      });
+    }
+    if (E.phase === 'final') {
+      // Les étoiles bonus n'arrivent devant leur gagnant qu'au moment où on les annonce.
+      const dites = revelation === null ? E.final.bonus.length : etapes().slice(0, revelation + 1).filter((x) => x.etoile).length;
+      joueurs = E.final.classement.map((j) => Object.assign({}, j, { etoiles: j.etoiles - E.final.bonus.slice(dites).filter((b) => b.noms.some((n) => egal(n, j.nom))).length }));
+    }
+    const jeu = jeuPose(), c = E.phase === 'choix' && E.choix;
+    return { joueurs, moi: moi() && moi().nom, jeux: c ? c.jeux : jeu.jeu ? [jeu] : [], choisit: c && c.par ? [c.par] : [] };
+  }
+  function dresser() {
+    ouvrirTable();
+    if (table) table.etat(surTable());
+  }
+  // Part de l'écran laissée à la table, et ce qu'on y regarde.
+  const PARTS = { attente: 0.36, podium: 0.4, vols: 0.46, choix: 0.46, pause: 0.36, final: 0.48 };
+  function cadrerTable() {
+    const H = window.innerHeight, plein = E.phase === 'lancement' || (E.phase === 'final' && revelation !== null);
+    // Téléphone couché : pas la place, sauf quand la table occupe tout l'écran.
+    const visible = !!table && !consulter && E.joueurs.length > 0 && (plein || H > 460);
+    tout.classList.toggle('avec-table', visible);
+    if (!table) return;
+    if (!visible) { table.cadrer(null); return; }
+    const barre = fond.querySelector('.haut'), haut = barre ? barre.offsetHeight : 10;
+    let regard = 'table', fete = null;
+    if (E.phase === 'lancement') regard = 'jeu';
+    if (E.phase === 'final') {
+      const x = plein ? etapes()[revelation] : { etoile: true, noms: E.final.vainqueurs };
+      regard = x.etoile ? (x.noms.length === 1 ? x.noms[0] : 'table') : revelation ? 'jeu' : 'table';
+      if (x.etoile) fete = x.noms;
+    }
+    const hauteur = Math.round(H * (plein ? 1 : PARTS[E.phase] || 0.36));
+    tout.style.setProperty('--table', Math.max(0, hauteur - haut - 12) + 'px');
+    table.cadrer({ hauteur, haut, bas: plein ? Math.round(H * 0.4) : 26 }, regard);
+    table.feter(fete);
+  }
+  window.addEventListener('resize', () => { if (fond && E) cadrerTable(); });
 
   const NIVEAUX = {
     tranquille: ['Tranquille', 'environ 5 gorgées par heure'],
@@ -247,7 +348,7 @@
   const agir = (type, plus) => { if (Soiree.envoyerTable) Soiree.envoyerTable(Object.assign({ type }, plus)); };
   const ouvrir = (f) => { feuille = f; ouverteA = Date.now(); dessiner(); };
   const fermerPuis = (type, plus) => { feuille = null; agir(type, plus); dessiner(); };
-  const PLEIN = ['attente', 'podium', 'vols', 'pause', 'lancement', 'final'];
+  const PLEIN = ['attente', 'podium', 'vols', 'choix', 'pause', 'lancement', 'final'];
 
   // Appelé par commun/soiree.js pour chaque message « gs_… » du serveur.
   // Les autres scripts du mode (commun/objets-jeu.js) les reçoivent ensuite, par ecouter().
@@ -275,13 +376,14 @@
       if (racine) racine.querySelectorAll('.avis').forEach((a) => a.remove());      // elle parlait de la phase d'avant
       if (E.phase === 'vols') debutVols = debut ? Date.now() / 1000 - 25 : derniereNouvelle() + 0.001;
       pari = null; changer = false; feuille = null; montant = 0; consulter = false;
-      if (['vols', 'pause'].includes(E.phase) && !debut) Soiree.sonnerTour();
+      if (['vols', 'choix', 'pause'].includes(E.phase) && !debut) Soiree.sonnerTour();
       if (E.phase === 'final') {
         revelation = debut ? null : 0;       // page rechargée : pas de suspense une deuxième fois
         if (!debut) setTimeout(avancer, etapes()[0].duree);
       }
     }
     onglet(E.phase === 'jeu');
+    chargerTable();
     afficher();
   }
   function afficher() {
@@ -289,6 +391,7 @@
     document.documentElement.classList.toggle('gs-ouverte', ouvert);
     if (!ouvert) { feuille = null; retirerCalque(); return; }
     poserCalque();
+    if (!consulter) dresser();
     dessiner();
   }
   function feter() {
@@ -334,12 +437,15 @@
     const vue = E.phase + (consulter ? '-classement' : '');
     const avant = fond.querySelector('.corps'), haut = avant && avant.dataset.vue === vue ? avant.scrollTop : 0;
     const choixAvant = fond.querySelector('.choix'), hautChoix = choixAvant && feuille && choixAvant.dataset.nom === feuille.nom ? choixAvant.scrollTop : 0;
-    const contenu = consulter ? ecranClassement() : { attente: ecranAttente, podium: ecranPodium, vols: ecranVols, pause: ecranPause, lancement: ecranLancement, final: ecranFinal }[E.phase]();
+    const ecran = consulter ? ecranClassement : { attente: ecranAttente, podium: ecranPodium, vols: ecranVols, choix: ecranChoix, pause: ecranPause, lancement: ecranLancement, final: ecranFinal }[E.phase];
+    const contenu = ecran();
     fond.replaceChildren(...contenu.filter(Boolean), ...(feuille ? [feuilleOuverte()] : []));
     const apres = fond.querySelector('.corps');
-    if (apres) { apres.dataset.vue = vue; apres.scrollTop = haut; }
+    if (apres) { apres.dataset.vue = vue; }
     const choix = fond.querySelector('.choix');
     if (choix) { choix.dataset.nom = feuille.nom; choix.scrollTop = hautChoix; }
+    cadrerTable();
+    if (apres) apres.scrollTop = haut;
     battre();
   }
   const corps = (...contenu) => el('div', { class: 'corps' }, el('div', { class: 'large' }, ...contenu));
@@ -506,6 +612,18 @@
     return [barreHaut(), corps(blocs), bas(actifs ? el('button', { class: 'principal', onclick: () => agir('gs_pret', { oui: true }) }, 'Je ne vole pas') : el('p', {}, 'Les mises arrivent…'), reprendreMain())];
   }
 
+  // --- Le choix du prochain jeu, à certaines pauses : la table vote, ou un seul joueur décide ---
+  function ecranChoix() {
+    const c = E.choix || { jeux: [] }, m = moi(), vote = c.type === 'vote', aMoi = !!m && (vote || egal(c.par, m.nom));
+    const clair = aMoi && !vote;
+    return [barreHaut(), corps(el('section', { class: 'feuille ' + (aMoi ? 'jaune' : 'bleu') },
+      el('h2', {}, clair ? 'À toi de choisir' : c.titre || 'Le prochain jeu'),
+      c.texte && el('p', {}, c.texte),
+      el('div', { class: 'coups' }, c.jeux.map((j) => el('button', { disabled: !aMoi, 'aria-pressed': aMoi && m.vote === j.jeu ? 'true' : 'false', onclick: () => agir('gs_choisir', { jeu: j.jeu }) },
+        el('span', {}, j.titre, j.deja_joue && el('small', {}, 'déjà joué ce soir')), vote && el('span', { class: 'voix' }, (j.voix || 0) + ' voix')))))),
+    bas(el('p', {}, vote ? 'Tu peux changer d’avis jusqu’à la fin.' : aMoi ? 'Ton choix est définitif.' : (c.par || 'Quelqu’un') + ' choisit le prochain jeu…'), reprendreMain())];
+  }
+
   // --- La pause : la mise, et les trois coups possibles ---
   const pas = () => (moi().mise_max > 20 ? 5 : moi().mise_max > 10 ? 2 : 1);
   function ecranPause() {
@@ -538,6 +656,11 @@
     }
     return [barreHaut(), corps(blocs), bas(boutonPret(m && m.mise ? 'Je suis prêt' : 'Prêt, sans miser', bloque))];
   }
+  // Petit téléphone : le montant s'ouvre sous le bord de l'écran, on l'y amène.
+  function montrerMontant() {
+    const g = fond && fond.querySelector('.gain');
+    if (g) g.scrollIntoView({ block: 'nearest' });
+  }
   function remplirMise(bloc, m, j) {
     if (m.espion) {
       bloc.append(el('p', { class: 'secret' }, m.espion.pari ? m.espion.nom + ' mise ' + pieces(m.espion.pari.montant) + ' sur « ' + m.espion.pari.texte + ' ».' : m.espion.nom + ' n’a pas encore misé.'));
@@ -558,7 +681,7 @@
     const choisi = E.paris.find((o) => o.id === pari);
     bloc.append(el('p', { class: 'pose' }, j.equipes ? 'Ton camp va gagner ?' : 'Tu finis où ?'),
       el('div', { class: 'paris', role: 'group', 'aria-label': 'Ton pari' }, E.paris.map((o) => el('button',
-        { 'aria-pressed': o.id === pari ? 'true' : 'false', onclick: () => { pari = pari === o.id ? null : o.id; dessiner(); } }, el('span', {}, o.texte), el('span', {}, '×' + o.mult)))));
+        { 'aria-pressed': o.id === pari ? 'true' : 'false', onclick: () => { pari = pari === o.id ? null : o.id; dessiner(); montrerMontant(); } }, el('span', {}, o.texte), el('span', {}, '×' + o.mult)))));
     if (!choisi) return;
     const bouger = (n) => { montant = Math.max(mini, Math.min(m.mise_max, montant + n)); dessiner(); };
     bloc.append(el('div', { class: 'combien' },
@@ -624,11 +747,11 @@
     const h = jeSuisHote();
     return poser('Réglages', 'Ton rythme, sans perdre de pièces :',
       CRANS.map(([id, nom]) => ligne(nom, '', '', () => agir('gs_cran', { cran: id }), { 'aria-pressed': id === m.cran ? 'true' : 'false' })),
-      h && ['vols', 'pause'].includes(E.phase) && [E.phase === 'pause' && [el('p', { class: 'partie' }, 'Le niveau de toute la table :'),
+      h && ['vols', 'choix', 'pause'].includes(E.phase) && [E.phase === 'pause' && [el('p', { class: 'partie' }, 'Le niveau de toute la table :'),
         E.reglages.niveaux.map((k) => ligne(NIVEAUX[k][0], NIVEAUX[k][1], '', () => agir('gs_niveau', { niveau: k }), { 'aria-pressed': k === E.niveau ? 'true' : 'false' }))],
         el('p', { class: 'partie' }, 'La pause :'),
         ligne(E.attente ? 'Relancer le chrono' : 'Arrêter le chrono', E.attente ? '' : 'le temps d’une vraie pause', '', () => fermerPuis('gs_attendre', { oui: !E.attente })),
-        ligne(E.phase === 'vols' ? 'Passer aux mises' : 'Lancer le jeu maintenant', 'sans attendre les autres', '', () => fermerPuis('gs_lancer'))],
+        ligne(E.phase === 'vols' ? 'Passer à la suite' : E.phase === 'choix' ? 'Laisser faire le hasard' : 'Lancer le jeu maintenant', 'sans attendre les autres', '', () => fermerPuis('gs_lancer'))],
       h && E.phase === 'jeu' && ligne('Finir ce jeu', 'la manche en cours se termine, puis on classe', '', () => { consulter = false; feuille = null; agir('gs_finir_jeu'); afficher(); }),
       h && !['attente', 'final'].includes(E.phase) && ligne('Arrêter la soirée', '', '', () => ouvrir({ nom: 'arreter' }), { class: 'fort' }));
   }
@@ -649,7 +772,7 @@
     if (b.length) l.push({ duree: 2600, haut: 'Avant le classement', gros: b.length > 1 ? b.length + ' étoiles bonus' : 'Une étoile bonus' });
     b.forEach((x, i) => {
       const haut = (b.length > 1 ? (i ? 'Deuxième' : 'Première') + ' étoile' : 'L’étoile') + ' : ' + x.titre;
-      l.push({ duree: 2800, haut, gros: x.texte, moyen: true }, { duree: 3200, haut: x.texte, gros: enListe(x.noms), etoile: true, plusieurs: x.noms.length > 1, bas: compte(x), pourMoi: x.noms.some(estMoi) });
+      l.push({ duree: 2800, haut, gros: x.texte, moyen: true }, { duree: 3200, haut: x.texte, gros: enListe(x.noms), etoile: true, plusieurs: x.noms.length > 1, noms: x.noms, bas: compte(x), pourMoi: x.noms.some(estMoi) });
     });
     l.push({ duree: 2800, haut: 'Tout est compté', gros: 'Et le vainqueur est…' });
     return l;
@@ -658,8 +781,9 @@
     if (!E || E.phase !== 'final' || revelation === null) return;
     const liste = etapes();
     revelation++;
-    if (revelation >= liste.length) { revelation = null; dessiner(); feter(); return; }
+    if (revelation >= liste.length) { revelation = null; if (table) table.etat(surTable()); dessiner(); feter(); return; }
     if (liste[revelation].pourMoi) { try { if (navigator.vibrate) navigator.vibrate([80, 60, 200]); } catch (e) { /* pas de vibreur */ } }
+    if (table) table.etat(surTable());
     dessiner();
     setTimeout(avancer, liste[revelation].duree);
   }
