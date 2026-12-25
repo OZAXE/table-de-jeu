@@ -142,6 +142,9 @@
     .sacre .total { font: 400 40px/1 var(--titre); margin-top: 10px; }
     .suspense { height: 100%; display: grid; place-content: center; text-align: center; gap: 14px; }
     .suspense h1 { font-size: clamp(56px, 18vw, 96px); }
+    .suspense { padding: 0 16px; }
+    .suspense h1.moyen { font-size: clamp(44px, 14vw, 76px); }
+    .grande-etoile { color: var(--jaune); font-size: 120px; line-height: 0.9; }
     .suspense p { font-size: 21px; }
     .sacre h1.plusieurs { font-size: clamp(48px, 15vw, 84px); }
     .bonus { display: flex; align-items: center; gap: 14px; }
@@ -236,7 +239,7 @@
   let pari = null, montant = 0, changer = false;       // mise en préparation
   let feuille = null;      // feuille de choix ouverte : { nom, ... }
   let cle = '';            // phase et numéro du jeu : ils changent, on repart de zéro
-  let sacreVu = false;
+  let revelation = null;   // étape de la révélation finale ; null : le couronnement est affiché
   let quitte = false;      // retour à l'accueil depuis le classement final
   const moi = () => E.moi;
   const suivant = () => E.programme[E.numero - 1] || {};
@@ -269,12 +272,13 @@
     if (c !== cle) {
       const debut = !cle;
       cle = c;
+      if (racine) racine.querySelectorAll('.avis').forEach((a) => a.remove());      // elle parlait de la phase d'avant
       if (E.phase === 'vols') debutVols = debut ? Date.now() / 1000 - 25 : derniereNouvelle() + 0.001;
       pari = null; changer = false; feuille = null; montant = 0; consulter = false;
       if (['vols', 'pause'].includes(E.phase) && !debut) Soiree.sonnerTour();
       if (E.phase === 'final') {
-        sacreVu = debut;       // page rechargée : pas de suspense une deuxième fois
-        if (!debut) setTimeout(() => { if (E && E.phase === 'final') { sacreVu = true; dessiner(); feter(); } }, 3800);
+        revelation = debut ? null : 0;       // page rechargée : pas de suspense une deuxième fois
+        if (!debut) setTimeout(avancer, etapes()[0].duree);
       }
     }
     onglet(E.phase === 'jeu');
@@ -468,6 +472,9 @@
   function ecranClassement() {
     return [barreHaut(), corps(el('h2', { class: 'sous-titre' }, 'Classement de la soirée'), lignesSoiree(E.joueurs),
       el('h2', { class: 'sous-titre' }, 'Au programme'), el('section', { class: 'feuille' }, programme(jeSuisHote() && E.phase === 'pause')),
+      E.bonus_possibles && E.bonus_possibles.length ? [el('h2', { class: 'sous-titre' }, 'Étoiles bonus de la fin'),
+        el('p', { class: 'nouvelles' }, 'Deux de ces critères seront tirés au sort, une étoile pour le meilleur de chacun :'),
+        E.bonus_possibles.map((b) => el('p', { class: 'nouvelles' }, '• ' + b.texte))] : null,
       E.journal.length ? el('h2', { class: 'sous-titre' }, 'Ce qui s’est passé') : null,
       E.journal.slice().sort((a, b) => b.quand - a.quand).slice(0, 12).map((t) => el('p', { class: 'nouvelles' }, t.texte))),
     bas(el('button', { class: 'principal', onclick: () => { consulter = false; afficher(); } }, E.phase === 'jeu' ? 'Retour au jeu' : 'Retour'))];
@@ -633,18 +640,47 @@
       el('p', {}, E.dernier ? 'Le dernier, il compte double' : 'Les mises sont posées'), el('div', { class: 'decompte' }))];
   }
 
+  // --- La révélation : les étoiles bonus une par une (le critère, puis qui la gagne), et le vainqueur ---
+  // Le chiffre de l'étoile bonus, avec son unité (critères : grande_soiree_config.json du serveur). Critère inconnu : sans chiffre.
+  const UNITES = { flambeur: 'pièce', parieur: 'pari', duelliste: 'défi', voleur: 'pièce', vole: 'pièce', exploits: 'exploit', outille: 'objet', remontee: 'place', chasseur: 'fois', perdant: 'pièce' };
+  const compte = (x) => (!UNITES[x.id] || !x.valeur ? '' : UNITES[x.id] === 'fois' ? x.valeur + ' fois' : pluriel(x.valeur, UNITES[x.id]));
+  function etapes() {
+    const b = E.final.bonus, l = [];
+    if (b.length) l.push({ duree: 2600, haut: 'Avant le classement', gros: b.length > 1 ? b.length + ' étoiles bonus' : 'Une étoile bonus' });
+    b.forEach((x, i) => {
+      const haut = (b.length > 1 ? (i ? 'Deuxième' : 'Première') + ' étoile' : 'L’étoile') + ' : ' + x.titre;
+      l.push({ duree: 2800, haut, gros: x.texte, moyen: true }, { duree: 3200, haut: x.texte, gros: enListe(x.noms), etoile: true, plusieurs: x.noms.length > 1, bas: compte(x), pourMoi: x.noms.some(estMoi) });
+    });
+    l.push({ duree: 2800, haut: 'Tout est compté', gros: 'Et le vainqueur est…' });
+    return l;
+  }
+  function avancer() {
+    if (!E || E.phase !== 'final' || revelation === null) return;
+    const liste = etapes();
+    revelation++;
+    if (revelation >= liste.length) { revelation = null; dessiner(); feter(); return; }
+    if (liste[revelation].pourMoi) { try { if (navigator.vibrate) navigator.vibrate([80, 60, 200]); } catch (e) { /* pas de vibreur */ } }
+    dessiner();
+    setTimeout(avancer, liste[revelation].duree);
+  }
+  const enListe = (l) => (l.length > 1 ? l.slice(0, -1).join(', ') + ' et ' + l[l.length - 1] : l[0] || '');
+  function ecranRevelation() {
+    const x = etapes()[revelation];
+    return [el('div', { class: 'suspense' }, el('p', {}, x.haut), x.etoile && el('div', { class: 'grande-etoile arrive' }, etoile()),
+      el('h1', { class: 'arrive' + (x.moyen ? ' moyen' : '') }, x.gros), x.etoile && el('p', {}, x.pourMoi ? 'Une étoile pour toi !' : x.plusieurs ? 'gagnent chacun une étoile' : 'gagne une étoile', x.bas ? ' (' + x.bas + ')' : ''))];
+  }
+
   // --- Le couronnement ---
   function ecranFinal() {
-    if (!sacreVu) return [el('div', { class: 'suspense' }, el('p', {}, 'On compte les dernières étoiles'), el('h1', { class: 'arrive' }, 'Et le vainqueur est…'))];
+    if (revelation !== null) return ecranRevelation();
     const f = E.final, g = f.classement.find((x) => f.vainqueurs.some((n) => egal(n, x.nom))) || f.classement[0];
     const gagne = f.vainqueurs.some(estMoi), plusieurs = f.vainqueurs.length > 1;
-    const liste = (l) => (l.length > 1 ? l.slice(0, -1).join(', ') + ' et ' + l[l.length - 1] : l[0] || '');
     return [corps(
-      el('section', { class: 'feuille jaune sacre' }, el('div', { class: 'couronne', 'aria-hidden': 'true' }, '👑'), el('h1', { class: plusieurs ? 'plusieurs' : null }, liste(f.vainqueurs)),
+      el('section', { class: 'feuille jaune sacre' }, el('div', { class: 'couronne', 'aria-hidden': 'true' }, '👑'), el('h1', { class: plusieurs ? 'plusieurs' : null }, enListe(f.vainqueurs)),
         el('p', { class: 'total' }, pluriel(g.etoiles, 'étoile') + ' et ' + pieces(g.pieces)),
         el('p', {}, gagne ? 'Tu gagnes la Grande Soirée !' : plusieurs ? 'gagnent la Grande Soirée !' : 'gagne la Grande Soirée !')),
       f.bonus.length ? el('h2', { class: 'sous-titre' }, 'Étoiles bonus') : null,
-      f.bonus.map((b) => el('section', { class: 'feuille bleu bonus' }, etoile(), el('div', {}, el('h2', {}, liste(b.noms)), el('p', {}, b.titre + ' : ' + b.texte.charAt(0).toLowerCase() + b.texte.slice(1))))),
+      f.bonus.map((b) => el('section', { class: 'feuille bleu bonus' }, etoile(), el('div', {}, el('h2', {}, enListe(b.noms)), el('p', {}, b.titre + ' : ' + b.texte.charAt(0).toLowerCase() + b.texte.slice(1))))),
       el('h2', { class: 'sous-titre' }, 'Classement final'), el('p', { class: 'nouvelles' }, 'Le plus d’étoiles d’abord, puis le plus de pièces.'), lignesSoiree(f.classement)),
     bas(el('button', { class: 'principal', onclick: () => {
       quitte = true;
