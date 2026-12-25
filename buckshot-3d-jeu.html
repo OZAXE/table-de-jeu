@@ -1410,6 +1410,8 @@ let suivi = null;             // fourchette publique des réelles restantes
 let monRegard = null;         // { position, nature } : ce que MA Loupe / MON Téléphone a montré
 let gorgeesDebutManche = null;
 let dernierEvenement = '';
+// Grande Soirée : « Œil de lynx » se joue à son tour de tirer (commun/objets-jeu.js).
+window.objetPossible = () => !!etatCourant && etatCourant.phase === 'objets' && etatCourant.courant === MOI;
 let compoTotal = 6, compoReel = 2;
 
 // Les noms du serveur sont sans accents (BT_OBJETS) : on affiche les nôtres.
