@@ -5,7 +5,7 @@
 //
 // Décor seulement : commun/grande-soiree.js garde les boutons et les textes.
 //   const t = creerTableSoiree(conteneur)
-//   t.etat({ joueurs: [{ nom, pieces, etoiles, present, pret }], moi, jeux: [{ jeu, titre }], choisit: [noms] })
+//   t.etat({ joueurs: [{ nom, pieces, etoiles, present, pret }], moi, jeux: [{ jeu, titre }], choisit: [noms], jeton })   jeton : ce que vaut une pièce dessinée
 //   t.cadrer({ hauteur, haut, bas }, regard)   regard : 'table', 'jeu' ou un prénom
 //                                             cadrer(null) : on n'en voit rien, plus rien n'est dessiné
 //   t.feter([prénoms] ou null), t.fermer()
@@ -220,6 +220,7 @@ export function creerTableSoiree(conteneur, { image: demander = window.requestAn
   [lesPieces, lesEtoiles].forEach((m) => { m.castShadow = true; m.receiveShadow = m === lesPieces; m.frustumCulled = false; m.count = 0; scene.add(m); });
 
   const places = new Map();      // nom -> { dir, avatar, etiquette, pieces, etoiles, ... }
+  let valeur = 1;               // d'une pièce dessinée : cinq quand tout se compte de 5 en 5, sinon les piles débordent
   let ordre = '', vols = [], centre = new THREE.Group(), cleJeux = '', noms = [];
   scene.add(centre);
   let ferme = false, cadre = null, regard = 'table', fete = null, sale = true, bouge = 0;
@@ -273,7 +274,7 @@ export function creerTableSoiree(conteneur, { image: demander = window.requestAn
     let np = 0, ne = 0;
     const poser = (inst, i, pos, rx, ry, rz, k = 1) => inst.setMatrixAt(i, M.compose(pos, Q.setFromEuler(E.set(rx, ry, rz)), UN.setScalar(k)));
     places.forEach((p) => {
-      for (let k = 0; k < Math.min(p.pieces || 0, PAR_PILE * PILES) && np < MAX_PIECES; k++) poser(lesPieces, np++, lieuPiece(p, k), 0, k, 0);
+      for (let k = 0; k < Math.min(Math.ceil((p.pieces || 0) / valeur), PAR_PILE * PILES) && np < MAX_PIECES; k++) poser(lesPieces, np++, lieuPiece(p, k), 0, k, 0);
       for (let k = 0; k < Math.min(p.etoiles || 0, ETOILES) && ne < MAX_ETOILES; k++) poser(lesEtoiles, ne++, lieuEtoile(p, k), -0.35, 0, 0);
     });
     vols.forEach((v) => {
@@ -296,7 +297,7 @@ export function creerTableSoiree(conteneur, { image: demander = window.requestAn
     apres.forEach((x, p) => { const d = x - avant.get(p); if (d < 0) donne.push([p, -d]); else if (d > 0) recoit.push([p, d]); });
     const lieu = (p) => p.dir.clone().multiplyScalar(etoile ? R - 0.86 : R - 0.4).setY(etoile ? 0.19 : 0.1);
     const lancer = (de, a, n) => {
-      const combien = Math.min(n, etoile ? 3 : 10), duree = etoile ? 1500 : 900, ecart = etoile ? 260 : 70;
+      const combien = etoile ? Math.min(n, 3) : Math.min(Math.ceil(n / valeur), 10), duree = etoile ? 1500 : 900, ecart = etoile ? 260 : 70;
       const v = { de: de ? lieu(de) : banque, a: a ? lieu(a) : banque, n: combien, etoile, duree, ecart, debut: performance.now() + (etoile ? 250 : 0), vers: a, champ, montant: n };
       v.fin = v.debut + duree + (combien - 1) * ecart;
       vols.push(v);
@@ -445,7 +446,8 @@ export function creerTableSoiree(conteneur, { image: demander = window.requestAn
   demander(boucle);
 
   return {
-    etat({ joueurs, moi, jeux = [], choisit = [] }) {
+    etat({ joueurs, moi, jeux = [], choisit = [], jeton = 1 }) {
+      valeur = jeton;
       asseoir(joueurs, moi);
       ['pieces', 'etoiles'].forEach((champ) => {
         const avant = new Map(), apres = new Map();

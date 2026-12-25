@@ -294,7 +294,7 @@
       joueurs = E.final.classement.map((j) => Object.assign({}, j, { etoiles: j.etoiles - E.final.bonus.slice(dites).filter((b) => b.noms.some((n) => egal(n, j.nom))).length }));
     }
     const jeu = jeuPose(), c = E.phase === 'choix' && E.choix;
-    return { joueurs, moi: moi() && moi().nom, jeux: c ? c.jeux : jeu.jeu ? [jeu] : [], choisit: c && c.par ? [c.par] : [] };
+    return { joueurs, moi: moi() && moi().nom, jeux: c ? c.jeux : jeu.jeu ? [jeu] : [], choisit: c && c.par ? [c.par] : [], jeton: (moi() && moi().mise_pas) || 1 };
   }
   function dresser() {
     ouvrirTable();
@@ -626,7 +626,13 @@
   }
 
   // --- La pause : la mise, et les trois coups possibles ---
-  const pas = () => (moi().mise_max > 20 ? 5 : moi().mise_max > 10 ? 2 : 1);
+  // « mise_pas » : les mises vont de 5 en 5. Un serveur plus ancien ne l'envoie pas, il compte à la pièce.
+  const plafond = () => { const m = moi(); return m.mise_pas ? Math.floor(m.mise_max / m.mise_pas) * m.mise_pas : m.mise_max; };
+  const pas = () => {
+    const max = plafond(), p = moi().mise_pas;
+    if (p) return max > 100 ? p * 5 : max > 50 ? p * 2 : p;
+    return max > 20 ? 5 : max > 10 ? 2 : 1;
+  };
   function ecranPause() {
     const m = moi(), j = suivant(), blocs = [];
     if (E.evenement) blocs.push(el('section', { class: 'feuille rose evenement' }, el('h2', {}, E.evenement.titre), el('p', {}, E.evenement.texte)));
@@ -677,18 +683,23 @@
       bloc.append(el('p', { class: 'pose' }, 'Rien à miser cette fois'), el('p', {}, 'Une bonne place à ce jeu te remplira les poches.'));
       return;
     }
-    const mini = Math.max(1, m.mise_min);
-    montant = Math.max(mini, Math.min(m.mise_max, montant || pas()));
+    const mini = Math.max(1, m.mise_min), max = plafond();
+    montant = Math.max(mini, Math.min(max, montant || pas()));
     const choisi = E.paris.find((o) => o.id === pari);
     bloc.append(el('p', { class: 'pose' }, j.equipes ? 'Ton camp va gagner ?' : 'Tu finis où ?'),
       el('div', { class: 'paris', role: 'group', 'aria-label': 'Ton pari' }, E.paris.map((o) => el('button',
         { 'aria-pressed': o.id === pari ? 'true' : 'false', onclick: () => { pari = pari === o.id ? null : o.id; dessiner(); montrerMontant(); } }, el('span', {}, o.texte), el('span', {}, '×' + o.mult)))));
     if (!choisi) return;
-    const bouger = (n) => { montant = Math.max(mini, Math.min(m.mise_max, montant + n)); dessiner(); };
+    // Toujours vers un compte rond, même en repartant du maximum.
+    const bouger = (sens) => {
+      const p = pas(), n = sens > 0 ? (Math.floor(montant / p) + 1) * p : (Math.ceil(montant / p) - 1) * p;
+      montant = Math.max(mini, Math.min(max, n));
+      dessiner();
+    };
     bloc.append(el('div', { class: 'combien' },
-      el('button', { 'aria-label': 'Miser moins', disabled: montant <= mini, onclick: () => bouger(-pas()) }, '−'),
-      el('div', { 'aria-live': 'polite' }, el('b', {}, String(montant)), el('small', {}, montant === m.mise_max ? (E.dernier ? 'tapis !' : 'ton maximum') : m.mise_max + ' au maximum')),
-      el('button', { 'aria-label': 'Miser plus', disabled: montant >= m.mise_max, onclick: () => bouger(pas()) }, '+')),
+      el('button', { 'aria-label': 'Miser moins', disabled: montant <= mini, onclick: () => bouger(-1) }, '−'),
+      el('div', { 'aria-live': 'polite' }, el('b', {}, String(montant)), el('small', {}, montant === max ? (E.dernier ? 'tapis !' : 'ton maximum') : max + ' au maximum')),
+      el('button', { 'aria-label': 'Miser plus', disabled: montant >= max, onclick: () => bouger(1) }, '+')),
     el('p', { class: 'gain' }, 'Réussi, tu touches ' + pieces(montant * choisi.mult)));
   }
 
