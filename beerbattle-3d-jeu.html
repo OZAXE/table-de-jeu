@@ -2275,7 +2275,7 @@ function panneauRamassage(etat) {
     petit.className = 'petit';
     petit.textContent = 'Carte sous toi';
     const gros = document.createElement('span');
-    gros.textContent = carteDeMaCase.symbole + ' — ' + carteDeMaCase.libelle;
+    gros.textContent = carteDeMaCase.symbole + ' — ' + enCrans(carteDeMaCase.libelle, etat);
     ap.append(petit, gros);
     p.appendChild(ap);
   } else if (aUneCarte) {
