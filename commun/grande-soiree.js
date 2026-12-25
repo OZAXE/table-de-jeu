@@ -297,7 +297,7 @@
     document.querySelectorAll('button').forEach((b) => { if (b.textContent.trim() === 'Rejouer') b.style.setProperty('display', 'none', 'important'); });
   }, 300);
 
-  // Pendant un jeu : un onglet sur le bord gauche, sous ceux de l'Enquête et du Bingo.
+  // Pendant un jeu : un onglet sur le bord gauche, au-dessus de ceux de l'Enquête et du Bingo (plus bas, il couvrait le panneau du jeu).
   function onglet(oui) {
     let b = document.getElementById('onglet-gs');
     if (!oui) { if (b) b.remove(); return; }
@@ -306,7 +306,7 @@
     b.id = 'onglet-gs';
     b.type = 'button';
     b.setAttribute('aria-label', 'Classement de la Grande Soirée');
-    b.style.cssText = 'position:fixed;left:0;top:calc(42% + 104px);z-index:99984;border:0 !important;padding:10px 9px 10px 7px !important;min-height:0;' +
+    b.style.cssText = 'position:fixed;left:0;top:max(110px, calc(42% - 104px));z-index:99984;border:0 !important;padding:10px 9px 10px 7px !important;min-height:0;' +
       'font-size:20px !important;line-height:1 !important;background:#ffcf24 !important;color:#161413 !important;cursor:pointer;box-shadow:0 6px 18px rgba(0,0,0,.4) !important';
     const e = etoile();
     e.style.cssText = 'display:block;width:24px;height:24px;fill:currentColor';
@@ -412,27 +412,32 @@
 
   // --- Le podium du jeu qui vient de finir ---
   const rangs = (lignes) => el('ol', { class: 'rangs' }, lignes);
+  // « total » est la bourse après le jeu : ce qu'il a rapporté est la somme des lignes.
+  const bilan = (l) => l.gain + (l.pari ? l.pari.delta : 0) + l.defis.reduce((n, d) => n + d.delta, 0) + (l.prime || 0);
+  const resultatPari = (p) => (p.gagne ? 'pari gagné' : p.rembourse ? 'mise rendue' : 'pari raté');
+  const majuscule = (t) => t.charAt(0).toUpperCase() + t.slice(1);
   const estMoi = (nom) => !!moi() && egal(nom, moi().nom);
   function ecranPodium() {
     const p = E.podium, m = p.lignes.find((l) => estMoi(l.nom)), blocs = [];
     if (m && m.place) {
-      blocs.push(el('section', { class: 'feuille ' + (m.total > 0 ? 'jaune' : 'rouge') },
-        el('p', {}, p.titre),
-        el('div', { class: 'place' }, rang(m.place), el('div', { class: 'quoi' }, 'En tout', el('b', {}, signe(m.total) + (Math.abs(m.total) > 1 ? ' pièces' : ' pièce')))),
+      blocs.push(el('section', { class: 'feuille ' + (bilan(m) > 0 ? 'jaune' : 'rouge') },
+        el('p', {}, p.titre + (m.detail ? ' : ' + m.detail.charAt(0).toLowerCase() + m.detail.slice(1) : '')),
+        el('div', { class: 'place' }, rang(m.place), el('div', { class: 'quoi' }, bilan(m) < 0 ? 'Ce jeu te coûte' : 'Ce jeu te rapporte', el('b', {}, signe(bilan(m)) + (Math.abs(bilan(m)) > 1 ? ' pièces' : ' pièce')))),
+        p.nul ? el('p', { class: 'secret' }, 'Tout le monde à égalité : les mises sont rendues, les défis annulés.') : null,
         m.gorgees ? el('p', { class: 'boire' }, 'Pari raté : bois ' + pluriel(m.gorgees, 'gorgée')) : null,
         el('ul', { class: 'bilan' },
           el('li', {}, p.equipes ? 'Ton équipe' : 'Ta place', el('b', {}, signe(m.gain))),
-          m.pari && el('li', {}, (m.pari.gagne ? 'Pari gagné : ' : m.pari.rembourse ? 'Pari raté, mais remboursé : ' : 'Pari raté : ') + m.pari.texte, el('b', {}, signe(m.pari.delta))),
+          m.pari && el('li', {}, majuscule(resultatPari(m.pari)) + ' : ' + m.pari.texte, el('b', {}, signe(m.pari.delta))),
           m.defis.map((d) => el('li', {}, (d.delta > 0 ? 'Défi gagné contre ' : d.delta < 0 ? 'Défi perdu contre ' : 'Défi à égalité avec ') + d.contre, el('b', {}, signe(d.delta)))),
           m.prime ? el('li', {}, 'Devant le meneur de la soirée', el('b', {}, signe(m.prime))) : null,
-          m.objet && el('li', {}, 'Objet gagné ' + (RAISONS[m.raison_objet] || ''), el('b', {}, m.objet.titre)))));
+          m.objet && el('li', {}, (m.poche_pleine ? 'Poche pleine, objet perdu' : 'Objet gagné ' + (RAISONS[m.raison_objet] || '')), el('b', {}, m.objet.titre)))));
     }
     blocs.push(el('h2', { class: 'sous-titre' }, m && m.place ? 'Toute la table' : p.titre), rangs(p.lignes.map((l) => el('li', { class: estMoi(l.nom) ? 'moi' : null },
       el('span', {}, l.place ? String(l.place) : ''),
       el('span', { class: 'qui' }, l.nom, el('small', {}, !l.place ? 'n’a pas joué' : [
-        l.pari && (l.pari.gagne ? 'pari gagné, ' : 'pari raté, ') + l.pari.texte,
-        l.gorgees && 'boit ' + l.gorgees, l.objet && 'gagne ' + l.objet.titre].filter(Boolean).join(' · '))),
-      el('span', {}), el('span', { class: 'pc' }, l.total == null ? '' : signe(l.total))))));
+        l.pari && resultatPari(l.pari) + ', ' + l.pari.texte,
+        l.gorgees && 'boit ' + l.gorgees, l.objet && !l.poche_pleine && 'gagne ' + l.objet.titre].filter(Boolean).join(' · '))),
+      el('span', {}), el('span', { class: 'pc' }, signe(bilan(l)))))));
     return [barreHaut(), corps(blocs), bas(boutonPret('Continuer'))];
   }
   function boutonPret(libelle, bloque) {
@@ -548,7 +553,7 @@
         () => (o.cible ? ouvrir({ nom: 'cible', objet: o }) : fermerPuis('gs_objet', { objet: o.id })), { disabled: !o.possible })));
     }
     if (f.nom === 'cible') {
-      return poser(f.objet.titre + ' : sur qui ?', f.objet.texte, autres.map((j) => ligne(j.nom, '', avoir(j), () => fermerPuis('gs_objet', { objet: f.objet.id, cible: j.nom }))));
+      return poser(f.objet.titre + ' : sur qui ?', f.objet.texte, (f.objet.soi ? E.joueurs : autres).map((j) => ligne(estMoi(j.nom) ? 'Moi' : j.nom, '', avoir(j), () => fermerPuis('gs_objet', { objet: f.objet.id, cible: j.nom }))));
     }
     if (f.nom === 'etoile') {
       const riches = autres.filter((j) => j.etoiles > 0);
