@@ -1,0 +1,908 @@
+<!doctype html>
+<html lang="fr" data-famille="duels">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
+<title>La Bombe 3D</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" type="image/png" sizes="96x96" href="icons/onglet-96.png?v=4">
+<link rel="apple-touch-icon" href="icons/icon-180.png?v=4">
+<meta name="theme-color" content="#12242c">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="SHIELD">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=League+Gothic&family=Archivo+Narrow:wght@400;700&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrious/4.0.2/qrious.min.js"></script>
+<style>
+  html, body { margin: 0; padding: 0; overflow: hidden; height: 100%; background: #12242c; }
+  canvas { display: block; }
+
+  #overlay { position: fixed; inset: 0; pointer-events: none; font-family: 'Outfit', system-ui, sans-serif; }
+  #vignette { position: fixed; inset: 0; pointer-events: none; }
+
+  /* --- Liste des joueurs --- */
+  #joueurs { position: absolute; top: 18px; left: 18px; display: flex; flex-direction: column; gap: 6px; max-height: 70vh; overflow: hidden; }
+  .joueur {
+    display: flex; align-items: center; gap: 8px;
+    padding: 6px 12px; font-size: 16px; min-width: 190px;
+    transition: border-color 0.2s, color 0.2s;
+  }
+  .joueur.absent { opacity: 0.45; font-style: italic; }
+  .joueur .pastille { width: 12px; height: 12px; border-radius: 50%; flex: 0 0 auto; }
+  .joueur .nom { flex: 1 1 auto; }
+  .joueur .info { font-size: 13px; color: var(--texte-doux); white-space: nowrap; }
+
+  /* --- Bandeau du haut --- */
+  #bandeau { position: absolute; top: 18px; left: 50%; transform: translateX(-50%); text-align: center; max-width: 52vw; }
+  #message { font-size: 21px; }
+  #rappel { font-size: 15px; margin-top: 4px; }
+  #compteur {
+    display: inline-block; margin-top: 6px; padding: 4px 14px;
+    color: var(--texte); font-size: 14px;
+    background: var(--verre); border: 1px solid var(--bord); border-radius: 999px;
+    backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+  }
+  #compteur:empty { display: none; }
+  #compteur b { color: var(--accent); }
+  #compteur .chrono.urgent { color: #ff8a8a; font-weight: 700; }
+
+  /* --- Panneau du bas --- */
+  #panneau {
+    position: absolute; bottom: 24px; left: 50%; transform: translateX(-50%);
+    pointer-events: auto; padding: 14px 18px;
+    min-width: 320px; max-width: min(720px, 94vw); text-align: center;
+    max-height: 62vh; overflow-y: auto;
+  }
+  #panneau.cache { display: none; }
+  #panneau h2 { margin: 0 0 8px; font-size: 20px; }
+  #panneau p { margin: 0 0 10px; font-size: 16px; }
+  .rangee { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+
+  button {
+    pointer-events: auto; font-family: 'Outfit', system-ui, sans-serif;
+    font-weight: 700; font-size: 18px; padding: 11px 22px; cursor: pointer;
+  }
+  button.petit { font-size: 14px; padding: 7px 14px; }
+  button.gros { font-size: 22px; padding: 14px 30px; letter-spacing: 0.04em; }
+  button.choisi { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+  /* --- La syllabe et le mot --- */
+  .haut-bo { display: flex; align-items: center; justify-content: center; gap: 14px; margin-bottom: 8px; min-height: 58px; }
+  .syllabe-bo { background: var(--papier); color: var(--noir); font: 400 58px/1 var(--police-titre); padding: 8px 18px 2px; letter-spacing: 0.03em; }
+  .syllabe-bo.neuf { animation: bo-pop 0.25s ease-out both; }
+  .qui-bo { font: 400 27px/1.05 var(--police-titre); color: var(--c); text-align: left; overflow-wrap: anywhere; min-width: 0; }
+  .qui-bo small { display: block; font: 700 15px/1.25 var(--police); color: var(--texte-doux); margin-top: 3px; }
+  .frappe-bo { font: 400 34px/1.1 var(--police-titre); color: var(--papier); min-height: 1.15em; overflow-wrap: anywhere; margin: 0 0 8px; }
+  .frappe-bo b { color: var(--c); font-weight: 400; }
+  .saisie-bo { display: flex; gap: 8px; align-items: stretch; }
+  .saisie-bo input { flex: 1 1 auto; min-width: 0; width: auto !important; margin: 0; font-size: 24px !important; text-align: left; }
+  .saisie-bo button { flex: 0 0 auto; min-width: 84px; }
+  .saisie-bo.attend { opacity: 0.55; }
+  .saisie-bo.secoue { animation: bo-secoue 0.3s; }
+  @keyframes bo-secoue { 25% { transform: translateX(-7px); } 60% { transform: translateX(7px); } }
+  .rate-bo { min-height: 1.3em; font-size: 16px; font-weight: 700; color: var(--rouge); margin-top: 7px; overflow-wrap: anywhere; }
+  .rate-bo.ok { color: var(--texte-doux); }
+  #panneau.a-toi-bo { --c: var(--rouge); }
+
+  /* --- L'explosion --- */
+  .boum-bo { font: 400 36px/1.05 var(--police-titre); color: var(--c); margin: 0 0 6px; overflow-wrap: anywhere; }
+  .exemples-bo { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin: 4px 0 8px; }
+  .exemples-bo span { background: var(--plat); color: var(--texte); font-size: 16px; font-weight: 700; padding: 5px 10px; }
+
+  /* --- Bilan --- */
+  .bilan { margin: 6px auto 10px; border-collapse: collapse; font-size: 17px; min-width: 290px; }
+  .bilan td, .bilan th { padding: 5px 8px; color: var(--texte); text-align: left; border-bottom: 1px solid var(--bord); }
+  .bilan th { font-size: 14px; color: var(--texte-doux); }
+  .bilan th + th, .bilan td.n { text-align: center; }
+  .bilan .moi td { font-weight: 700; color: var(--c); }
+  .titre-soiree { font-size: 17px; margin: 6px 0 10px; color: var(--texte); }
+
+  /* --- Réglages --- */
+  .reglage-titre { font-size: 13px; color: var(--texte-doux); margin: 8px 0 4px; }
+
+  input[type="text"] {
+    pointer-events: auto; font-family: 'Outfit', system-ui, sans-serif;
+    font-size: 18px; text-align: center; padding: 10px 14px; width: 210px; margin: 0 4px;
+  }
+  input#code-salon { width: 120px; letter-spacing: 6px; text-transform: uppercase; }
+  .code-salon { font-size: 38px; letter-spacing: 8px; margin: 2px 0 6px; }
+  .liste-attente { font-size: 17px; margin: 10px 0; line-height: 1.6; }
+  .qr { display: block; margin: 10px auto 4px; width: 168px; height: 168px; }
+  @media (max-width: 760px), (pointer: coarse) { .qr { width: 132px; height: 132px; } }
+
+  /* --- Règles --- */
+  #btn-regles { position: absolute; top: 18px; right: 18px; pointer-events: auto; font-size: 15px; padding: 8px 16px; cursor: pointer; }
+  #modale-regles {
+    position: fixed; inset: 0; z-index: 50; display: flex; align-items: flex-start; justify-content: center;
+    padding: 20px; overflow-y: auto; pointer-events: auto;
+  }
+  #modale-regles.cache { display: none; }
+  .modale { padding: 22px; max-width: 490px; width: 100%; margin: auto; line-height: 1.55; }
+  .modale h2 { font-size: 22px; margin: 0 0 12px; text-align: center; }
+  .modale h3 { font-size: 17px; margin: 16px 0 6px; }
+  .modale p { margin: 0 0 10px; font-size: 15px; }
+  .modale ul { margin: 0 0 10px 18px; font-size: 15px; padding: 0; }
+  .modale li { margin-bottom: 5px; }
+  .modale table { width: 100%; border-collapse: collapse; margin: 8px 0; font-size: 14px; }
+  .modale td { padding: 5px 7px; text-align: left; border-bottom: 1px solid var(--bord); vertical-align: top; }
+  .modale td:first-child { white-space: nowrap; color: var(--texte); }
+  .modale .accent { color: var(--accent); font-weight: 700; }
+
+  .cache { display: none !important; }
+  .note { font-size: 12px; margin-top: 10px; }
+  .alerte { font-size: 13px; color: #e0a05a; margin-top: 8px; }
+
+  /* ================= Téléphones ================= */
+  @media (max-width: 760px), (pointer: coarse) {
+    #joueurs { top: 88px; left: 8px; right: 8px; flex-direction: row; flex-wrap: wrap; gap: 4px; justify-content: center; }
+    .joueur { padding: 3px 9px; font-size: 13px; min-width: 0; gap: 5px; }
+    .joueur .info { font-size: 11px; }
+    #bandeau { top: 12px; left: 8px; transform: none; text-align: left; }
+    #overlay #bandeau { max-width: calc(100vw - 175px); }   /* la place de « Changer de jeu », même avec une police plus large */
+    #message { font-size: 17px; }
+    #rappel { font-size: 12px; }
+    #compteur { font-size: 11px; padding: 2px 9px; margin-top: 3px; white-space: nowrap; }
+    #btn-regles { top: 10px; right: 10px; font-size: 13px; padding: 6px 12px; }
+    #panneau {
+      bottom: 0; left: 0; right: 0; transform: none; width: 100%; max-width: none; min-width: 0; box-sizing: border-box;
+      padding: 10px 10px calc(10px + env(safe-area-inset-bottom, 0px)); max-height: 62vh;
+    }
+    #panneau h2 { font-size: 17px; margin-bottom: 6px; }
+    #panneau p { font-size: 14px; margin-bottom: 8px; }
+    button { font-size: 15px; padding: 9px 14px; }
+    button.gros { font-size: 19px; padding: 12px 24px; }
+    .rangee { gap: 7px; }
+    input[type="text"] { width: 160px; font-size: 16px; }
+    input#code-salon { width: 104px; }
+    .code-salon { font-size: 30px; letter-spacing: 6px; }
+    .modale { padding: 16px; }
+    .modale h2 { font-size: 19px; }
+    .modale p, .modale ul { font-size: 14px; }
+  }
+  @media (max-height: 460px) {
+    #joueurs { top: 80px; }
+    #panneau { max-height: 78vh; padding: 8px 10px; }
+  }
+  /* Clavier du téléphone ouvert : le panneau remonte juste au-dessus. */
+  @media (max-width: 760px), (pointer: coarse) {
+    #overlay #panneau { bottom: var(--clavier, 0px); }
+    .clavier #panneau { padding-bottom: 8px; max-height: 46vh; }
+    .clavier #rappel, .clavier #compteur { display: none; }
+    .syllabe-bo { font-size: 50px; }
+    .saisie-bo input { width: auto; font-size: 22px !important; }
+  }
+  @media (max-height: 460px) and (orientation: landscape) { #overlay #panneau { bottom: var(--clavier, 0px) !important; } .haut-bo { min-height: 0; } .syllabe-bo { font-size: 38px; } }
+
+  /* Grande annonce pour toute la table (manche, fin du tour) */
+  .annonce-bo { position: fixed; left: calc(var(--zone-gauche, 0px) + 8px); right: calc(var(--zone-droite, 0px) + 8px); top: calc(var(--haut-libre, 14vh) + 6px); z-index: 60; text-align: center; pointer-events: none; }
+  .annonce-bo .gros { font: 900 clamp(30px, 10vmin, 78px)/1.05 'Outfit', system-ui, sans-serif; letter-spacing: 0.02em; color: var(--c);
+    text-shadow: 0 0 26px var(--c), 0 6px 22px rgba(0, 0, 0, 0.85); animation: bo-pop 0.45s cubic-bezier(.2, 1.6, .4, 1) both; }
+  .annonce-bo .petit { display: inline-block; margin-top: 12px; padding: 7px 16px; border-radius: 999px; background: rgba(0, 0, 0, 0.6);
+    border: 1px solid var(--c); color: #fff; font: 700 clamp(16px, 5vw, 22px)/1.25 'Outfit', system-ui, sans-serif; animation: bo-monte 0.4s 0.15s both; }
+  .annonce-bo.sort { animation: bo-sort 0.35s ease-in forwards; }
+  @keyframes bo-pop { from { opacity: 0; transform: scale(2.2) rotate(-6deg); } to { opacity: 1; transform: none; } }
+  @keyframes bo-monte { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+  @keyframes bo-sort { to { opacity: 0; transform: translateY(-16px) scale(0.92); } }
+  @media (prefers-reduced-motion: reduce) { .annonce-bo .gros, .annonce-bo .petit { animation: none; } }
+</style>
+<!-- Direction artistique commune ; le décor (la mine) et la bombe sont dans da/themes/mine.js. -->
+<link rel="stylesheet" href="da/bar-moderne.css">
+<link rel="stylesheet" href="da/affiche.css">
+<link rel="stylesheet" href="da/mise-en-page.css">
+</head>
+<body>
+
+<div id="overlay">
+  <button id="btn-regles">Règles &#9432;</button>
+  <div id="joueurs"></div>
+  <div id="bandeau">
+    <div id="message">La Bombe</div>
+    <div id="rappel"></div>
+    <div id="compteur"></div>
+  </div>
+  <div id="panneau"></div>
+</div>
+<div id="vignette"></div>
+
+<div id="modale-regles" class="cache">
+  <div class="modale">
+    <h2>Règles de La Bombe</h2>
+    <p>La bombe est chez toi et une <span class="accent">syllabe</span> s'affiche : écris vite un mot qui la contient, et la bombe passe au suivant, avec une autre syllabe. Elle explose à un moment que <span class="accent">personne ne connaît</span>.</p>
+
+    <h3>Quels mots ?</h3>
+    <ul>
+      <li>La syllabe peut être au début, au milieu ou à la fin : pour <b>TION</b>, « station » ou « actionner ».</li>
+      <li>Les accents, les tirets et les majuscules ne comptent pas. Pluriels et verbes conjugués sont acceptés.</li>
+      <li>Pas de nom propre, et un mot ne sert <span class="accent">qu'une fois</span> par partie.</li>
+      <li>Un mot refusé ne coûte rien, sauf du temps. Toute la table le voit.</li>
+    </ul>
+
+    <h3>Les points</h3>
+    <table>
+      <tr><td>Un mot</td><td>1 point</td></tr>
+      <tr><td>9 lettres ou plus</td><td>2 points</td></tr>
+      <tr><td>La bombe explose</td><td>3 points pour tous les autres</td></tr>
+    </table>
+    <p>Celui qui explose rallume la bombe suivante. Les syllabes se corsent au fil de la partie.</p>
+
+    <h3>Les gorgées</h3>
+    <p>Tu exploses : <span class="accent">3 gorgées</span>. Dernier de la partie : 2 gorgées.</p>
+    <p>De 3 à 12 joueurs, 7 minutes environ avec 10 bombes, 10 avec 15 bombes, 14 avec 20 bombes. Couper son téléphone avec la bombe en main ne sauve pas. Un retardataire entre tout de suite, avec les points du dernier.</p>
+    <div class="rangee"><button id="btn-son" class="sombre petit"></button></div>
+
+    <div id="bloc-qr-regles" class="cache">
+      <h3>Inviter quelqu'un</h3>
+      <p>Salon <span class="accent" id="qr-code-salon">----</span> : fais scanner ce code, le prénom suffira.</p>
+      <canvas id="qr-regles" class="qr"></canvas>
+      <div id="qr-note-regles" class="note"></div>
+      <div class="rangee" style="margin-top:8px;">
+        <button id="copier-lien-regles" class="sombre">Copier le lien</button>
+      </div>
+    </div>
+
+    <div class="rangee" style="margin-top:14px;">
+      <button id="fermer-regles">Fermer</button>
+      <button id="quitter-table" class="sombre cache">Quitter la table</button>
+      <button id="menu-jeux" class="sombre">🎲 Tous les jeux</button>
+    </div>
+    <p class="note" style="text-align:center;">À consommer avec modération.</p>
+  </div>
+</div>
+
+<script src="commun/soiree.js"></script>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.min.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+} }
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { lisser as lisserScene } from './da/bar-moderne.js';
+import { modeLeger, optionsRendu, reglerRendu, surveillerFluidite } from './da/qualite.js';
+import { eclairer, pion, prenom as dessinerPrenom } from './da/patte.js';
+import { decorerFetes, animerFetes } from './da/fetes3d.js';
+import { suivreZoneLibre } from './da/cadrage.js';
+import { creerSalon } from './commun/salon.js';
+import { dosesDe, gorgees, reglesDoses } from './commun/doses.js';
+import { FOND, SOL, RAYON, preparerAmbianceMine, creerDecorMine, creerBombe, creerExplosion } from './da/themes/mine.js';
+
+// Version légère (interrupteur de l'accueil) : même scène, moins de détails.
+const LEGER = modeLeger();
+
+const elModaleRegles = document.getElementById('modale-regles');
+document.getElementById('btn-regles').addEventListener('click', () => {
+  salon.majQR();
+  document.getElementById('quitter-table').classList.toggle('cache', !enPartie);
+  elModaleRegles.classList.remove('cache');
+});
+document.getElementById('fermer-regles').addEventListener('click', () => elModaleRegles.classList.add('cache'));
+document.getElementById('menu-jeux').addEventListener('click', () => { location.href = 'index.html'; });
+elModaleRegles.addEventListener('click', e => { if (e.target === elModaleRegles) elModaleRegles.classList.add('cache'); });
+document.getElementById('quitter-table').addEventListener('click', () => salon.quitter());
+
+const COULEURS = [0x2f7fe0, 0xe2483a, 0x2fae5c, 0xa45ce0, 0xf0b81e, 0x18b3b8, 0xf47c20, 0xee5fa2];
+const BOMBES = [10, 15, 20];
+
+// =====================================================================
+// SCÈNE / CAMÉRA / RENDU
+// =====================================================================
+const scene = new THREE.Scene();
+scene.fog = new THREE.FogExp2(FOND, 0.035);
+const PLACES = 1.32;         // rayon des pions
+const CAM_CIBLE = new THREE.Vector3(0, 0.25, 0);
+const CAM_POS = new THREE.Vector3(0, 3, 5);
+const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.1, 40);
+const zone = suivreZoneLibre(cadrer);
+function cadrer() {
+  const vHalf = THREE.MathUtils.degToRad(camera.fov) / 2;
+  const hHalf = Math.atan(Math.tan(vHalf) * camera.aspect);
+  const d = Math.max((RAYON + 0.2) / (Math.tan(hHalf) * zone.c.fracL), 1.6 / (Math.tan(vHalf) * zone.c.fracH), 3) * zone.c.zoom;
+  CAM_POS.copy(CAM_CIBLE).addScaledVector(zone.direction(0.5, 0.8), d);
+  scene.fog.density = Math.min(0.035, 0.25 / d);
+}
+cadrer();
+camera.position.copy(CAM_POS);
+camera.lookAt(CAM_CIBLE);
+
+const renderer = new THREE.WebGLRenderer(optionsRendu());
+renderer.setSize(window.innerWidth, window.innerHeight);
+reglerRendu(renderer);
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.2;
+document.body.appendChild(renderer.domElement);
+
+function redimensionner() {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  zone.recalculer();
+  cadrer();
+}
+window.addEventListener('resize', redimensionner);
+window.addEventListener('orientationchange', redimensionner);
+
+preparerAmbianceMine(renderer, scene, { leger: LEGER });
+eclairer(scene, { echelle: 2, chaud: 0xffd9a0, ambiance: 0x7ac0d0, rebond: 0x7a4030, force: 0.75, fond: 1.1, leger: LEGER });
+const decor = creerDecorMine(scene, { leger: LEGER });
+decorerFetes(scene, { table: RAYON, y: -0.1, solY: SOL, arbre: [-3.05, -1.9, 1], paquets: [2.7, -1.6], leger: LEGER });
+const bombe = creerBombe();
+bombe.position.set(0, 0, 0);
+bombe.scale.setScalar(1.15);
+scene.add(bombe);
+const explosion = creerExplosion(scene, { leger: LEGER });
+const secousse = { force: 0 };
+
+// Étiquette dessinée sur un petit canvas, toujours face à la caméra.
+function pancarte(l, h, taille) {
+  const c = document.createElement('canvas'); c.width = l; c.height = h;
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthTest: false, fog: false, toneMapped: false }));
+  s.renderOrder = 10; s.scale.set(taille, taille * h / l, 1);
+  return s;
+}
+// La syllabe est collée sur la bombe : la table la lit d'un coup d'œil, sans cacher un prénom.
+const plaque = pancarte(320, 160, 0.74);
+plaque.visible = false;
+plaque.renderOrder = 11;     // par-dessus les prénoms
+scene.add(plaque);
+function ecrireSyllabe(texte) {
+  if (plaque.userData.texte === texte) return;
+  plaque.userData.texte = texte;
+  const x = plaque.material.map.image.getContext('2d');
+  x.clearRect(0, 0, 320, 160);
+  x.font = '400 120px "League Gothic", Impact, sans-serif';
+  const l = Math.min(312, x.measureText(texte).width + 56);
+  x.fillStyle = '#fffaf0'; x.beginPath(); x.roundRect(160 - l / 2, 14, l, 128, 18); x.fill();
+  x.lineWidth = 7; x.strokeStyle = '#161413'; x.stroke();
+  x.fillStyle = '#161413'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(texte, 160, 86, 290);
+  plaque.material.map.needsUpdate = true;
+}
+
+// =====================================================================
+// LES JOUEURS : un pion chacun, autour de la table. Moi, toujours devant.
+// =====================================================================
+const pions = [];       // { groupe, corps, matieres, etiquette, cible, taille, saut, suie }
+const SUIE = new THREE.Color(0x2b2422);
+function creerPions(n) {
+  while (pions.length > n) scene.remove(pions.pop().groupe);
+  while (pions.length < n) {
+    const i = pions.length, groupe = new THREE.Group(), corps = pion(COULEURS[i % COULEURS.length]);
+    const matieres = [];
+    corps.traverse(o => { if (o.isMesh && o.material.color && !o.material.transparent && !matieres.some(m => m.m === o.material)) matieres.push({ m: o.material, base: o.material.color.clone() }); });
+    const etiquette = pancarte(384, 96, 0.92);
+    etiquette.position.y = 0.78;
+    groupe.add(corps, etiquette);
+    lisserScene(corps);
+    scene.add(groupe);
+    pions.push({ groupe, corps, matieres, etiquette, cible: new THREE.Vector3(), taille: 1.2, saut: 0, suie: 0, noirci: false });
+  }
+}
+const angle = (i, n) => Math.PI / 2 + ((i - (MOI < n ? MOI : 0)) / n) * Math.PI * 2;
+function placerPions(etat) {
+  const n = etat.joueurs.length;
+  creerPions(n);
+  const taille = n > 9 ? 0.95 : n > 6 ? 1.1 : 1.25;
+  pions.forEach((p, i) => {
+    const a = angle(i, n), tient = etat.phase !== 'fin' && etat.joueur === i;
+    p.cible.set(Math.cos(a) * PLACES, 0, Math.sin(a) * PLACES);
+    p.taille = taille * (tient ? 1.18 : 1) * (etat.partis[i] ? 0.8 : 1);
+    p.noirci = etat.phase === 'explosion' && etat.resultat && etat.resultat.joueur === i;
+    const cle = [etat.joueurs[i], tient, etat.partis[i]].join('|');
+    p.etiquette.visible = !!etat.joueurs[i] && (i !== MOI || !assis(etat));    // le mien est juste devant : il cacherait la bombe
+    if (p.cle !== cle) {
+      p.cle = cle;
+      dessinerPrenom(p.etiquette.material.map.image.getContext('2d'), etat.joueurs[i], { couleur: COULEURS[i % COULEURS.length], actif: tient, absent: etat.partis[i], accent: '#ffcf24' });
+      p.etiquette.material.map.needsUpdate = true;
+    }
+  });
+  bombe.userData.visible = etat.phase === 'depart' || etat.phase === 'meche';
+  if (etat.phase !== 'fin' && etat.joueur !== null) { const a = angle(etat.joueur, n); viser(Math.cos(a) * 0.62, Math.sin(a) * 0.62); } else viser(0, 0);
+  plaque.visible = etat.phase === 'meche';
+  if (etat.syllabe) ecrireSyllabe(etat.syllabe);
+}
+// La bombe saute d'un joueur à l'autre en cloche.
+const vol = { de: new THREE.Vector3(), vers: new THREE.Vector3(), u: 1 };
+function viser(x, z) {
+  if (Math.abs(vol.vers.x - x) < 0.001 && Math.abs(vol.vers.z - z) < 0.001) return;
+  vol.de.copy(bombe.position).setY(0); vol.vers.set(x, 0, z); vol.u = bombe.visible ? 0 : 1;
+}
+
+// =====================================================================
+// SON ET VIBREUR. Le tic-tac accélère avec le temps écoulé, que tout le monde
+// connaît : il ne dit pas quand la bombe explose (le serveur garde ce secret).
+// =====================================================================
+let son = null, sonActif = true;
+try { sonActif = localStorage.getItem('bombe.son') !== '0'; } catch (e) { /* tant pis */ }
+// Un navigateur ne laisse sortir un son qu'après un premier appui sur la page.
+document.addEventListener('pointerdown', () => {
+  try {
+    if (!son) son = new (window.AudioContext || window.webkitAudioContext)();
+    if (son.state !== 'running') son.resume().catch(() => {});
+  } catch (e) { /* pas de son */ }
+});
+const sonPret = () => sonActif && son && son.state === 'running';
+function note(frequence, duree, quand = 0, volume = 0.16, forme = 'sine') {
+  if (!sonPret()) return;
+  const o = son.createOscillator(), g = son.createGain(), t = son.currentTime + quand;
+  o.type = forme; o.frequency.value = frequence;
+  g.gain.setValueAtTime(volume, t); g.gain.exponentialRampToValueAtTime(0.001, t + duree);
+  o.connect(g).connect(son.destination);
+  o.start(t); o.stop(t + duree);
+}
+function sonBoum() {
+  if (!sonPret()) return;
+  const t = son.currentTime, n = Math.floor(son.sampleRate * 1.1), b = son.createBuffer(1, n, son.sampleRate), d = b.getChannelData(0);
+  for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 2.5);
+  const s = son.createBufferSource(), f = son.createBiquadFilter(), g = son.createGain();
+  s.buffer = b; f.type = 'lowpass'; f.frequency.setValueAtTime(2400, t); f.frequency.exponentialRampToValueAtTime(90, t + 0.9);
+  g.gain.value = 0.6;
+  s.connect(f).connect(g).connect(son.destination); s.start(t);
+  note(70, 0.9, 0, 0.5);
+}
+function vibrer(motif) { try { if (navigator.vibrate) navigator.vibrate(motif); } catch (e) { /* pas de vibreur */ } }
+const btnSon = document.getElementById('btn-son');
+function majBoutonSon() { btnSon.textContent = sonActif ? '🔔 Son du tic-tac : oui' : '🔕 Son du tic-tac : non'; }
+btnSon.addEventListener('click', () => {
+  sonActif = !sonActif;
+  try { localStorage.setItem('bombe.son', sonActif ? '1' : '0'); } catch (e) { /* tant pis */ }
+  majBoutonSon();
+  note(880, 0.15);
+});
+majBoutonSon();
+
+// Grande annonce HTML, la même pour tous.
+let annonce = null, minuteurAnnonce = null;
+function annoncer(gros, petit, couleur, duree) {
+  if (annonce) annonce.remove();
+  clearTimeout(minuteurAnnonce);
+  const a = annonce = document.createElement('div');
+  a.className = 'annonce-bo';
+  a.style.setProperty('--c', couleur);
+  a.appendChild(element('div', 'gros', gros));
+  if (petit) a.appendChild(element('div', 'petit', petit));
+  document.body.appendChild(a);
+  minuteurAnnonce = setTimeout(() => { a.classList.add('sort'); setTimeout(() => a.remove(), 350); }, duree * 1000);
+}
+
+// =====================================================================
+// CLIENT : messages du serveur
+// =====================================================================
+let MOI = 0;
+const elMessage = document.getElementById('message');
+const elRappel = document.getElementById('rappel');
+const elCompteur = document.getElementById('compteur');
+const elPanneau = document.getElementById('panneau');
+const elJoueurs = document.getElementById('joueurs');
+
+let etatCourant = null;
+let echeanceLocale = null;     // entre deux bombes seulement
+let allumeeLocale = null;      // depuis quand la mèche brûle
+let clePanneau = '';
+let bombesChoisies = null;     // null : 15
+let frappe = '';               // ce que tape celui qui tient la bombe
+
+function element(balise, classe, texte) {
+  const e = document.createElement(balise);
+  if (classe) e.className = classe;
+  if (texte !== undefined) e.textContent = texte;
+  return e;
+}
+const pluriel = (n, mot) => n + ' ' + mot + (n > 1 ? 's' : '');
+const couleurCss = (i) => '#' + COULEURS[i % COULEURS.length].toString(16).padStart(6, '0');
+const assis = (etat) => MOI < etat.joueurs.length;
+const nomDe = (etat, i) => (i === MOI && assis(etat) ? 'Toi' : etat.joueurs[i]);
+const jeLaTiens = (etat) => !!etat && enPartie && etat.phase === 'meche' && etat.joueur === MOI && assis(etat);
+
+function clientRecevoir(msg) {
+  switch (msg.type) {
+    case 'ton_index':
+      MOI = msg.index;
+      salon.garderPlace(msg);
+      if (!enPartie) salon.panneauAttente();
+      else if (etatCourant) { placerPions(etatCourant); rafraichirPanneau(); }
+      break;
+    case 'joueur_rejoint':
+      salon.joueurs = msg.joueurs;
+      if (enPartie) elRappel.textContent = msg.nom + (msg.retour ? ' est revenu.' : ' rejoint la partie.');
+      else salon.panneauAttente();
+      break;
+    case 'joueur_parti':
+      salon.joueurs = msg.joueurs;
+      if (enPartie) elRappel.textContent = msg.nom + ' a quitté la table.';
+      else salon.panneauAttente();
+      break;
+    case 'bo_demarree':
+      enPartie = true;
+      etatCourant = null;
+      clePanneau = '';
+      break;
+    case 'bo_frappe':
+      if (etatCourant && msg.passe === etatCourant.passe) { frappe = msg.texte; majFrappe(); }
+      break;
+    case 'bo_mot':
+      note(660, 0.1); note(990, 0.16, 0.08);
+      if (pions[msg.joueur]) pions[msg.joueur].saut = 1;
+      break;
+    case 'bo_rate':
+      if (etatCourant && msg.passe === etatCourant.passe) montrerRate(msg);
+      break;
+    case 'bo_patate':
+      if (etatCourant) annoncer('🥔 Patate chaude !', etatCourant.joueurs[msg.joueur] + ' refile la bombe à ' + (msg.vers === MOI ? 'toi' : etatCourant.joueurs[msg.vers]), '#ffcf24', 1.8);
+      break;
+    case 'bo_explosion':
+      exploser(msg.resultat);
+      break;
+    case 'bo_etat':
+      appliquerEtat(msg);
+      break;
+    case 'erreur':
+      elRappel.textContent = msg.message;
+      if (enPartie && etatCourant) rafraichirPanneau(true);
+      break;
+  }
+}
+
+function exploser(r) {
+  if (!etatCourant) return;
+  explosion.lancer(bombe.position, clock.elapsedTime);
+  secousse.force = 1;
+  sonBoum();
+  vibrer(r.joueur === MOI ? [500, 90, 300] : 160);
+  pions.forEach((p, i) => { p.saut = i === r.joueur ? 1.5 : 0.8; });
+  annoncer('💥 BOUM !', r.joueur === MOI && assis(etatCourant) ? 'C’est toi qui l’avais' : etatCourant.joueurs[r.joueur] + ' l’avait en main', '#ff5232', 1.8);
+}
+
+function appliquerEtat(etat) {
+  const avant = etatCourant;
+  enPartie = true;
+  etatCourant = etat;
+  reglesDoses('bombe', etat);
+  // Rejouer reprend le réglage de la partie finie, même sur une page rechargée.
+  if (!bombesChoisies && etat.phase === 'fin' && BOMBES.includes(etat.nb_bombes)) bombesChoisies = etat.nb_bombes;
+  echeanceLocale = etat.delai === null || etat.delai === undefined ? null : Date.now() + etat.delai * 1000;
+  allumeeLocale = etat.phase === 'meche' ? Date.now() - etat.depuis * 1000 : null;
+  if (!avant || avant.passe !== etat.passe) {
+    frappe = '';
+    if (jeLaTiens(etat)) { vibrer([90, 50, 90]); note(440, 0.12, 0, 0.2, 'square'); }
+  }
+  placerPions(etat);
+  majBandeau(etat);
+  majScores(etat);
+  rafraichirPanneau();
+  majChrono();
+}
+
+// =====================================================================
+// BANDEAU, SCORES, CHRONO
+// =====================================================================
+function majBandeau(etat) {
+  elMessage.textContent = etat.phase === 'fin' ? 'Fin de la partie' : 'Bombe ' + etat.bombe + ' sur ' + etat.nb_bombes;
+  elRappel.textContent = etat.message || '';
+}
+function majScores(etat) {
+  elJoueurs.textContent = '';
+  etat.joueurs.forEach((nom, i) => {
+    const d = element('div', 'joueur' + (etat.phase !== 'fin' && etat.joueur === i ? ' actif' : '') + (etat.partis[i] ? ' absent' : ''));
+    const p = element('span', 'pastille');
+    p.style.background = couleurCss(i);
+    d.append(p, element('span', 'nom', nom + (i === MOI ? ' (toi)' : '')), element('span', 'info', etat.points[i] + ' pt' + (etat.points[i] > 1 ? 's' : '') + (etat.explosions[i] ? ' 💥' + etat.explosions[i] : '')));
+    elJoueurs.appendChild(d);
+  });
+}
+function majChrono() {
+  const etat = etatCourant;
+  const s = etat && enPartie && echeanceLocale ? Math.max(0, Math.ceil((echeanceLocale - Date.now()) / 1000)) : null;
+  elCompteur.textContent = s === null ? '' : '💣 Prochaine bombe dans ' + s + ' s';
+}
+setInterval(majChrono, 200);
+// 0 au début, 1 après 40 s de mèche : le tic-tac et la bombe s'emballent.
+const tension = () => (allumeeLocale === null ? 0 : Math.min(1, (Date.now() - allumeeLocale) / 40000));
+let prochainTic = 0;
+function tictac() {
+  if (allumeeLocale === null || Date.now() < prochainTic) return;
+  prochainTic = Date.now() + 900 - tension() * 620;
+  note(jeLaTiens(etatCourant) ? 1250 : 950, 0.045, 0, 0.09, 'square');
+}
+setInterval(tictac, 40);
+
+// =====================================================================
+// PANNEAUX
+// =====================================================================
+function cacherPanneau() { elPanneau.className = 'cache'; elPanneau.innerHTML = ''; clePanneau = ''; jeu = null; }
+function bouton(texte, classe, onClick) {
+  const b = element('button', classe || '', texte);
+  b.addEventListener('click', onClick);
+  return b;
+}
+function boutonMenuJeux() { return bouton('🎲 Tous les jeux', 'sombre', () => { location.href = 'index.html'; }); }
+function ouvrirPanneau(titre) {
+  elPanneau.className = '';
+  elPanneau.innerHTML = '';
+  jeu = null;
+  if (titre) elPanneau.appendChild(element('h2', '', titre));
+  return elPanneau;
+}
+function aide(texte) { return element('p', 'aide', texte); }
+function rangee(...boutons) { const r = element('div', 'rangee'); r.append(...boutons); return r; }
+
+function rafraichirPanneau(forcer) {
+  if (!enPartie || !etatCourant) return;
+  const etat = etatCourant;
+  if (etat.phase === 'fin') {
+    const cle = ['fin', etat.version, joueursProchainePartie(etat), bombesChoisies].join('|');
+    if (forcer || cle !== clePanneau) { clePanneau = cle; panneauFin(etat); }
+    return;
+  }
+  // De la première bombe à la dernière, le même champ reste en place : sur iPhone, un champ
+  // recréé referme le clavier, et la page n'a pas le droit de le rouvrir toute seule.
+  const cle = 'jeu|' + assis(etat);
+  if (cle !== clePanneau || !jeu) { clePanneau = cle; panneauJeu(etat); }
+  majJeu(etat);
+}
+
+// --- Pendant la partie ---
+let jeu = null;        // les éléments du panneau en cours
+function panneauJeu(etat) {
+  const p = ouvrirPanneau('');
+  const j = { zone: element('div'), champ: null, saisie: null, rate: element('div', 'rate-bo') };
+  j.rate.setAttribute('aria-live', 'polite');
+  p.appendChild(j.zone);
+  if (assis(etat)) {
+    const f = j.saisie = element('form', 'saisie-bo'), c = j.champ = element('input');
+    Object.assign(c, { type: 'text', id: 'mot-bo', maxLength: 40, autocomplete: 'off', spellcheck: false, enterKeyHint: 'send' });
+    c.setAttribute('autocapitalize', 'off'); c.setAttribute('autocorrect', 'off'); c.setAttribute('aria-label', 'Ton mot');
+    c.addEventListener('input', envoyerFrappe);
+    f.addEventListener('submit', (e) => { e.preventDefault(); proposer(); });
+    const ok = element('button', '', 'OK');
+    ok.type = 'submit';
+    ok.addEventListener('pointerdown', (e) => { if (document.activeElement === c) e.preventDefault(); });   // le clavier reste ouvert
+    f.append(c, ok);
+    p.append(f, j.rate);
+  } else p.append(j.rate);
+  jeu = j;
+}
+function majJeu(etat) {
+  const cle = [etat.phase, etat.bombe, etat.passe, etat.joueur, MOI, etat.partis[etat.joueur]].join('|');
+  if (jeu.cle === cle) { majFrappe(); return; }
+  const memeMain = jeu.passe === etat.passe;
+  jeu.cle = cle; jeu.passe = etat.passe;
+  const moi = jeLaTiens(etat), z = jeu.zone;
+  z.textContent = '';
+  jeu.frappe = null;
+  elPanneau.classList.toggle('a-toi-bo', moi);
+  if (jeu.champ) {
+    jeu.saisie.classList.toggle('attend', !moi);
+    jeu.champ.placeholder = moi ? 'Écris vite !' : 'Garde le clavier prêt';
+    if (!memeMain) jeu.champ.value = '';
+    // Sur téléphone, le clavier ne s'ouvre que si le joueur touche le champ (une fois suffit).
+    if (moi && !matchMedia('(pointer: coarse)').matches) jeu.champ.focus();
+  }
+  if (!memeMain) { jeu.rate.textContent = ''; jeu.rate.className = 'rate-bo'; montrerDernier(etat); }
+  if (etat.phase === 'meche') zoneMeche(etat, z, moi);
+  else if (etat.phase === 'explosion') zoneExplosion(etat, z);
+  else {
+    z.append(element('div', 'boum-bo', '💣 ' + (etat.joueur === MOI && assis(etat) ? 'Tu commences !' : etat.joueurs[etat.joueur] + ' commence')),
+      aide(assis(etat) ? 'Touche le champ pour ouvrir ton clavier et garde-le ouvert. Quand la bombe arrive, écris un mot qui contient la syllabe.' : 'Tu regardes la partie.'));
+  }
+}
+function zoneMeche(etat, z, moi) {
+  const h = element('div', 'haut-bo'), q = element('div', 'qui-bo', moi ? 'La bombe est chez toi !' : etat.joueurs[etat.joueur] + ' a la bombe');
+  h.appendChild(element('div', 'syllabe-bo neuf', etat.syllabe));
+  const presents = etat.joueurs.map((_, i) => i).filter(i => !etat.partis[i]);
+  let suivant = etat.joueur;
+  do { suivant = (suivant + 1) % etat.joueurs.length; } while (etat.partis[suivant] && suivant !== etat.joueur);
+  q.appendChild(element('small', '', moi ? 'Un mot qui contient ' + etat.syllabe : suivant === MOI && assis(etat) && presents.length > 1 ? 'Ensuite, c’est toi : prépare-toi' : 'Ensuite : ' + nomDe(etat, suivant)));
+  h.appendChild(q);
+  z.appendChild(h);
+  if (!moi) { jeu.frappe = element('div', 'frappe-bo'); z.appendChild(jeu.frappe); majFrappe(); }
+}
+// Ce que tape celui qui tient la bombe, la syllabe en couleur dès qu'elle y est.
+function majFrappe() {
+  const e = jeu && jeu.frappe, etat = etatCourant;
+  if (!e || !etat || !etat.syllabe) return;
+  e.textContent = '';
+  const plat = frappe.normalize('NFD').replace(/[\u0300-\u036f]/g, ''), k = plat.length === frappe.length ? plat.toUpperCase().indexOf(etat.syllabe) : -1;
+  if (!frappe) e.textContent = '…';
+  else if (k < 0) e.textContent = frappe;
+  else e.append(frappe.slice(0, k), element('b', '', frappe.slice(k, k + etat.syllabe.length)), frappe.slice(k + etat.syllabe.length));
+}
+let derniereFrappe = 0, minuteurFrappe = null;
+function envoyerFrappe() {
+  if (!jeLaTiens(etatCourant)) return;
+  clearTimeout(minuteurFrappe);
+  const reste = derniereFrappe + 250 - Date.now(), passe = etatCourant.passe;
+  minuteurFrappe = setTimeout(() => {
+    if (!jeLaTiens(etatCourant) || etatCourant.passe !== passe || !jeu || !jeu.champ) return;
+    derniereFrappe = Date.now();
+    salon.envoyer({ type: 'bo_frappe', texte: jeu.champ.value });
+  }, Math.max(0, reste));
+}
+function proposer() {
+  if (!jeLaTiens(etatCourant) || !jeu.champ.value.trim()) return;
+  clearTimeout(minuteurFrappe);
+  salon.envoyer({ type: 'bo_proposer', mot: jeu.champ.value, passe: etatCourant.passe });
+  jeu.champ.value = '';
+}
+function montrerRate(msg) {
+  frappe = '';
+  majFrappe();
+  note(170, 0.22, 0, 0.14, 'square');
+  if (!jeu) return;
+  jeu.rate.className = 'rate-bo';
+  jeu.rate.textContent = '✗ « ' + msg.mot + ' » : ' + msg.raison;
+  if (msg.joueur === MOI && jeu.saisie) { vibrer(60); jeu.saisie.classList.remove('secoue'); void jeu.saisie.offsetWidth; jeu.saisie.classList.add('secoue'); }
+}
+function montrerDernier(etat) {
+  const d = etat.phase === 'meche' && etat.derniers[etat.derniers.length - 1];
+  if (!d) return;
+  jeu.rate.className = 'rate-bo ok';
+  jeu.rate.textContent = '✓ ' + nomDe(etat, d.joueur) + ' : « ' + d.mot + ' »' + (d.long ? ', mot long, 2 points' : '');
+}
+function zoneExplosion(etat, z) {
+  const r = etat.resultat, moi = r.joueur === MOI && assis(etat);
+  z.appendChild(element('div', 'boum-bo', moi ? (r.boit ? '🍺 Tu bois ' + gorgees(r.boit) : '💥 Tu exploses, sans boire') : etat.joueurs[r.joueur] + (r.boit ? ' boit ' + gorgees(r.boit) : ' explose, sans boire')));
+  const t = dosesDe('bombe', etat).toutes;
+  if (!r.boit && t > 1) z.appendChild(aide('Dans cette partie, on boit une explosion sur ' + t + '.'));
+  z.appendChild(aide('Pour ' + r.syllabe + ', il suffisait de dire :'));
+  const l = element('div', 'exemples-bo');
+  r.exemples.forEach(m => l.appendChild(element('span', '', m)));
+  z.appendChild(l);
+  if (r.survivants.includes(MOI)) z.appendChild(aide('Tu as survécu : 3 points.'));
+}
+
+// --- Fin de partie ---
+function panneauFin(etat) {
+  const f = etat.final, moi = f.gagnants.length === 1 && f.gagnants[0] === MOI && assis(etat);
+  const p = ouvrirPanneau('🏆 ' + (moi ? 'Tu gagnes !' : f.gagnants.map(j => nomDe(etat, j)).join(', ') + (f.gagnants.length > 1 ? ' gagnent !' : ' gagne !')));
+  const t = element('table', 'bilan'), tete = element('tr');
+  ['', 'Points', 'Mots', '💥', '🍺'].forEach(x => tete.appendChild(element('th', '', x)));
+  t.appendChild(tete);
+  f.classement.forEach((j) => {
+    const tr = element('tr', j === MOI ? 'moi' : '');
+    tr.appendChild(element('td', '', etat.joueurs[j] + (j === MOI ? ' (toi)' : '')));
+    [etat.points[j], etat.mots[j], etat.explosions[j], etat.gorgees[j]].forEach(v => tr.appendChild(element('td', 'n', String(v))));
+    t.appendChild(tr);
+  });
+  p.appendChild(t);
+  const d = f.derniers.filter(x => x.boit);
+  if (d.length) p.appendChild(element('div', 'titre-soiree', '🍺 ' + d.map(x => nomDe(etat, x.joueur)).join(', ') + ', dernier' + (d.length > 1 ? 's' : '') + ' : ' + gorgees(d[0].boit) + ' en plus'));
+  const l = etat.plus_long;
+  if (l) p.appendChild(element('div', 'titre-soiree', '📏 Mot le plus long : « ' + l.mot + ' », ' + nomDe(etat, l.joueur).replace(/^Toi$/, 'toi')));
+  const n = joueursProchainePartie(etat);
+  p.appendChild(blocReglage(() => rafraichirPanneau(true)));
+  if (n < JOUEURS_MIN) p.appendChild(aide('Il faut au moins ' + JOUEURS_MIN + ' joueurs présents pour rejouer.'));
+  const b = bouton('Rejouer', '', () => Soiree.lancer('bombe', (options) => { b.disabled = true; setTimeout(() => { b.disabled = false; }, 3000); salon.envoyer({ ...messageDemarrer(), ...options }); }));
+  b.disabled = n < JOUEURS_MIN || n > JOUEURS_MAX;
+  p.appendChild(rangee(b, boutonMenuJeux()));
+}
+
+// --- Réglage : le nombre de bombes ---
+function joueursProchainePartie(etat) {
+  return Math.max(0, (salon.joueurs.length || etat.joueurs.length) - etat.partis.filter(Boolean).length);
+}
+function messageDemarrer() { return { type: 'bo_demarrer', bombes: bombesChoisies || 15 }; }
+function blocReglage(redessiner) {
+  const d = element('div');
+  d.appendChild(element('div', 'reglage-titre', 'Nombre de bombes (10 : environ 7 min, 15 : 10 min, 20 : 14 min)'));
+  d.appendChild(rangee(...BOMBES.map(n => bouton(String(n), 'sombre petit' + (n === (bombesChoisies || 15) ? ' choisi' : ''), () => { bombesChoisies = n; redessiner(); }))));
+  return d;
+}
+
+// =====================================================================
+// CLAVIER DU TÉLÉPHONE : il recouvre la page sans la rétrécir. On remonte le
+// panneau juste au-dessus, et la table se cadre dans ce qui reste.
+// =====================================================================
+if (window.visualViewport) {
+  const vv = window.visualViewport;
+  let avant = 0;
+  const suivre = () => {
+    const haut = vv.scale > 1.05 ? 0 : Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop)), ouvert = haut > 120;
+    if (window.scrollY) window.scrollTo(0, 0);        // Safari fait glisser toute la page vers le champ
+    if (haut === avant) return;
+    avant = haut;
+    document.documentElement.style.setProperty('--clavier', (ouvert ? haut : 0) + 'px');
+    document.documentElement.classList.toggle('clavier', ouvert);
+    zone.mesurer();
+  };
+  vv.addEventListener('resize', suivre);
+  vv.addEventListener('scroll', suivre);
+}
+
+// =====================================================================
+// ACCUEIL ET SALON
+// =====================================================================
+let enPartie = false;
+const JOUEURS_MIN = 3;
+const JOUEURS_MAX = 12;
+
+// Objet de Grande Soirée (commun/objets-jeu.js) : quand son bouton sert à quelque chose. Le serveur vérifie aussi.
+window.objetPossible = () => jeLaTiens(etatCourant);
+
+// Écran d'accueil, connexion, salle d'attente et QR : communs à tous les jeux.
+const salon = creerSalon({
+  jeu: 'bombe',
+  titre: 'La Bombe',
+  accroche: 'Une syllabe, un mot, et la bombe passe au suivant',
+  joueursMin: JOUEURS_MIN,
+  joueursMax: JOUEURS_MAX,
+  ui: { ouvrirPanneau, cacherPanneau, bouton, aide, message: elMessage, rappel: elRappel, compteur: elCompteur },
+  enPartie: () => enPartie,
+  moi: () => MOI,
+  recevoir: clientRecevoir,
+  attente: {
+    invitation: 'De 3 à 12 joueurs : écris vite un mot qui contient la syllabe avant que la bombe t’explose dans les mains. Le QR de la soirée est sur l’accueil.',
+    reglages: (p, n, redessiner) => p.appendChild(blocReglage(redessiner)),
+    bouton: 'Allumer la mèche',
+    demarrer: messageDemarrer,
+    aide: 'Monte le son : le tic-tac fait la moitié du stress.',
+    trop: (n) => 'Vous êtes ' + n + ' : La Bombe se joue à ' + JOUEURS_MAX + ' au plus.',
+    invite: 'En attente du créateur du salon...',
+  },
+  deconnecte: 'Ta place est gardée. Reconnecte-toi vite : si tu avais la bombe, elle brûle toujours.',
+  qrEnPartie: 'Partie en cours : celui qui rejoint entre tout de suite, avec les points du dernier.',
+});
+
+// =====================================================================
+// BOUCLE DE RENDU
+// =====================================================================
+const clock = new THREE.Clock();
+const teinte = new THREE.Color();
+function boucle() {
+  requestAnimationFrame(boucle);
+  const dt = Math.min(clock.getDelta(), 0.1), t = clock.elapsedTime, k = 1 - Math.exp(-dt * 6);
+
+  pions.forEach((p) => {
+    p.groupe.position.lerp(p.cible, k);
+    p.groupe.scale.setScalar(p.groupe.scale.x + (p.taille - p.groupe.scale.x) * k);
+    p.saut = Math.max(0, p.saut - dt * 1.8);
+    p.corps.position.y = Math.abs(Math.sin(p.saut * Math.PI)) * 0.4 * p.saut;
+    p.corps.rotation.z = p.noirci ? Math.sin(t * 3) * 0.12 : 0;
+    const suie = p.noirci ? 1 : 0;
+    if (Math.abs(p.suie - suie) > 0.005) {
+      p.suie = suie ? Math.min(1, p.suie + dt * 6) : Math.max(0, p.suie - dt * 1.5);
+      p.matieres.forEach(({ m, base }) => m.color.copy(teinte.copy(base).lerp(SUIE, p.suie * 0.88)));
+    }
+  });
+
+  bombe.visible = bombe.userData.visible !== false;
+  vol.u = Math.min(1, vol.u + dt * 2.6);
+  const u = 1 - (1 - vol.u) * (1 - vol.u);
+  bombe.position.lerpVectors(vol.de, vol.vers, u);
+  bombe.position.y = Math.sin(vol.u * Math.PI) * 0.55;
+  bombe.rotation.y = (1 - u) * 3;
+  bombe.battre(t, tension());
+  plaque.position.set(bombe.position.x, bombe.position.y + 0.38, bombe.position.z);
+  explosion.animer(t);
+  decor.animer(t);
+  animerFetes(t);
+
+  camera.position.lerp(CAM_POS, 1 - Math.exp(-dt * 7));
+  camera.lookAt(CAM_CIBLE);
+  zone.appliquer(camera, { rayon: RAYON, places: PLACES }, { pos: CAM_POS, cible: CAM_CIBLE });
+  secousse.force = Math.max(0, secousse.force - dt * 1.6);
+  if (secousse.force) { camera.position.x += Math.sin(t * 71) * 0.05 * secousse.force; camera.position.y += Math.sin(t * 93) * 0.05 * secousse.force; }
+  renderer.render(scene, camera);
+}
+
+// Quelques pions dès l'accueil, la bombe au milieu.
+placerPions({ joueurs: ['', '', '', '', '', ''], partis: [], phase: 'fin', joueur: null });
+pions.forEach(p => { p.groupe.position.copy(p.cible); p.groupe.scale.setScalar(p.taille); });
+bombe.userData.visible = true;
+salon.demarrer();
+lisserScene(scene);
+zone.mesurer();
+boucle();
+surveillerFluidite();
+</script>
+<script>
+  // Appli installable (PWA) : voir service-worker.js
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('service-worker.js').catch(() => {});
+</script>
+</body>
+</html>

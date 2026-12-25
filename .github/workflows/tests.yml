@@ -38,6 +38,12 @@ jobs:
                undercover_navigateur, conquete_navigateur, telephone_navigateur, telephone_modes_navigateur,
                justepinte_navigateur, quidenous_navigateur, mime_navigateur, tournee_navigateur, loupgarou_navigateur, loupgarou_roles_navigateur, pichenette_navigateur, pichenette_objets_navigateur, casino_navigateur, tournee_duel_navigateur, tournee_ensemble_navigateur, direct_navigateur, doses_navigateur, grande_soiree_navigateur, navigateur, soiree_navigateur, enquete_navigateur, alertes_navigateur,
                suivre_navigateur, objets_jeu_navigateur, objets_parole_navigateur,
+               baratin_navigateur,
+               bombe_navigateur,
+               encheres_navigateur,
+               petitbac_navigateur,
+               pacte_navigateur,
+               eclair_navigateur,
                poste_navigateur]
     steps:
       - uses: actions/checkout@v5
