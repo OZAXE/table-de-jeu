@@ -165,6 +165,17 @@ const OBJETS = {
     g.add(disque, piece3d(new THREE.TorusGeometry(0.4, 0.045, 12, 44), mat(0xfbf3e2), 0, 0.56, 0.03), cylindre(0.2, 0.27, 0.14, mat(0x1f8f99), 0, 0.07, 0));
     g.add(piece3d(new THREE.ExtrudeGeometry(forme, { depth: 0.05, bevelEnabled: true, bevelSize: 0.022, bevelThickness: 0.022, bevelSegments: 3 }), mat(0xffc91f, { emissive: 0xffa800, emissiveIntensity: 0.3 }), 0, 0.56, 0.07));
   },
+  bourse(g) {
+    // Quatre colonnes de cours qui montent, et la flèche d'or posée dessus.
+    [[0xf5b21e, 0.22], [0x18b3b8, 0.4], [0xd2304f, 0.3], [0x62c23c, 0.62]].forEach(([c, h], k) => {
+      const x = (k - 1.5) * 0.27;
+      g.add(cylindre(0.1, 0.1, h, mat(c), x, h / 2, 0), cylindre(0.125, 0.125, 0.04, mat(0xf4ead6), x, h + 0.02, 0));
+    });
+    const or = mat(0xf2a100, { roughness: 0.3, emissive: 0x6a3a00, emissiveIntensity: 0.35 });
+    const tige = piece3d(new THREE.CylinderGeometry(0.032, 0.032, 0.86, 14), or, -0.04, 0.72, 0.02), pointe = piece3d(new THREE.ConeGeometry(0.1, 0.2, 20), or, 0.4, 0.94, 0.02);
+    tige.rotation.z = pointe.rotation.z = -1.09;
+    g.add(tige, pointe);
+  },
 };
 function objetDuJeu({ jeu, titre }) {
   const g = new THREE.Group();

@@ -11,6 +11,7 @@ const HABITUELLES = {
   undercover: { demasque: 3, civil: 1, accusateur: 2, perdant: 2, white: 3 },
   mime: { manche_max: 3, faute: 1 },
   eclair: { dernier: 1, manche: 2 },
+  bourse: { berne: 1, menteur: 1, krach: 2, renfloue: 1, fin_dernier: 3 },
 };
 
 // « 1 gorgée », « 3 gorgées », « rien ».
@@ -68,6 +69,9 @@ const PHRASES = {
     'Faute : ' + gorgees(d.faute) + '.'],
   eclair: (d) => ['Dernier d’une épreuve : ' + gorgees(d.dernier) + '.',
     'Dernier d’une manche de cinq : ' + gorgees(d.manche) + ' de plus.'],
+  bourse: (d) => ['Suivre une rumeur fausse : ' + gorgees(d.berne) + '. Une fausse rumeur que personne ne suit : ' + gorgees(d.menteur) + ' pour son auteur.',
+    'Krach, avec des bouteilles en cave : ' + gorgees(d.krach) + '. Renfloué par le patron : ' + gorgees(d.renfloue) + '.',
+    'Dernier de la partie : ' + gorgees(d.fin_dernier) + '.'],
 };
 
 // En tête des règles, les gorgées de cette partie quand elles ne sont pas celles du jeu.

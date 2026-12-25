@@ -37,6 +37,7 @@
     bingo: 'Le bingo de la réunion',
     tirage: 'Le Secret Santa de la boîte',
     eclair: 'Les objectifs trimestriels',
+    bourse: 'Le délit d\'initié',
   };
 
   function lire(cle) { try { return JSON.parse(localStorage.getItem(cle) || 'null'); } catch (e) { return null; } }
