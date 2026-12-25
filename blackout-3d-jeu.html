@@ -632,7 +632,7 @@ function allumer(etat) {
   else if (c) p = Math.min(1, c.production * part / c.demande);
   cite.userData.allumer(p);
   // Il fait nuit pendant l'appel, pour voir la ville s'allumer ; et bien noir tant que dure la panne.
-  noirceur = etat.phase === 'fin' || !c ? 0 : fini && c.panne ? 0.9 : etat.phase === 'cloture' ? 0.68 : 0;
+  noirceur = etat.phase === 'fin' || !c ? 0 : fini && c.panne ? 0.975 : etat.phase === 'cloture' ? 0.93 : 0;
   centrales.tourner(!(c && fini && c.panne));
 }
 
@@ -1003,7 +1003,7 @@ function boucle() {
     poserHauteur(c);
   });
   secousse = Math.max(0, secousse - dt * 0.6);
-  nuit += (noirceur - nuit) * (1 - Math.exp(-dt * (noirceur > 0.8 ? 14 : 3)));
+  nuit += (noirceur - nuit) * (1 - Math.exp(-dt * (noirceur > 0.95 ? 14 : 3)));
   lumieres.forEach(({ l, plein }) => { l.intensity = plein * (1 - nuit); });
   pintes.forEach((p) => { if (Math.abs(p.objectif - p.niveau) > 0.002) { p.niveau += (p.objectif - p.niveau) * k; remplir(p.chope, p.niveau); } });
   cite.userData.animer(dt, t);
