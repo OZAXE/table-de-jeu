@@ -419,7 +419,7 @@
     // Quelques flocons devant les affiches tant que le thème est là.
     let arret = null;
     function ambiance() {
-      if (Fete.active() && !arret) arret = Fete.confettis({ duree: 0, densite: 5, zIndex: 40, doux: true, neige: true });
+      if (Fete.active() && !arret) arret = Fete.confettis({ duree: 0, densite: 5, zIndex: 40, neige: true });
       else if (!Fete.active() && arret) { arret(); arret = null; }
       interrupteur.checked = Fete.active();
       document.querySelector('meta[name="theme-color"]').content = Fete.active() ? '#0f2238' : '#161413';
