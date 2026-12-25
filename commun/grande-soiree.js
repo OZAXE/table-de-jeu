@@ -325,11 +325,13 @@
   window.addEventListener('resize', () => { if (fond && E) cadrerTable(); });
 
   const NIVEAUX = {
-    tranquille: ['Tranquille', 'environ 5 gorgées par heure'],
-    facile: ['Facile', 'environ 10 gorgées par heure'],
-    moyenne: ['Moyenne', 'environ 20 gorgées par heure'],
-    hardcore: ['Hardcore', 'environ 35 gorgées par heure, mise obligatoire'],
+    tranquille: ['Tranquille', 8],
+    facile: ['Facile', 12],
+    moyenne: ['Moyenne', 20],
+    hardcore: ['Hardcore', 50, 'presque une par minute de jeu, mise obligatoire'],
   };
+  // Le rythme vient du serveur, qui règle les doses ; les chiffres ci-dessus ne servent que s'il ne le dit pas.
+  const rythme = (k) => 'environ ' + ((E.reglages.gorgees_heure || {})[k] || NIVEAUX[k][1]) + ' gorgées par heure' + (NIVEAUX[k][2] ? ', ' + NIVEAUX[k][2] : '');
   const CRANS = [[0, 'Comme la table'], [1, 'Un cran plus bas'], ['sans', 'Sans alcool']];
   const RAISONS = { dernier: 'pour ta dernière place', exploit: 'pour ton exploit', bu: 'pour tout ce que tu as bu' };
 
@@ -491,7 +493,7 @@
         E.avertissement && el('p', { class: 'secret' }, E.avertissement)),
       el('section', { class: 'feuille bleu' }, el('h2', {}, 'Quel niveau ?'),
         el('div', { class: 'niveaux' }, r.niveaux.map((k) => el('button', { 'aria-pressed': k === E.niveau ? 'true' : 'false', disabled: !h && k !== E.niveau, onclick: () => h && agir('gs_regler', { niveau: k }) },
-          NIVEAUX[k][0], el('small', {}, NIVEAUX[k][1]))))),
+          NIVEAUX[k][0], el('small', {}, rythme(k)))))),
       el('section', { class: 'feuille' }, el('h2', {}, 'Au programme'), h && el('p', {}, 'Touche un jeu pour le changer.'), programme(h))),
     bas(h ? el('button', { class: 'principal', disabled: n < 2 || !jeux, onclick: () => agir('gs_lancer') }, n < 2 ? 'Il faut être au moins 2' : 'C’est parti')
       : el('p', {}, moi() ? E.hote + ' règle la soirée et la lance.' : 'Assieds-toi à la table pour jouer.'),
@@ -760,7 +762,7 @@
     return poser('Réglages', 'Ton rythme, sans perdre de pièces :',
       CRANS.map(([id, nom]) => ligne(nom, '', '', () => agir('gs_cran', { cran: id }), { 'aria-pressed': id === m.cran ? 'true' : 'false' })),
       h && ['vols', 'choix', 'pause'].includes(E.phase) && [E.phase === 'pause' && [el('p', { class: 'partie' }, 'Le niveau de toute la table :'),
-        E.reglages.niveaux.map((k) => ligne(NIVEAUX[k][0], NIVEAUX[k][1], '', () => agir('gs_niveau', { niveau: k }), { 'aria-pressed': k === E.niveau ? 'true' : 'false' }))],
+        E.reglages.niveaux.map((k) => ligne(NIVEAUX[k][0], rythme(k), '', () => agir('gs_niveau', { niveau: k }), { 'aria-pressed': k === E.niveau ? 'true' : 'false' }))],
         el('p', { class: 'partie' }, 'La pause :'),
         ligne(E.attente ? 'Relancer le chrono' : 'Arrêter le chrono', E.attente ? '' : 'le temps d’une vraie pause', '', () => fermerPuis('gs_attendre', { oui: !E.attente })),
         ligne(E.phase === 'vols' ? 'Passer à la suite' : E.phase === 'choix' ? 'Laisser faire le hasard' : 'Lancer le jeu maintenant', 'sans attendre les autres', '', () => fermerPuis('gs_lancer'))],
