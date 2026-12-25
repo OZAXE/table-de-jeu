@@ -12,6 +12,7 @@ const HABITUELLES = {
   mime: { manche_max: 3, faute: 1 },
   eclair: { dernier: 1, manche: 2 },
   bourse: { berne: 1, menteur: 1, krach: 2, renfloue: 1, fin_dernier: 3 },
+  blackout: { panne: 3, invendu: 1, salee: 1, fin_dernier: 3 },
 };
 
 // « 1 gorgée », « 3 gorgées », « rien ».
@@ -71,6 +72,9 @@ const PHRASES = {
     'Dernier d’une manche de cinq : ' + gorgees(d.manche) + ' de plus.'],
   bourse: (d) => ['Suivre une rumeur fausse : ' + gorgees(d.berne) + '. Une fausse rumeur que personne ne suit : ' + gorgees(d.menteur) + ' pour son auteur.',
     'Krach, avec des bouteilles en cave : ' + gorgees(d.krach) + '. Renfloué par le patron : ' + gorgees(d.renfloue) + '.',
+    'Dernier de la partie : ' + gorgees(d.fin_dernier) + '.'],
+  blackout: (d) => ['Black-out : ' + gorgees(d.panne) + ' pour tout le monde.',
+    'Facture salée (18 € ou plus) : ' + gorgees(d.salee) + ' pour qui a fixé le prix. Rien vendu : ' + gorgees(d.invendu) + '.',
     'Dernier de la partie : ' + gorgees(d.fin_dernier) + '.'],
 };
 

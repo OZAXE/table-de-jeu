@@ -176,6 +176,15 @@ const OBJETS = {
     tige.rotation.z = pointe.rotation.z = -1.09;
     g.add(tige, pointe);
   },
+  blackout(g) {
+    // Trois immeubles aux fenêtres allumées, et l'éclair d'or au-dessus.
+    [[-0.3, 0.42, 0x4cc3e6], [0.02, 0.62, 0xf0dcb8], [0.32, 0.34, 0xe88f6a]].forEach(([x, h, c]) => {
+      g.add(piece3d(new THREE.BoxGeometry(0.26, h, 0.26), mat(c), x, h / 2, 0));
+      for (let k = 0; k * 0.13 + 0.1 < h; k++) g.add(piece3d(new THREE.BoxGeometry(0.16, 0.06, 0.02), mat(0xffe08a, { emissive: 0xffb52e, emissiveIntensity: 0.7 }), x, k * 0.13 + 0.09, 0.135));
+    });
+    const forme = new THREE.Shape([[0.05, 0.24], [-0.13, -0.03], [-0.01, -0.03], [-0.06, -0.25], [0.14, 0.05], [0.02, 0.05]].map(([a, b]) => new THREE.Vector2(a, b)));
+    g.add(piece3d(new THREE.ExtrudeGeometry(forme, { depth: 0.05, bevelEnabled: true, bevelSize: 0.018, bevelThickness: 0.018, bevelSegments: 3 }), mat(0xffc91f, { emissive: 0xffa800, emissiveIntensity: 0.35 }), 0.02, 0.93, 0));
+  },
 };
 function objetDuJeu({ jeu, titre }) {
   const g = new THREE.Group();

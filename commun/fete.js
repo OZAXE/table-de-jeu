@@ -38,6 +38,7 @@
     tirage: 'Le Secret Santa de la boîte',
     eclair: 'Les objectifs trimestriels',
     bourse: 'Le délit d\'initié',
+    blackout: 'Le stagiaire a débranché la prise',
   };
 
   function lire(cle) { try { return JSON.parse(localStorage.getItem(cle) || 'null'); } catch (e) { return null; } }
