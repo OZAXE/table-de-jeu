@@ -11,6 +11,7 @@ const HABITUELLES = {
   undercover: { demasque: 3, civil: 1, accusateur: 2, perdant: 2, white: 3 },
   mime: { manche_max: 3, faute: 1 },
   baratin: { coups: 1, gorgees: 1, sans_reponse: 1, distribue: 2, fin_dernier: 2 },
+  bombe: { explosion: 3, toutes: 1, fin_dernier: 2 },
 };
 
 // « 1 gorgée », « 3 gorgées », « rien ».
@@ -69,6 +70,8 @@ const PHRASES = {
   baratin: (d) => ['Piégé ' + (d.coups > 1 ? d.coups + ' fois' : 'par un mensonge') + ' : ' + gorgees(d.gorgees) + '.',
     'Rien écrit ou pas voté : ' + gorgees(d.sans_reponse) + '.',
     'Celui qui piège le plus de monde, au moins 2 joueurs : ' + (d.distribue ? gorgees(d.distribue) + ' à distribuer.' : 'rien à distribuer.'),
+    'Dernier de la partie : ' + gorgees(d.fin_dernier) + '.'],
+  bombe: (d) => [d.toutes > 1 ? 'Tu bois ' + gorgees(d.explosion) + ' toutes les ' + d.toutes + ' explosions que tu prends.' : 'Tu exploses : ' + gorgees(d.explosion) + '.',
     'Dernier de la partie : ' + gorgees(d.fin_dernier) + '.'],
 };
 

@@ -60,6 +60,7 @@
     pichenette: { titre: 'Pichenette FC', page: 'pichenette-3d-jeu.html', icone: '⚽' },
     mime: { titre: 'Le Mime du comptoir', page: 'mime-3d-jeu.html', icone: '🎭' },
     baratin: { titre: 'Le Baratin', page: 'baratin-3d-jeu.html', icone: '🗣️' },
+    bombe: { titre: 'La Bombe', page: 'bombe-3d-jeu.html', icone: '💣' },
   };
 
   function lire(cle) {

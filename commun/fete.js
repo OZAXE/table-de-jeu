@@ -34,6 +34,7 @@
     pichenette: 'Le tournoi inter-services',
     mime: 'Le séminaire de cohésion',
     baratin: 'Le discours du directeur',
+    bombe: 'Le dossier brûlant',
     enquete: 'L\'audit interne',
     bingo: 'Le bingo de la réunion',
     tirage: 'Le Secret Santa de la boîte',
