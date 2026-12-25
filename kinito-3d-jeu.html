@@ -343,6 +343,7 @@ import { eclairer, pinte, sousBock, de as creerDePatte, prenom, ombreContact } f
 import { animerFetes, decorerFetes } from './da/fetes3d.js';
 import { suivreZoneLibre } from './da/cadrage.js';
 import { creerSalon } from './commun/salon.js';
+import { dosesDe, gorgees, reglesDoses } from './commun/doses.js';
 import {
   FOND as FOND_BISTROT, preparerAmbianceBistrot, creerTableBistrot, creerDecorBistrot,
   creerChaiseBistrot, POLICE_TEXTE, quandPolicesBistrot,
@@ -1244,7 +1245,7 @@ function clientRecevoir(msg) {
       const suite = () => {
         elMessage.textContent = msg.message;
         const couleur = msg.effet === '51' ? '#ff9a5c' : '#7fd4ff';
-        const legende = msg.effet === '51' ? 'tout le monde boit' : 'changement de sens';
+        const legende = msg.effet === '51' ? (dosesDe('kinito', etatCourant).cinquante_et_un ? 'tout le monde boit' : 'on repart de zéro') : 'changement de sens';
         afficherAnnonce3D(msg.effet, legende, couleur, 2.2);
       };
       // serveur.py n'indique pas qui a lancé, et il a déjà fait tourner le tour
@@ -1274,6 +1275,7 @@ function clientRecevoir(msg) {
 
 function appliquerEtat(etat) {
   etatCourant = etat;
+  reglesDoses('kinito', etat);
 
   // Quelqu'un a rejoint ou la table a change de taille : on refait les sieges.
   // On reporte les compteurs de gorgees des places deja connues.
@@ -1495,7 +1497,7 @@ function panneauPari(annonce) {
   annonceAuPari = annonce;
   const p = ouvrirPanneau('Ton pari sur ' + annonce.annonceur + ' ?');
   p.appendChild(aide('Il annonce ' + libelleScore(annonce.score_annonce).n + '. Si ' + annonce.reacteur
-    + ' crie « Menteur ! » : bon pari, tu donnes une gorgée ; mauvais, tu la bois.'));
+    + ' crie « Menteur ! » : ' + (dosesDe('kinito', etatCourant).pari ? 'bon pari, tu donnes une gorgée ; mauvais, tu la bois.' : 'on verra si tu as vu juste.')));
   const r = document.createElement('div');
   r.className = 'rangee';
   [['Il ment', 'danger', 'ment'], ['Il dit vrai', '', 'vrai']].forEach(([texte, classe, choix]) =>
@@ -1595,8 +1597,9 @@ function panneauResultat(msg) {
     sieges[iPerdant].gorgees += msg.gorgees;
   }
   const paris = msg.paris || [];
+  const dosePari = msg.dose_pari === undefined ? 1 : msg.dose_pari;   // 0 : les paris ne font pas boire
   if (!dejaCompte) {
-    paris.forEach(x => { if (!x.gagne && sieges[x.index]) sieges[x.index].gorgees += 1; });
+    paris.forEach(x => { if (!x.gagne && sieges[x.index]) sieges[x.index].gorgees += dosePari; });
     sauverCompteurs();
     if (etatCourant) majListeJoueurs(etatCourant);
   }
@@ -1605,7 +1608,7 @@ function panneauResultat(msg) {
 
   const p = ouvrirPanneau(msg.menteur ? '🤥 Démasqué' : 'Fin de manche');
   const t = document.createElement('p');
-  const peine = msg.gorgees === null ? 'CUL SEC 🍻' : `${msg.gorgees} gorgées`;
+  const peine = msg.gorgees === null ? 'CUL SEC 🍻' : gorgees(msg.gorgees);
   t.innerHTML = `<strong style="color:#ffdca0">${msg.perdant}</strong> boit : ${peine}`;
   p.appendChild(t);
 
@@ -1622,9 +1625,9 @@ function panneauResultat(msg) {
   annonceAuPari = null;
   const moiPari = paris.find(x => x.index === MOI);
   const autres = gagne => paris.filter(x => x.gagne === gagne && x.index !== MOI).map(x => x.nom).join(', ');
-  if (moiPari) p.appendChild(aide(moiPari.gagne ? '🎯 Pari gagné : donne une gorgée à qui tu veux.' : 'Pari perdu : tu bois une gorgée.'));
-  if (autres(true)) p.appendChild(aide('🎯 Donne une gorgée : ' + autres(true) + '.'));
-  if (autres(false)) p.appendChild(aide('Pari perdu, boit une gorgée : ' + autres(false) + '.'));
+  if (moiPari) p.appendChild(aide(moiPari.gagne ? dosePari ? '🎯 Pari gagné : donne une gorgée à qui tu veux.' : '🎯 Pari gagné !' : dosePari ? 'Pari perdu : tu bois une gorgée.' : 'Pari perdu.'));
+  if (autres(true)) p.appendChild(aide((dosePari ? '🎯 Donne une gorgée : ' : '🎯 Pari gagné : ') + autres(true) + '.'));
+  if (autres(false)) p.appendChild(aide((dosePari ? 'Pari perdu, boit une gorgée : ' : 'Pari perdu : ') + autres(false) + '.'));
 
   const r = document.createElement('div');
   r.className = 'rangee';

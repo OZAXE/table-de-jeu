@@ -301,6 +301,7 @@ import { eclairer, pinte, remplir, sousBock, prenom as dessinerPrenom } from './
 import { animerFetes, decorerFetes } from './da/fetes3d.js';
 import { suivreZoneLibre } from './da/cadrage.js';
 import { creerSalon } from './commun/salon.js';
+import { dosesDe, gorgees, reglesDoses } from './commun/doses.js';
 import { blocDistribution, texteDistribution } from './commun/distribuer.js';
 import {
   FOND as FOND_SALLE, preparerAmbiancePlateau, creerTablePlateau, creerDecorPlateau, creerTabouretPlateau,
@@ -824,6 +825,7 @@ function appliquerEtat(etat) {
     else construireTable(etat.joueurs);
   }
   etatCourant = etat;
+  reglesDoses('quidenous', etat);
   echeanceLocale = etat.delai === null || etat.delai === undefined ? null : Date.now() + etat.delai * 1000;
   if (PAQUETS[etat.paquet]) paquetChoisi = etat.paquet;
   if (typeof etat.anonyme === 'boolean') anonymeChoisi = etat.anonyme;
@@ -866,19 +868,20 @@ function appliquerEtat(etat) {
 function annoncerManche(etat) {
   const res = etat.resultat;
   if (!res) return;
+  const d = dosesDe('quidenous', etat);
   const designes = res.designes;
   const pari = res.paris.find(p => p.joueur === MOI);
   if (designes.includes(MOI) && aveuDe(res, MOI)) {
     annoncer('👉 C’EST TOI !', 'Alors, vrai ou pas ?', '#ff3ca8', 2.0, { flash: true, vibrer: [80, 50, 160] });
   } else if (designes.includes(MOI)) {
-    annoncer('👉 C’EST TOI !', 'La table t’a désigné : ' + res.boit[MOI] + ' gorgée' + (res.boit[MOI] > 1 ? 's' : ''), '#ff3ca8', 2.6, { flash: true, vibrer: [80, 50, 160] });
+    annoncer('👉 C’EST TOI !', 'La table t’a désigné : ' + gorgees(res.boit[MOI]), '#ff3ca8', 2.6, { flash: true, vibrer: [80, 50, 160] });
     encaisser(MOI);
   } else if (designes.length) {
     const qui = designes.map(j => prenom(j)).join(', ');
-    const sousTitre = pari ? (pari.bon ? '🔮 Bien vu : +1 point' : '❌ Mauvais pari : 1 gorgée') : (res.sans_vote.includes(MOI) ? '⏱ Pas de vote : 1 gorgée' : '');
+    const sousTitre = pari ? (pari.bon ? '🔮 Bien vu : +1 point' : '❌ Mauvais pari' + (d.mauvais_pari ? ' : ' + gorgees(d.mauvais_pari) : '')) : (res.sans_vote.includes(MOI) ? '⏱ Pas de vote : ' + gorgees(d.sans_vote) : '');
     annoncer('👉 ' + qui, sousTitre, pari && pari.bon ? '#9fe0b4' : '#3ce8ff', 2.2, pari && pari.bon ? { vibrer: 60 } : {});
   } else {
-    annoncer('Personne n’a voté', '1 gorgée chacun', '#ff8a6a', 2.0);
+    annoncer('Personne n’a voté', d.sans_vote ? gorgees(d.sans_vote) + ' chacun' : '', '#ff8a6a', 2.0);
   }
   res.boit.forEach((b, j) => { if (b && j !== MOI) encaisser(j); });
 }
@@ -1296,11 +1299,11 @@ function panneauFin(etat) {
     ts.querySelector('b').textContent = f.titre.map(j => j === MOI ? 'toi' : etat.joueurs[j]).join(', ') + ' (' + etat.designations[f.titre[0]] + ' désignations)';
     p.appendChild(ts);
   }
-  if (f.derniers.length) {
+  if (f.derniers.length && f.derniers[0].boit) {
     const qui = f.derniers.map(d => d.joueur);
     const n = f.derniers[0].boit;
-    p.appendChild(aide('🍺 ' + (qui.length === 1 && qui[0] === MOI ? 'Tu es dernier : tu bois ' + n + ' gorgées.'
-      : qui.map(j => nomDe(j)).join(', ') + ' : dernier' + (qui.length > 1 ? 's, boivent ' : ', boit ') + n + ' gorgées.')));
+    p.appendChild(aide('🍺 ' + (qui.length === 1 && qui[0] === MOI ? 'Tu es dernier : tu bois ' + gorgees(n) + '.'
+      : qui.map(j => nomDe(j)).join(', ') + ' : dernier' + (qui.length > 1 ? 's, boivent ' : ', boit ') + gorgees(n) + '.')));
   }
   p.appendChild(aide('Une autre ? Ceux qui sont arrivés en cours de partie s’assoient.'));
   const n = joueursProchainePartie(etat);
