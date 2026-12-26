@@ -1,0 +1,1151 @@
+<!doctype html>
+<html lang="fr" data-famille="plateau">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
+<title>Les Patrons de bar 3D</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" type="image/png" sizes="96x96" href="icons/onglet-96.png?v=4">
+<link rel="apple-touch-icon" href="icons/icon-180.png?v=4">
+<meta name="theme-color" content="#2c1a36">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="SHIELD">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=League+Gothic&family=Archivo+Narrow:wght@400;700&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrious/4.0.2/qrious.min.js"></script>
+<style>
+  html, body { margin: 0; padding: 0; overflow: hidden; height: 100%; background: #2c1a36; }
+  canvas { display: block; }
+
+  #overlay { position: fixed; inset: 0; pointer-events: none; font-family: 'Outfit', system-ui, sans-serif; }
+  #vignette { position: fixed; inset: 0; pointer-events: none; }
+
+  /* --- Liste des joueurs --- */
+  #joueurs { position: absolute; top: 18px; left: 18px; display: flex; flex-direction: column; gap: 6px; max-height: 70vh; overflow: hidden; }
+  .joueur {
+    display: flex; align-items: center; gap: 8px;
+    padding: 6px 12px; font-size: 16px; min-width: 190px;
+    transition: border-color 0.2s, color 0.2s;
+  }
+  .joueur.absent { opacity: 0.45; font-style: italic; }
+  .joueur .pastille { width: 12px; height: 12px; border-radius: 50%; flex: 0 0 auto; }
+  .joueur .nom { flex: 1 1 auto; }
+  .joueur .info { font-size: 13px; color: var(--texte-doux); white-space: nowrap; }
+
+  /* --- Bandeau du haut --- */
+  #bandeau { position: absolute; top: 18px; left: 50%; transform: translateX(-50%); text-align: center; max-width: 52vw; }
+  #message { font-size: 21px; }
+  #rappel { font-size: 15px; margin-top: 4px; }
+  #compteur {
+    display: inline-block; margin-top: 6px; padding: 4px 14px;
+    color: var(--texte); font-size: 14px;
+    background: var(--verre); border: 1px solid var(--bord); border-radius: 999px;
+    backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+  }
+  #compteur:empty { display: none; }
+  #compteur b { color: var(--accent); }
+  #compteur .chrono.urgent { color: #ff8a8a; font-weight: 700; }
+
+  /* --- Panneau du bas --- */
+  #panneau {
+    position: absolute; bottom: 24px; left: 50%; transform: translateX(-50%);
+    pointer-events: auto; padding: 14px 18px;
+    min-width: 320px; max-width: min(720px, 94vw); text-align: center;
+    max-height: 62vh; overflow-y: auto;
+  }
+  #panneau.cache { display: none; }
+  #panneau h2 { margin: 0 0 8px; font-size: 20px; }
+  #panneau p { margin: 0 0 10px; font-size: 16px; }
+  .rangee { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+
+  button {
+    pointer-events: auto; font-family: 'Outfit', system-ui, sans-serif;
+    font-weight: 700; font-size: 18px; padding: 11px 22px; cursor: pointer;
+  }
+  button.petit { font-size: 14px; padding: 7px 14px; }
+  button.gros { font-size: 22px; padding: 14px 30px; letter-spacing: 0.04em; }
+  button.choisi { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+  #joueurs.nombreux { gap: 3px; }
+  .joueur .info b { color: #ff5f7a; font-weight: 700; }
+  .joueur.actif .info b { color: inherit; }
+
+  /* --- La journée --- */
+  .foule-lp { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; margin: 0 0 6px; }
+  .foule-lp > div { background: var(--papier); color: var(--noir); padding: 4px 4px 5px; font-size: 13px; font-weight: 700; line-height: 1.12; }
+  .foule-lp b { display: block; font: 400 24px/1.05 var(--police-titre); white-space: nowrap; }
+  .foule-lp .vrai { outline: 3px solid #2fae5c; outline-offset: -3px; }
+  .info-lp { background: var(--c); color: var(--noir); padding: 5px 12px; margin: 0 0 6px; font-size: 14px; line-height: 1.25; text-align: left; }
+  .info-lp b { font: 400 20px/1.1 var(--police-titre); margin-right: 4px; }
+  .info-lp.vert { background: #2fae5c; color: #fff; }
+  .onglets-lp { display: grid; grid-template-columns: repeat(5, 1fr); gap: 3px; margin: 0; }
+  #panneau .onglets-lp button { position: relative; min-width: 0; min-height: 52px; margin: 0 !important; padding: 4px 1px 3px !important; background: var(--plat) !important; color: var(--texte-doux) !important; font: 700 13px/1.1 'Archivo Narrow', Arial, sans-serif !important; letter-spacing: 0; touch-action: manipulation; }
+  #panneau .onglets-lp button.ouvert { background: var(--papier) !important; color: var(--noir) !important; }
+  #panneau .onglets-lp button:disabled { opacity: 0.45; }
+  .onglets-lp span { display: block; font-size: 20px; line-height: 1.1; }
+  .onglets-lp .fait::after { content: ''; position: absolute; top: 5px; right: 7px; width: 10px; height: 10px; border-radius: 50%; background: #2fae5c; }
+  .onglets-lp .neuf { box-shadow: inset 0 0 0 3px #ffcf24; }
+  .volet-lp { background: #221e1c; padding: 8px; margin: 0 0 6px; min-height: 208px; box-sizing: border-box; text-align: left; }
+  .volet-lp .aide-lp { font-size: 14px; line-height: 1.3; margin: 0 0 6px; color: var(--texte); }
+  .prix-lp { display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px; margin: 0 0 8px; }
+  #panneau .prix-lp button { min-width: 0; min-height: 46px; margin: 0 !important; padding: 0 !important; background: var(--plat) !important; color: var(--texte) !important; font: 400 23px/1 var(--police-titre) !important; touch-action: manipulation; }
+  #panneau .prix-lp button.choisi { background: #ffcf24 !important; color: var(--noir) !important; outline: 0; }
+  .cave-lp { display: grid; grid-template-columns: 48px minmax(0, 1fr) 48px; align-items: center; gap: 6px; background: var(--plat); padding: 4px; margin: 0 0 8px; text-align: center; font-size: 14px; font-weight: 700; line-height: 1.2; color: var(--texte-doux); }
+  .cave-lp b { display: block; font: 400 25px/1.05 var(--police-titre); color: var(--texte); }
+  .cave-lp .danger { color: #ff8a70; }
+  #panneau .cave-lp button, #panneau .carte-lp .pm { margin: 0 !important; padding: 0 !important; height: 46px; min-width: 0; font-size: 26px !important; touch-action: manipulation; }
+  .rue-lp { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3px; }
+  .rue-lp.longue { max-height: 122px; overflow-y: auto; }
+  .rue-lp div { display: flex; align-items: center; gap: 6px; background: var(--plat); padding: 4px 7px; font-size: 14px; color: var(--texte); min-width: 0; }
+  .rue-lp .nom { flex: 1 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .rue-lp i, .ligne-lp i, .salle-lp i { flex: 0 0 auto; width: 11px; height: 11px; border-radius: 50%; background: var(--j); }
+  .rue-lp b { white-space: nowrap; }
+  .cartes-lp { display: grid; gap: 4px; }
+  #panneau .carte-lp { display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; align-items: center; gap: 8px; width: 100%; min-height: 50px; box-sizing: border-box; margin: 0 !important; padding: 4px 10px 4px 6px !important; text-align: left; background: var(--plat) !important; color: var(--texte) !important; }
+  #panneau button.carte-lp.choisi { background: #ffcf24 !important; color: var(--noir) !important; outline: 0; }
+  #panneau button.carte-lp:disabled:not(.choisi) { opacity: 0.5; }
+  .carte-lp .icone { font-size: 23px; line-height: 1; text-align: center; }
+  .carte-lp .t { font: 400 21px/1.05 var(--police-titre); }
+  .carte-lp small { display: block; font: 700 13px/1.18 'Archivo Narrow', Arial, sans-serif; color: var(--texte-doux); }
+  .carte-lp.choisi small { color: var(--noir); }
+  .carte-lp .c { font: 400 23px/1 var(--police-titre); white-space: nowrap; }
+  .carte-lp .reglette { display: grid; grid-template-columns: 42px 26px 42px; align-items: center; text-align: center; }
+  #panneau .carte-lp .pm { height: 42px; }
+  .carte-lp .reglette b { font: 400 25px/1 var(--police-titre); }
+  .carte-lp .reglette .change { color: #ffcf24; }
+  .cibles-lp { display: flex; flex-wrap: wrap; gap: 5px; margin: 8px 0 2px; }
+  #panneau .cibles-lp button { flex: 1 1 28%; min-height: 46px; margin: 0 !important; padding: 5px 8px !important; font-size: 16px !important; background: var(--plat) !important; color: var(--texte) !important; border-left: 7px solid var(--j) !important; touch-action: manipulation; overflow-wrap: anywhere; }
+  #panneau .cibles-lp button.choisi { background: #ffcf24 !important; color: var(--noir) !important; outline: 0; }
+  .bas-lp { position: sticky; bottom: calc(-10px - env(safe-area-inset-bottom, 0px)); z-index: 2; display: grid; grid-template-columns: 1fr 1.4fr; align-items: center; gap: 6px; background: var(--noir); padding: 5px 0 10px; margin-bottom: -10px; font-size: 14px; font-weight: 700; line-height: 1.1; }
+  .bas-lp b { display: block; font: 400 25px/1 var(--police-titre); color: #ffcf24; }
+  #panneau .bas-lp button { margin: 0 !important; padding: 9px 6px !important; }
+  #overlay #panneau.journee-lp { max-height: 74vh; }
+  @media (max-height: 740px) { .volet-lp { min-height: 180px; padding: 6px; } .foule-lp b { font-size: 21px; } #panneau .carte-lp { min-height: 45px; } #panneau .prix-lp button { min-height: 42px; } }
+  @media (min-width: 900px) and (pointer: fine) { #overlay #panneau.journee-lp, #overlay #panneau.bilan-lp { left: auto; right: 24px; bottom: 24px; transform: none; width: 460px; max-height: calc(100vh - 110px); box-sizing: border-box; } }
+
+  /* --- La soirée : qui remplit sa salle --- */
+  .salles-lp { display: grid; gap: 4px; margin: 4px 0 6px; }
+  .salle-lp { display: grid; grid-template-columns: 11px 74px minmax(0, 1fr) 72px; align-items: center; gap: 7px; font-size: 14px; font-weight: 700; color: var(--texte); text-align: left; }
+  .salle-lp .nom { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .salle-lp .jauge { position: relative; height: 15px; background: #3a322e; overflow: hidden; }
+  .salle-lp .jauge u { position: absolute; left: 0; top: 0; bottom: 0; background: #f2a100; border-right: 5px solid #fff6e0; box-sizing: border-box; transition: width 0.28s linear; }
+  .salle-lp .jauge s { position: absolute; top: 0; bottom: 0; background: #e2483a; transition: width 0.28s linear; }
+  .salle-lp .n { font: 400 19px/1 var(--police-titre); text-align: right; white-space: nowrap; }
+  .salles-lp.serre { gap: 1px; } .salles-lp.serre .jauge { height: 11px; } .salles-lp.serre .salle-lp { font-size: 13px; line-height: 1.15; }
+  .coup-lp { background: #55212a; color: #fff; padding: 5px 10px; margin: 0 0 4px; font-size: 14px; font-weight: 700; line-height: 1.25; text-align: left; }
+  .coup-lp.pris { background: #1f5a38; }
+
+  /* --- Bilans --- */
+  .verdict-lp { font: 400 34px/1.1 var(--police-titre); color: var(--c, var(--texte)); margin: 0 0 4px; overflow-wrap: anywhere; }
+  .comptes-lp { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; margin: 0 0 8px; }
+  .comptes-lp div { background: var(--plat); padding: 4px; font-size: 13px; font-weight: 700; color: var(--texte-doux); }
+  .comptes-lp b { display: block; font: 400 23px/1.05 var(--police-titre); color: var(--texte); }
+  .action-lp { background: var(--papier); color: var(--noir); padding: 8px 10px; margin: 0 0 8px; text-align: left; font-size: 15px; font-weight: 700; line-height: 1.25; }
+  .action-lp b { display: block; font: 400 24px/1.1 var(--police-titre); }
+  .lignes-lp { display: grid; gap: 4px; margin: 6px 0 10px; text-align: left; }
+  .ligne-lp { display: grid; grid-template-columns: 14px minmax(0, 1fr) auto; align-items: center; gap: 8px; padding: 6px 10px; background: var(--plat); color: var(--texte); font-size: 15px; line-height: 1.3; overflow-wrap: anywhere; }
+  .lignes-lp.serre .ligne-lp { padding: 2px 10px; }
+  .lignes-lp.serre .ligne-lp b { font-size: 20px; }
+  .ligne-lp.moi { outline: 2px solid var(--accent); outline-offset: -2px; }
+  .ligne-lp b { font: 400 24px/1 var(--police-titre); white-space: nowrap; }
+  .ligne-lp small { display: block; font-size: 13px; color: var(--texte-doux); }
+  .suite-collee-lp { position: sticky; bottom: calc(-10px - env(safe-area-inset-bottom, 0px)); background: var(--noir); padding: 5px 0; z-index: 2; }
+  .titre-soiree { font-size: 16px; margin: 4px 0; color: var(--texte); }
+
+  /* --- Réglages --- */
+  .reglage-titre { font-size: 13px; color: var(--texte-doux); margin: 8px 0 4px; }
+
+  input[type="text"] {
+    pointer-events: auto; font-family: 'Outfit', system-ui, sans-serif;
+    font-size: 18px; text-align: center; padding: 10px 14px; width: 210px; margin: 0 4px;
+  }
+  input#code-salon { width: 120px; letter-spacing: 6px; text-transform: uppercase; }
+  .code-salon { font-size: 38px; letter-spacing: 8px; margin: 2px 0 6px; }
+  .liste-attente { font-size: 17px; margin: 10px 0; line-height: 1.6; }
+  .qr { display: block; margin: 10px auto 4px; width: 168px; height: 168px; }
+  @media (max-width: 760px), (pointer: coarse) { .qr { width: 132px; height: 132px; } }
+
+  /* --- Règles --- */
+  #btn-regles { position: absolute; top: 18px; right: 18px; pointer-events: auto; font-size: 15px; padding: 8px 16px; cursor: pointer; }
+  #modale-regles {
+    position: fixed; inset: 0; z-index: 50; display: flex; align-items: flex-start; justify-content: center;
+    padding: 20px; overflow-y: auto; pointer-events: auto;
+  }
+  #modale-regles.cache { display: none; }
+  .modale { padding: 22px; max-width: 490px; width: 100%; margin: auto; line-height: 1.55; }
+  .modale h2 { font-size: 22px; margin: 0 0 12px; text-align: center; }
+  .modale h3 { font-size: 17px; margin: 16px 0 6px; }
+  .modale p { margin: 0 0 10px; font-size: 15px; }
+  .modale ul { margin: 0 0 10px 18px; font-size: 15px; padding: 0; }
+  .modale li { margin-bottom: 5px; }
+  .modale table { width: 100%; border-collapse: collapse; margin: 8px 0; font-size: 14px; }
+  .modale td { padding: 5px 7px; text-align: left; border-bottom: 1px solid var(--bord); vertical-align: top; }
+  .modale td:first-child { white-space: nowrap; color: var(--texte); }
+  .modale .accent { color: var(--accent); font-weight: 700; }
+
+  .cache { display: none !important; }
+  .note { font-size: 12px; margin-top: 10px; }
+  .alerte { font-size: 13px; color: #e0a05a; margin-top: 8px; }
+
+  /* ================= Téléphones ================= */
+  @media (max-width: 760px), (pointer: coarse) {
+    #joueurs { top: 88px; left: 8px; right: 8px; flex-direction: row; flex-wrap: wrap; gap: 4px; justify-content: center; }
+    .joueur { padding: 3px 9px; font-size: 13px; min-width: 0; gap: 5px; }
+    .joueur .info { font-size: 11px; }
+    #bandeau { top: 12px; left: 8px; transform: none; text-align: left; }
+    #overlay #bandeau { max-width: calc(100vw - 175px); }   /* la place de « Changer de jeu », même avec une police plus large */
+    #message { font-size: 17px; }
+    #rappel { font-size: 12px; }
+    #compteur { font-size: 11px; padding: 2px 9px; margin-top: 3px; white-space: nowrap; }
+    #btn-regles { top: 10px; right: 10px; font-size: 13px; padding: 6px 12px; }
+    #panneau {
+      bottom: 0; left: 0; right: 0; transform: none; width: 100%; max-width: none; min-width: 0; box-sizing: border-box;
+      padding: 10px 10px calc(10px + env(safe-area-inset-bottom, 0px)); max-height: 62vh;
+    }
+    #panneau h2 { font-size: 17px; margin-bottom: 6px; }
+    #panneau p { font-size: 14px; margin-bottom: 8px; }
+    button { font-size: 15px; padding: 9px 14px; }
+    button.gros { font-size: 19px; padding: 12px 24px; }
+    .rangee { gap: 7px; }
+    input[type="text"] { width: 160px; font-size: 16px; }
+    input#code-salon { width: 104px; }
+    .code-salon { font-size: 30px; letter-spacing: 6px; }
+    .modale { padding: 16px; }
+    .modale h2 { font-size: 19px; }
+    .modale p, .modale ul { font-size: 14px; }
+  }
+  @media (max-height: 460px) {
+    #joueurs { top: 80px; }
+    #panneau { max-height: 78vh; padding: 8px 10px; }
+  }
+
+  /* Grande annonce pour toute la table (manche, fin du tour) */
+  .annonce-lp { position: fixed; left: calc(var(--zone-gauche, 0px) + 8px); right: calc(var(--zone-droite, 0px) + 8px); top: calc(var(--haut-libre, 14vh) + 6px); z-index: 60; text-align: center; pointer-events: none; }
+  .annonce-lp .gros { font: 900 clamp(30px, 10vmin, 78px)/1.05 'Outfit', system-ui, sans-serif; letter-spacing: 0.02em; color: var(--c);
+    text-shadow: 0 0 26px var(--c), 0 6px 22px rgba(0, 0, 0, 0.85); animation: lp-pop 0.45s cubic-bezier(.2, 1.6, .4, 1) both; }
+  .annonce-lp .petit { display: inline-block; margin-top: 12px; padding: 7px 16px; border-radius: 999px; background: rgba(0, 0, 0, 0.6);
+    border: 1px solid var(--c); color: #fff; font: 700 clamp(16px, 5vw, 22px)/1.25 'Outfit', system-ui, sans-serif; animation: lp-monte 0.4s 0.15s both; }
+  .annonce-lp.sort { animation: lp-sort 0.35s ease-in forwards; }
+  @keyframes lp-pop { from { opacity: 0; transform: scale(2.2) rotate(-6deg); } to { opacity: 1; transform: none; } }
+  @keyframes lp-monte { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+  @keyframes lp-sort { to { opacity: 0; transform: translateY(-16px) scale(0.92); } }
+  @media (prefers-reduced-motion: reduce) { .annonce-lp .gros, .annonce-lp .petit { animation: none; } }
+</style>
+<!-- Direction artistique commune ; le décor (la rue de bars) est dans da/themes/rue.js. -->
+<link rel="stylesheet" href="da/bar-moderne.css">
+<link rel="stylesheet" href="da/affiche.css">
+<link rel="stylesheet" href="da/mise-en-page.css">
+</head>
+<body>
+
+<div id="overlay">
+  <button id="btn-regles">Règles &#9432;</button>
+  <div id="joueurs"></div>
+  <div id="bandeau">
+    <div id="message">Les Patrons de bar</div>
+    <div id="rappel"></div>
+    <div id="compteur"></div>
+  </div>
+  <div id="panneau"></div>
+</div>
+<div id="vignette"></div>
+
+<div id="modale-regles" class="cache">
+  <div class="modale">
+    <h2>Règles des Patrons de bar</h2>
+    <p><span class="accent">Tu tiens un bar dans une rue pleine de bars. Celui qui vaut le plus cher à la fin gagne.</span> Un tour, c'est une soirée, et tout le monde joue en même temps.</p>
+    <h3>La première semaine, on apprend</h3>
+    <table>
+      <tr><td>🍺 Lundi</td><td>Ton prix, et les fûts à commander. Un fût fait 10 pintes, ce qui reste se garde.</td></tr>
+      <tr><td>👥 Mardi</td><td>L'équipe : une embauche ou un départ par soir. Les salaires tombent chaque soir.</td></tr>
+      <tr><td>🎸 Mercredi</td><td>Les concerts, à payer pour la soirée.</td></tr>
+      <tr><td>😈 Jeudi</td><td>Les coups bas : un par soir, sur le bar de ton choix.</td></tr>
+      <tr><td>🔨 Vendredi</td><td>Les travaux : deux par bar, pour toute la partie.</td></tr>
+    </table>
+    <h3>Qui vient chez toi</h3>
+    <ul>
+      <li><span class="accent">🎓 Les étudiants</span> vont au moins cher.</li>
+      <li><span class="accent">🧢 Les habitués</span> vont au bar le mieux noté.</li>
+      <li><span class="accent">🎧 Les mélomanes</span> ne vont qu'aux concerts.</li>
+      <li>Si toute la rue est chère, ils restent chez eux. Et une surprise peut tout changer au dernier moment.</li>
+    </ul>
+    <h3>Ta réputation</h3>
+    <ul>
+      <li>Refuser du monde (5 personnes ou plus), faute de place ou de bière : une demi-étoile en moins, et tu bois 1 gorgée.</li>
+      <li>Servir tout le monde : une demi-étoile de plus. Sans serveur, elle s'arrête à 3 étoiles.</li>
+    </ul>
+    <h3>Les coups bas</h3>
+    <ul>
+      <li>Personne ne sait qui a fait le coup. La victime peut accuser quelqu'un : <span class="accent">si c'est lui, il paie 40 € et boit 2 gorgées. Sinon, c'est elle qui boit 1 gorgée.</span></li>
+      <li>Un videur attrape le saboteur deux fois sur trois : même tarif.</li>
+    </ul>
+    <h3>On boit aussi</h3>
+    <ul>
+      <li>La meilleure recette du soir offre sa tournée : elle choisit qui boit 2 gorgées.</li>
+      <li>Le dernier de la partie : 3 gorgées.</li>
+    </ul>
+    <h3>À la fin</h3>
+    <ul>
+      <li>On compte la caisse, la moitié du prix des travaux et des fûts en cave, et 20 € par étoile.</li>
+      <li>Les caisses sont secrètes. <span class="accent">Toute la rue les découvre le dimanche soir.</span></li>
+    </ul>
+    <p>De 3 à 12 joueurs. Environ un quart d'heure pour une semaine, 40 minutes pour trois. Un retardataire ouvre une copie du bar du dernier.</p>
+
+    <div id="bloc-qr-regles" class="cache">
+      <h3>Inviter quelqu'un</h3>
+      <p>Salon <span class="accent" id="qr-code-salon">----</span> : fais scanner ce code, le prénom suffira.</p>
+      <canvas id="qr-regles" class="qr"></canvas>
+      <div id="qr-note-regles" class="note"></div>
+      <div class="rangee" style="margin-top:8px;">
+        <button id="copier-lien-regles" class="sombre">Copier le lien</button>
+      </div>
+    </div>
+
+    <div class="rangee" style="margin-top:14px;">
+      <button id="fermer-regles">Fermer</button>
+      <button id="quitter-table" class="sombre cache">Quitter la table</button>
+      <button id="menu-jeux" class="sombre">🎲 Tous les jeux</button>
+    </div>
+    <p class="note" style="text-align:center;">À consommer avec modération.</p>
+  </div>
+</div>
+
+<script src="commun/soiree.js"></script>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.min.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+} }
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { lisser as lisserScene } from './da/bar-moderne.js';
+import { modeLeger, optionsRendu, reglerRendu, surveillerFluidite } from './da/qualite.js';
+import { eclairer, pinte, prenom as dessinerPrenom, remplir, sousBock } from './da/patte.js';
+import { EN_FETE, animerFetes, cadeaux, sapin } from './da/fetes3d.js';
+import { suivreZoneLibre } from './da/cadrage.js';
+import { creerSalon } from './commun/salon.js';
+import { dosesDe, gorgees, reglesDoses } from './commun/doses.js';
+import { colonne } from './da/themes/bourse.js';
+import { LUMIERE, FOND, bar, creerDecorRue, places, preparerAmbianceRue } from './da/themes/rue.js';
+
+// Version légère (interrupteur de l'accueil) : même scène, moins de détails.
+const LEGER = modeLeger();
+
+const elModaleRegles = document.getElementById('modale-regles');
+document.getElementById('btn-regles').addEventListener('click', () => {
+  salon.majQR();
+  document.getElementById('quitter-table').classList.toggle('cache', !enPartie);
+  elModaleRegles.classList.remove('cache');
+});
+document.getElementById('fermer-regles').addEventListener('click', () => elModaleRegles.classList.add('cache'));
+document.getElementById('menu-jeux').addEventListener('click', () => { location.href = 'index.html'; });
+elModaleRegles.addEventListener('click', e => { if (e.target === elModaleRegles) elModaleRegles.classList.add('cache'); });
+document.getElementById('quitter-table').addEventListener('click', () => salon.quitter());
+
+// =====================================================================
+// CONSTANTES
+// =====================================================================
+const COULEURS = [0x2f7fe0, 0xe2483a, 0x2fae5c, 0xa45ce0, 0xf0b81e, 0x18b3b8, 0xf47c20, 0xee5fa2];
+const SEMAINES = [1, 2, 3];
+const DUREES = { 1: 13, 2: 26, 3: 40 };          // minutes, estimées
+const DEVOILE = { debut: 4600, duree: 4800 };    // ms : la surprise et les coups bas, puis la rue qui se remplit
+const CSS_HAUT = '#7fe0a0', CSS_BAS = '#ff6a55', CSS_OR = '#ffcf24', CSS_NUIT = '#f0a6d8';
+const ONGLETS = [
+  { id: 'bar', titre: 'Mon bar', icone: '🍺' }, { id: 'equipe', titre: 'Équipe', icone: '👥', jour: 'mardi' }, { id: 'concert', titre: 'Concert', icone: '🎸', jour: 'mercredi' },
+  { id: 'coup', titre: 'Coup bas', icone: '😈', jour: 'jeudi' }, { id: 'travaux', titre: 'Travaux', icone: '🔨', jour: 'vendredi' },
+];
+const NOUVEAU = { equipe: 'Tu peux embaucher', concert: 'Tu peux faire venir un groupe', coup: 'Tu peux saboter un voisin', travaux: 'Tu peux agrandir ton bar' };
+
+// =====================================================================
+// SCÈNE / CAMÉRA / RENDU
+// =====================================================================
+const scene = new THREE.Scene();
+scene.fog = new THREE.FogExp2(FOND, 0.02);
+
+// Ce que la caméra doit montrer (da/cadrage.js) : les prénoms, les bars et les pintes devant.
+const rang = (demi) => ({ l: demi, h: 1.1, pente: 0.42, y: 0.5, points: [[-demi, 1.5, -0.75], [demi, 1.5, -0.75], [-demi, 0, 0.35], [demi + 0.2, 0, 0.35]] });
+const CADRES = {
+  rue3: rang(2.2), rue4: rang(2.85), rue5: rang(3.5),
+  double: { l: 3.55, h: 1.6, pente: 0.5, y: 0.85, points: [[-3.5, 2.75, -1.2], [3.5, 2.75, -1.2], [-3.5, 0, 1.15], [3.6, 0, 1.15]] },
+  fin: { l: 2.95, h: 1.6, pente: 0.25, y: 1.35, points: [[-2.8, 2.7, 0], [2.8, 2.7, 0], [-2.8, 0, 0.5], [2.8, 0, 0.5]] },
+};
+let cadre = CADRES.rue4;
+const CAM_CIBLE = new THREE.Vector3(0, 0.5, 0), regard = CAM_CIBLE.clone();
+const CAM_POS = new THREE.Vector3(0, 2.4, 7);
+const camera = new THREE.PerspectiveCamera(40, window.innerWidth / window.innerHeight, 0.1, 50);
+const zone = suivreZoneLibre(cadrer, { hauteurMin: 0.12 });
+function cadrer() {
+  const vHalf = THREE.MathUtils.degToRad(camera.fov) / 2;
+  const hHalf = Math.atan(Math.tan(vHalf) * camera.aspect);
+  const d = Math.max(cadre.l / (Math.tan(hHalf) * zone.c.fracL), cadre.h / (Math.tan(vHalf) * zone.c.fracH), 3) * zone.c.zoom;
+  CAM_POS.copy(CAM_CIBLE).addScaledVector(new THREE.Vector3(0, cadre.pente, 1).normalize(), d);
+  scene.fog.density = Math.min(0.015, 0.12 / d);
+}
+function viser(nom) {
+  if (cadre === CADRES[nom]) return;
+  cadre = CADRES[nom];
+  CAM_CIBLE.set(0, cadre.y, 0);
+  cadrer();
+}
+cadrer();
+camera.position.copy(CAM_POS);
+camera.lookAt(CAM_CIBLE);
+
+const renderer = new THREE.WebGLRenderer(optionsRendu());
+renderer.setSize(window.innerWidth, window.innerHeight);
+reglerRendu(renderer);
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.2;
+document.body.appendChild(renderer.domElement);
+
+function redimensionner() {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  zone.recalculer();
+  cadrer();
+}
+window.addEventListener('resize', redimensionner);
+window.addEventListener('orientationchange', redimensionner);
+
+preparerAmbianceRue(renderer, scene, { leger: LEGER });
+const lumieres = Object.values(eclairer(scene, { ...LUMIERE, leger: LEGER })).map(l => ({ l, plein: l.intensity }));
+const decor = creerDecorRue(scene, { leger: LEGER });
+
+// Pendant les fêtes : le sapin et les cadeaux à côté du comptoir.
+if (EN_FETE) {
+  const arbre = sapin({ leger: LEGER }); arbre.position.set(-4.5, -1.9, -2.2); arbre.scale.setScalar(1.35); scene.add(arbre);
+  const paquets = cadeaux(); paquets.position.set(4.5, -1.9, -1.6); scene.add(paquets);
+}
+
+// =====================================================================
+// LA RUE PENDANT LA PARTIE, UNE COLONNE PAR JOUEUR AU CLASSEMENT FINAL
+// =====================================================================
+function sprite(l, h, largeur, hauteur) {
+  const c = document.createElement('canvas'); c.width = l; c.height = h;
+  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false, fog: false, toneMapped: false }));
+  s.renderOrder = 10; s.scale.set(largeur, hauteur, 1);
+  return s;
+}
+// Une façade par joueur, et devant elle sa pinte sur son sous-bock : elle se remplit avec les gorgées bues.
+const VERRE_PLEIN = 20;
+const rue = [];      // { groupe, facade, chope, niveau, objectif }
+let cleRue = '';
+function batirRue(noms, partis, moi) {
+  const n = noms.length, cle = noms.join('|') + '/' + moi + '/' + partis.join();
+  if (cle === cleRue) return;
+  cleRue = cle;
+  const niveaux = rue.splice(0).map(b => { scene.remove(b.groupe); return b.niveau; });
+  const lieux = places(n, moi);
+  decor.userData.marche.visible = n > 5;
+  noms.forEach((nom, i) => {
+    const l = lieux[i], groupe = new THREE.Group(), facade = bar(COULEURS[i % COULEURS.length], { leger: LEGER }), chope = pinte(), bock = sousBock(COULEURS[i % COULEURS.length]);
+    const corps = new THREE.Group();
+    // La pinte se pose à droite de la porte ; au second rang, tout au bord de la marche.
+    chope.position.y = 0.02; chope.rotation.y = -0.5; corps.add(bock, chope);
+    corps.scale.setScalar(l.devant ? 1.75 : 1.5); corps.position.set(l.devant ? 0.5 : 0.42, 0.03, l.devant ? 0.85 : 0.55);
+    groupe.add(facade, corps);
+    if (nom) {
+      const nomme = sprite(384, 96, 1.42, 0.355);
+      dessinerPrenom(nomme.material.map.image.getContext('2d'), nom, { couleur: COULEURS[i % COULEURS.length], actif: i === moi, absent: partis[i] });
+      nomme.position.set(0, 1.32, 0.2);
+      groupe.add(nomme);
+    }
+    groupe.position.set(l.x, l.y + 0.03, l.z); groupe.scale.setScalar(l.echelle);
+    scene.add(groupe); lisserScene(groupe);
+    remplir(chope, niveaux[i] || 0);
+    rue.push({ groupe, facade, chope, niveau: niveaux[i] || 0, objectif: 0 });
+  });
+}
+
+const podium = [];      // { groupe, h, cible, saut }
+function viderPodium() { podium.splice(0).forEach(p => scene.remove(p.groupe)); }
+function monterPodium(etat) {
+  viderPodium();
+  const f = etat.fortunes, haut = Math.max(...f), n = etat.joueurs.length, pas = Math.min(0.95, 5.4 / n);
+  etat.final.classement.forEach((i, k) => {
+    // Le premier au milieu, les suivants à droite et à gauche.
+    const x = (k % 2 ? 1 : -1) * Math.ceil(k / 2) * pas + (n % 2 ? 0 : -pas / 2);
+    const g = colonne(COULEURS[i % COULEURS.length]), corps = new THREE.Group(), chope = pinte(), nom = sprite(384, 96, 1.0, 0.25);
+    chope.position.y = 0.02; chope.rotation.y = -0.5; remplir(chope, (etat.gorgees[i] || 0) / VERRE_PLEIN);
+    corps.add(sousBock(COULEURS[i % COULEURS.length]), chope);
+    corps.position.y = 0.04; corps.scale.setScalar(1.5); lisserScene(corps);
+    dessinerPrenom(nom.material.map.image.getContext('2d'), etat.joueurs[i], { couleur: COULEURS[i % COULEURS.length], actif: i === MOI, absent: etat.partis[i] });
+    nom.position.y = 0.72 + (n > 6 && k % 2 ? 0.24 : 0);
+    g.userData.haut.add(corps, nom);
+    g.scale.set(Math.min(1, pas / 0.72), 1, 1);
+    g.position.set(x, 0.03, 0.1);
+    scene.add(g);
+    podium.push({ groupe: g, h: 0.08, cible: 0.15 + 1.5 * f[i] / Math.max(1, haut), saut: k ? 0 : 1 });
+  });
+  lisserScene(scene);
+}
+// La rue suit l'état : les travaux, et pendant la soirée le monde devant chaque porte.
+function regarder(etat) {
+  const fin = etat.phase === 'fin', c = etat.cloture, n = etat.joueurs.length;
+  viser(fin ? 'fin' : n > 5 ? 'double' : 'rue' + Math.max(3, n));
+  decor.userData.marche.visible = !fin && n > 5;
+  batirRue(etat.joueurs, etat.partis, assis(etat) ? MOI : -1);
+  rue.forEach((b, i) => {
+    b.groupe.visible = !fin;
+    b.objectif = Math.min(1, (etat.gorgees[i] || 0) / VERRE_PLEIN);
+    const f = b.facade.userData;
+    f.travaux(etat.travaux[i]);
+    f.concert(c ? c.concerts[i] : 0);
+    f.clients(c ? c.servis[i] : 0, c ? c.refuses[i] : 0, c ? part : 0);
+    f.lumiere(c ? part * Math.min(1, c.servis[i] / Math.max(1, etat.places[i])) : 0);
+  });
+  // La nuit tombe à l'ouverture des portes, pour voir les vitrines s'allumer.
+  noirceur = etat.phase === 'soiree' ? 0.6 : etat.phase === 'bilan' ? 0.4 : 0;
+}
+
+// Grande annonce HTML, la même pour tous.
+let annonce = null, minuteurAnnonce = null;
+function annoncer(gros, petit, couleur, duree) {
+  if (annonce) annonce.remove();
+  clearTimeout(minuteurAnnonce);
+  const a = annonce = element('div', 'annonce-lp');
+  a.style.setProperty('--c', couleur);
+  a.appendChild(element('div', 'gros', gros));
+  if (petit) a.appendChild(element('div', 'petit', petit));
+  document.body.appendChild(a);
+  minuteurAnnonce = setTimeout(() => { a.classList.add('sort'); setTimeout(() => a.remove(), 350); }, duree * 1000);
+}
+function vibrer(motif) { try { if (navigator.vibrate) navigator.vibrate(motif); } catch (e) { /* pas de vibreur */ } }
+
+// =====================================================================
+// CLIENT : messages du serveur
+// =====================================================================
+let MOI = 0;
+const elMessage = document.getElementById('message');
+const elRappel = document.getElementById('rappel');
+const elCompteur = document.getElementById('compteur');
+const elPanneau = document.getElementById('panneau');
+const elJoueurs = document.getElementById('joueurs');
+
+let etatCourant = null;
+let mien = null;              // { soir, argent, budget, cave, prix_fut, ordres, bilan, tuyau } : reçu par moi seul
+let voulu = null;             // mes ordres, tels que je les compose
+let touche = false;           // j'y ai touché ce soir : mes boutons font foi
+let refuse = false;           // le serveur vient de refuser : on reprend ses ordres
+let minuteurOrdres = null;
+let onglet = 'bar';
+let coupChoisi = null;        // le coup bas dont on cherche encore la victime
+let part = 1;                 // soirée : la part du monde déjà arrivée à l'écran
+let minuteursSoiree = [];
+let secousse = 0, noirceur = 0;
+let echeanceLocale = null;
+let clePanneau = '';
+let semainesChoisies = 3;
+let vues = null;              // les prix et concerts de la dernière soirée, pour « la rue hier »
+
+function element(balise, classe, texte) {
+  const e = document.createElement(balise);
+  if (classe) e.className = classe;
+  if (texte !== undefined) e.textContent = texte;
+  return e;
+}
+const couleurCss = (i) => '#' + COULEURS[i % COULEURS.length].toString(16).padStart(6, '0');
+const assis = (etat) => MOI < etat.joueurs.length;
+const nomDe = (etat, i) => (i === MOI ? 'toi' : etat.joueurs[i]);
+const signe = (n) => (n > 0 ? '+' : n < 0 ? '−' : '') + Math.abs(n) + ' €';
+const etoiles = (n) => (n / 2).toString().replace('.', ',') + ' ★';
+const pluriel = (n, mot) => n + ' ' + mot + (n > 1 ? 's' : '');
+const trouver = (liste, id) => liste.find(x => x.id === id);
+
+function clientRecevoir(msg) {
+  switch (msg.type) {
+    case 'ton_index':
+      MOI = msg.index;
+      salon.garderPlace(msg);
+      if (!enPartie) salon.panneauAttente();
+      break;
+    case 'joueur_rejoint':
+      salon.joueurs = msg.joueurs;
+      if (enPartie) elRappel.textContent = msg.nom + (msg.retour ? ' est de retour.' : ' rejoint la partie.');
+      else salon.panneauAttente();
+      break;
+    case 'joueur_parti':
+      salon.joueurs = msg.joueurs;
+      if (enPartie) elRappel.textContent = msg.nom + ' a quitté la table.';
+      else salon.panneauAttente();
+      break;
+    case 'lp_demarree':
+      enPartie = true;
+      arreterSoiree();
+      clearTimeout(minuteurOrdres); minuteurOrdres = null;
+      etatCourant = mien = voulu = vues = coupChoisi = null;
+      touche = false;
+      onglet = 'bar';
+      clePanneau = '';
+      viderPodium();
+      break;
+    case 'lp_prive':
+      recevoirPrive(msg);
+      break;
+    case 'lp_etat':
+      appliquerEtat(msg);
+      break;
+    case 'erreur':
+      elRappel.textContent = msg.message;
+      refuse = true;
+      if (enPartie && etatCourant) rafraichirPanneau(true);
+      break;
+  }
+}
+
+function recevoirPrive(msg) {
+  MOI = msg.index;
+  const neuf = !mien || mien.soir !== msg.soir || etatCourant === null;
+  if (msg.tuyau && !neuf && !mien.tuyau) vibrer(80);
+  mien = msg;
+  if (neuf) { touche = false; coupChoisi = null; clearTimeout(minuteurOrdres); minuteurOrdres = null; }
+  if (msg.ordres && (neuf || refuse || !touche)) voulu = { ...msg.ordres };
+  refuse = false;
+  if (etatCourant && etatCourant.phase === 'journee' && !neuf) rafraichirPanneau(true);
+}
+
+// =====================================================================
+// APPLICATION DE L'ÉTAT
+// À l'ouverture des portes, la surprise tombe, puis les coups bas, puis la rue
+// se remplit. Les recettes et les gorgées ne s'affichent qu'au bilan.
+// =====================================================================
+function arreterSoiree() { minuteursSoiree.forEach(clearTimeout); minuteursSoiree = []; part = 1; }
+
+function appliquerEtat(etat) {
+  const avant = etatCourant;
+  enPartie = true;
+  etatCourant = etat;
+  reglesDoses('patrons', etat);
+  if (SEMAINES.includes(etat.nb_soirs / 7)) semainesChoisies = etat.nb_soirs / 7;
+  echeanceLocale = etat.delai === null || etat.delai === undefined ? null : Date.now() + etat.delai * 1000;
+  const nouvelle = !avant || avant.phase !== etat.phase || avant.soir !== etat.soir;
+  if (etat.cloture) vues = { prix: etat.cloture.prix, concerts: etat.cloture.concerts };
+  if (nouvelle) {
+    arreterSoiree();
+    if (etat.phase === 'soiree' && avant) devoiler(etat);
+    if (etat.phase === 'fin') monterPodium(etat); else if (podium.length) viderPodium();
+    if (etat.phase === 'journee') {
+      onglet = etat.neuf || 'bar';
+      const n = etat.nouvelle && etat.soir % 7 === 1 ? etat.nouvelle : null;
+      if (avant) {
+        annoncer(etat.jour, n ? n.titre : etat.neuf ? NOUVEAU[etat.neuf] : etat.soir === etat.nb_soirs ? 'Dernière soirée' : '', n || etat.neuf ? CSS_OR : CSS_NUIT, 1.7);
+        vibrer(60);
+      }
+    }
+  }
+  regarder(etat);
+  majBandeau(etat);
+  majListe(etat);
+  majCompteur();
+  rafraichirPanneau(nouvelle);
+}
+
+function phraseCoup(etat, c) {
+  const chez = c.cible === MOI && assis(etat), nom = etat.joueurs[c.cible], coup = trouver(etat.catalogue.coups, c.id);
+  if (c.pris) return coup.icone + ' ' + (chez ? 'Ton videur ou la police attrape ' : 'Pris sur le fait chez ' + nom + ' : ') + (c.auteur === MOI ? 'toi' : etat.joueurs[c.auteur]) + ' (' + coup.titre.toLowerCase() + ').';
+  if (c.id === 'debauche') {
+    const e = trouver(etat.catalogue.employes, c.detail).titre.toLowerCase();
+    return coup.icone + ' ' + (chez ? 'Ton ' + e + ' te quitte' : 'Un ' + e + ' quitte ' + nom) + ' pour ' + (c.auteur === MOI ? 'toi' : etat.joueurs[c.auteur]) + '.';
+  }
+  return coup.icone + ' ' + { puantes: 'Boules puantes chez ', vol: pluriel(c.detail || 0, 'pinte') + (c.detail > 1 ? ' volées chez ' : ' volée chez '), avis: 'Faux avis sur ' }[c.id] + (chez ? 'toi' : nom) + '.';
+}
+
+function devoiler(etat) {
+  const c = etat.cloture, plus = (f, ms) => minuteursSoiree.push(setTimeout(f, ms));
+  part = 0;
+  plus(() => {
+    if (c.surprise) { annoncer(c.surprise.titre, c.surprise.texte, CSS_OR, 2.1); vibrer(60); } else annoncer('Les portes ouvrent !', '', CSS_NUIT, 1.5);
+  }, 350);
+  const miens = c.coups.filter(x => x.cible === MOI);
+  if (miens.length && assis(etat)) plus(() => {
+    const pris = miens.find(x => x.pris), rate = miens.find(x => !x.pris);
+    annoncer(rate ? 'On t’a saboté !' : 'Saboteur attrapé !', phraseCoup(etat, rate || pris).replace(/^\S+ /, ''), rate ? CSS_BAS : CSS_HAUT, 2.1);
+    if (rate) { secousse = 1; vibrer([200, 80, 200]); }
+  }, 2600);
+  const pas = 12;
+  for (let k = 1; k <= pas; k++) plus(() => { part = k / pas; regarder(etatCourant); majSalles(etatCourant); }, DEVOILE.debut + DEVOILE.duree * k / pas);
+  plus(() => {
+    if (!assis(etatCourant)) return;
+    const n = c.recettes[MOI], roi = c.roi === MOI;
+    annoncer(n + ' €', roi ? 'La meilleure recette de la rue !' : c.refuses[MOI] >= 5 ? c.refuses[MOI] + ' personnes sont reparties' : 'encaissés ce soir', roi ? CSS_OR : c.refuses[MOI] >= 5 ? CSS_BAS : CSS_HAUT, 1.8);
+  }, DEVOILE.debut + DEVOILE.duree + 350);
+}
+
+// =====================================================================
+// BANDEAU, COMPTEUR, LISTE DES JOUEURS
+// =====================================================================
+function majBandeau(etat) {
+  elMessage.textContent = etat.phase === 'fin' ? 'Fin de la partie' : etat.phase === 'attente' ? 'En attente' : !assis(etat) ? 'Tu regardes la partie'
+    : etat.jour + ' soir';
+  // Le message de la soirée dirait qui a gagné avant que la rue ne se remplisse à l'écran.
+  elRappel.textContent = etat.phase === 'soiree' ? '' : etat.message || '';
+}
+const presents = (etat) => etat.joueurs.map((_, i) => i).filter(i => !etat.partis[i]);
+function majCompteur() {
+  const etat = etatCourant;
+  if (!etat || !enPartie || etat.phase === 'fin') { elCompteur.textContent = ''; return; }
+  const parts = etat.nb_soirs > 7 ? ['Semaine ' + etat.semaine + '/' + etat.nb_soirs / 7] : [], pr = presents(etat);
+  if (etat.phase === 'journee') parts.push('Prêts ' + pr.filter(i => etat.valides[i]).length + ' / ' + pr.length);
+  const s = echeanceLocale ? Math.max(0, Math.ceil((echeanceLocale - Date.now()) / 1000)) : null;
+  if (s !== null && etat.phase !== 'soiree') parts.push('⏱ ' + s + ' s');
+  elCompteur.textContent = parts.join(' · ');
+}
+setInterval(majCompteur, 500);
+
+function majListe(etat) {
+  // Pendant que la rue se remplit, la liste garde les étoiles et le classement d'avant.
+  if (etat.phase === 'soiree' && elJoueurs.childElementCount === etat.joueurs.length) return;
+  elJoueurs.textContent = '';
+  const serre = etat.joueurs.length > 8, classe = etat.soir > 1 || etat.phase === 'bilan' || etat.phase === 'fin';
+  elJoueurs.classList.toggle('nombreux', serre);
+  etat.joueurs.forEach((nom, i) => {
+    const d = element('div', 'joueur' + (etat.partis[i] ? ' absent' : '') + (i === MOI ? ' actif' : ''));
+    d.style.setProperty('--c', couleurCss(i));
+    const p = element('span', 'pastille');
+    p.style.background = couleurCss(i);
+    const fini = etat.phase === 'fin';
+    d.append(p, element('span', 'nom', serre && i === MOI ? 'Toi' : nom), element('span', 'info', fini ? etat.fortunes[i] + ' €' : (classe ? (etat.rangs[i] ? (etat.rangs[i] + 1) + 'e' : '1er') + ' · ' : '') + etoiles(etat.etoiles[i])));
+    elJoueurs.appendChild(d);
+  });
+}
+
+// =====================================================================
+// PANNEAUX
+// =====================================================================
+function cacherPanneau() { elPanneau.className = 'cache'; elPanneau.innerHTML = ''; clePanneau = ''; }
+function bouton(texte, classe, onClick) {
+  const b = element('button', classe || '', texte);
+  b.addEventListener('click', onClick);
+  return b;
+}
+function boutonMenuJeux() { return bouton('🎲 Tous les jeux', 'sombre', () => { location.href = 'index.html'; }); }
+function ouvrirPanneau(titre) {
+  elPanneau.className = '';
+  elPanneau.innerHTML = '';
+  if (titre) elPanneau.appendChild(element('h2', '', titre));
+  return elPanneau;
+}
+function aide(texte) { return element('p', 'aide', texte); }
+function rangee(...boutons) { const r = element('div', 'rangee'); r.append(...boutons); return r; }
+// Gèle le panneau le temps que la réponse arrive ; rendu après 3 s si le message s'est perdu.
+function agir(msg) {
+  elPanneau.querySelectorAll('button').forEach(b => { b.disabled = true; });
+  salon.envoyer(msg);
+  const cle = clePanneau;
+  setTimeout(() => { if (cle === clePanneau) rafraichirPanneau(true); }, 3000);
+}
+
+// Reconstruit seulement quand il change de forme : les boutons restent sous le doigt.
+function rafraichirPanneau(forcer) {
+  if (!enPartie || !etatCourant) return;
+  const etat = etatCourant, c = etat.cloture;
+  const cle = [etat.phase, etat.soir, MOI, etat.joueurs.length, etat.nb_soirs, etat.partis.join(),
+    etat.phase === 'journee' ? etat.valides[MOI] : '',
+    etat.phase === 'bilan' ? etat.suivants[MOI] + '/' + c.tournee + '/' + c.accusations.length : '', etat.phase === 'fin' ? joueursProchainePartie(etat) + '/' + semainesChoisies : ''].join('|');
+  if (forcer || cle !== clePanneau) {
+    const defile = elPanneau.scrollTop, meme = cle.split('|').slice(0, 2).join() === clePanneau.split('|').slice(0, 2).join();
+    clePanneau = cle;
+    ({ journee: panneauJournee, soiree: panneauSoiree, bilan: panneauBilan, attente: panneauPause, fin: panneauFin })[etat.phase](etat);
+    elPanneau.scrollTop = meme ? defile : 0;
+  }
+  const n = elPanneau.querySelector('.compte');
+  if (n && etat.phase === 'bilan') {
+    const pr = presents(etat);
+    n.textContent = pr.filter(i => etat.suivants[i]).length + ' / ' + pr.length + ' prêts pour la suite';
+  }
+}
+
+// --- La journée ---
+function cout(etat, o) {
+  const k = etat.catalogue;
+  return o.futs * mien.prix_fut + (o.embauche ? k.embauche : 0) + k.concerts[o.concert].prix + (o.travaux ? trouver(k.travaux, o.travaux).prix : 0) + (o.coup ? trouver(k.coups, o.coup.id).prix : 0);
+}
+const payable = (etat, neuf) => cout(etat, { ...voulu, ...neuf }) <= mien.budget;
+function changer(neuf) {
+  const etat = etatCourant;
+  if (!voulu || etat.phase !== 'journee' || etat.valides[MOI]) return;
+  voulu = { ...voulu, ...neuf };
+  touche = true;
+  clearTimeout(minuteurOrdres);
+  minuteurOrdres = setTimeout(envoyerOrdres, 180);
+  rafraichirPanneau(true);
+}
+function envoyerOrdres() {
+  if (minuteurOrdres === null) return;
+  clearTimeout(minuteurOrdres); minuteurOrdres = null;
+  salon.envoyer({ type: 'lp_ordres', ...voulu });
+}
+function valider(oui) { envoyerOrdres(); agir({ type: 'lp_valider', oui }); }
+const choisi = (id) => ({ bar: false, equipe: voulu.embauche || voulu.renvoi, concert: voulu.concert > 0, coup: voulu.coup, travaux: voulu.travaux })[id];
+
+function panneauJournee(etat) {
+  if (!assis(etat) || !mien || !voulu) {
+    ouvrirPanneau('Tu regardes la partie').appendChild(aide('La rue est complète : tu suis la partie en direct.'));
+    return;
+  }
+  const p = ouvrirPanneau(), pret = etat.valides[MOI];
+  p.classList.add('journee-lp');
+  const n = etat.nouvelle;
+  if (n) { const l = element('div', 'info-lp'); l.append(element('b', '', n.titre), document.createTextNode(' ' + n.texte)); p.appendChild(l); }
+  const foule = element('div', 'foule-lp');
+  etat.publics.forEach((x, k) => {
+    const d = element('div', mien.tuyau ? 'vrai' : '');
+    d.append(element('b', '', x.icone + ' ' + (mien.tuyau ? mien.tuyau.publics[k] : x.nombre)), document.createTextNode(x.titre + ' : ' + x.texte));
+    foule.appendChild(d);
+  });
+  p.appendChild(foule);
+  if (mien.tuyau) {
+    const s = mien.tuyau.surprise, l = element('div', 'info-lp vert');
+    l.append(element('b', '', '🔮 ' + (s ? s.titre : 'Pas de surprise ce soir.')), document.createTextNode(s ? ' ' + s.texte : ''));
+    p.appendChild(l);
+  }
+  const barre = element('div', 'onglets-lp');
+  ONGLETS.forEach((o) => {
+    const ouvert = o.id === 'bar' || etat.ouverts.includes(o.id), b = bouton('', (o.id === onglet ? 'ouvert ' : '') + (choisi(o.id) ? 'fait ' : '') + (etat.neuf === o.id && onglet !== o.id ? 'neuf' : ''), () => { onglet = o.id; rafraichirPanneau(true); });
+    b.append(element('span', '', ouvert ? o.icone : '🔒'), document.createTextNode(ouvert ? o.titre : o.jour));
+    b.disabled = !ouvert;
+    b.setAttribute('aria-pressed', o.id === onglet);
+    barre.appendChild(b);
+  });
+  const volet = element('div', 'volet-lp');
+  VOLETS[onglet](etat, volet, pret);
+  if (pret) volet.querySelectorAll('button').forEach(b => { b.disabled = true; });
+  const poche = element('div', '', 'Il te reste'), reste = mien.argent - cout(etat, voulu);
+  poche.appendChild(element('b', '', reste + ' €'));
+  const bas = element('div', 'bas-lp');
+  bas.append(poche, pret ? bouton('Changer d’avis', 'sombre', () => valider(false)) : bouton('Valider', '', () => valider(true)));
+  p.append(barre, volet, bas);
+}
+
+function placesPrevues(etat) {
+  return etat.places[MOI] + 15 * ((voulu.embauche === 'barman') - (voulu.renvoi === 'barman')) + (voulu.travaux === 'terrasse' ? 15 : 0);
+}
+function carte(icone, titre, detail, droite, classe, onClick) {
+  const c = element(onClick ? 'button' : 'div', 'carte-lp ' + (classe || '')), t = element('span', 't', titre);
+  t.appendChild(element('small', '', detail));
+  c.append(element('span', 'icone', icone), t, typeof droite === 'string' ? element('span', 'c', droite) : droite);
+  if (onClick) { c.addEventListener('click', onClick); c.setAttribute('aria-pressed', classe === 'choisi'); }
+  return c;
+}
+const VOLETS = {
+  bar(etat, v) {
+    const k = etat.catalogue, prix = element('div', 'prix-lp');
+    v.appendChild(element('div', 'aide-lp', 'Ta pinte à quel prix ?'));
+    for (let x = k.prix.min; x <= k.prix.max; x++) prix.appendChild(bouton(x + ' €', x === voulu.prix ? 'choisi' : '', () => changer({ prix: x })));
+    const cave = element('div', 'cave-lp'), milieu = element('div'), pintes = mien.cave + voulu.futs * k.fut.pintes, salle = placesPrevues(etat);
+    milieu.append(element('b', '', voulu.futs ? pluriel(voulu.futs, 'fût') + ' : ' + voulu.futs * mien.prix_fut + ' €' : 'Aucun fût'),
+      element('span', pintes < salle ? 'danger' : '', Math.min(pintes, k.cave_max) + ' pintes en cave pour ' + salle + ' places'));
+    const moins = bouton('−', 'sombre', () => changer({ futs: voulu.futs - 1 })), plus = bouton('+', '', () => changer({ futs: voulu.futs + 1 }));
+    moins.setAttribute('aria-label', 'Un fût de moins'); plus.setAttribute('aria-label', 'Un fût de plus');
+    moins.disabled = !voulu.futs;
+    plus.disabled = voulu.futs >= k.fut.max || pintes >= k.cave_max || !payable(etat, { futs: voulu.futs + 1 });
+    cave.append(moins, milieu, plus);
+    const rueHier = element('div', 'rue-lp' + (etat.joueurs.length > 9 ? ' longue' : ''));
+    etat.joueurs.forEach((nom, i) => {
+      if (i === MOI) return;
+      const d = element('div'), pt = element('i'); pt.style.setProperty('--j', couleurCss(i));
+      d.append(pt, element('span', 'nom', nom), element('b', '', (vues && vues.concerts[i] ? '🎸 ' : '') + etat.prix[i] + ' € · ' + etoiles(etat.etoiles[i])));
+      rueHier.appendChild(d);
+    });
+    v.append(prix, cave, element('div', 'aide-lp', vues ? 'La rue hier soir :' : 'La rue :'), rueHier);
+  },
+  equipe(etat, v) {
+    const k = etat.catalogue;
+    v.appendChild(element('div', 'aide-lp', 'Une embauche (' + k.embauche + ' €) ou un départ par soir. Salaires actuels : ' + mien.salaires + ' € par soir.'));
+    const l = element('div', 'cartes-lp');
+    k.employes.forEach((e) => {
+      const n = etat.equipes[MOI][e.id], d = (voulu.embauche === e.id) - (voulu.renvoi === e.id), r = element('div', 'reglette');
+      const moins = bouton('−', 'pm sombre', () => changer(voulu.embauche === e.id ? { embauche: null } : { renvoi: e.id, embauche: null }));
+      const plus = bouton('+', 'pm', () => changer(voulu.renvoi === e.id ? { renvoi: null } : { embauche: e.id, renvoi: null }));
+      moins.setAttribute('aria-label', 'Se séparer : ' + e.titre); plus.setAttribute('aria-label', 'Embaucher : ' + e.titre);
+      moins.disabled = d < 0 || (!n && !d);
+      plus.disabled = d > 0 || (!d && (n >= e.max || !payable(etat, { embauche: e.id })));
+      r.append(moins, element('b', d ? 'change' : '', String(n + d)), plus);
+      l.appendChild(carte(e.icone, e.titre, e.texte + ' ' + e.salaire + ' € par soir.', r));
+    });
+    v.appendChild(l);
+  },
+  concert(etat, v) {
+    v.appendChild(element('div', 'aide-lp', 'Les mélomanes se partagent entre les bars qui ont un concert ce soir.'));
+    const l = element('div', 'cartes-lp');
+    etat.catalogue.concerts.forEach((c, k) => {
+      const b = carte(c.icone, c.titre, ['Aucun mélomane chez toi.', 'De quoi en attirer une part.', 'Attire presque trois fois plus.'][k], c.prix ? c.prix + ' €' : 'gratuit', voulu.concert === k ? 'choisi' : '', () => changer({ concert: k }));
+      b.disabled = voulu.concert !== k && !payable(etat, { concert: k });
+      l.appendChild(b);
+    });
+    v.appendChild(l);
+  },
+  coup(etat, v) {
+    const ident = coupChoisi || (voulu.coup && voulu.coup.id);
+    v.appendChild(element('div', 'aide-lp', ident ? 'Sur qui ? Personne ne saura que c’est toi, sauf si un videur t’attrape.' : 'Un coup bas par soir, en secret.'));
+    const l = element('div', 'cartes-lp');
+    etat.catalogue.coups.forEach((c) => {
+      const b = carte(c.icone, c.titre, c.texte, c.prix + ' €', ident === c.id ? 'choisi' : '', () => {
+        if (ident === c.id) { coupChoisi = null; changer({ coup: null }); return; }
+        const cible = voulu.coup && voulu.coup.cible;
+        coupChoisi = c.id;
+        if (cible === null || cible === undefined) rafraichirPanneau(true); else changer({ coup: { id: c.id, cible } });
+      });
+      b.disabled = ident !== c.id && !payable(etat, { coup: { id: c.id } });
+      l.appendChild(b);
+    });
+    if (ident) {
+      const cibles = blocCibles(etat, (i) => changer({ coup: { id: ident, cible: i } }), voulu.coup ? voulu.coup.cible : null, (i) => ' (' + (etat.rangs[i] ? (etat.rangs[i] + 1) + 'e' : '1er') + (etat.equipes[i].videur ? ', videur' : '') + ')');
+      v.append(cibles);
+    }
+    v.appendChild(l);
+  },
+  travaux(etat, v) {
+    const k = etat.catalogue, faits = etat.travaux[MOI];
+    v.appendChild(element('div', 'aide-lp', faits.length >= k.travaux_max ? 'Tes deux chantiers sont faits.' : 'Deux chantiers par bar, un par soir. À la fin, ils comptent pour la moitié de leur prix.'));
+    const l = element('div', 'cartes-lp');
+    k.travaux.forEach((t) => {
+      const fait = faits.includes(t.id), pris = voulu.travaux === t.id;
+      const b = carte(t.icone, t.titre, t.texte, fait ? '✓' : t.prix + ' €', pris || fait ? 'choisi' : '', () => changer({ travaux: pris ? null : t.id }));
+      b.disabled = fait || (!pris && (faits.length >= k.travaux_max || !payable(etat, { travaux: t.id })));
+      l.appendChild(b);
+    });
+    v.appendChild(l);
+  },
+};
+function blocCibles(etat, choisir, actuel, plus) {
+  const d = element('div', 'cibles-lp');
+  presents(etat).filter(i => i !== MOI).forEach((i) => {
+    const b = bouton(etat.joueurs[i] + (plus ? plus(i) : ''), i === actuel ? 'choisi' : '', () => choisir(i));
+    b.style.setProperty('--j', couleurCss(i));
+    d.appendChild(b);
+  });
+  return d;
+}
+
+// --- La soirée ---
+function salles(etat) {
+  const c = etat.cloture, d = element('div', 'salles-lp' + (etat.joueurs.length > 6 ? ' serre' : '')), haut = Math.max(1, ...c.clients);
+  etat.joueurs.forEach((nom, i) => {
+    const l = element('div', 'salle-lp'), pt = element('i'), j = element('div', 'jauge'), u = element('u'), s = element('s');
+    pt.style.setProperty('--j', couleurCss(i));
+    j.append(u, s);
+    l.append(pt, element('span', 'nom', i === MOI ? 'Toi' : nom), j, element('span', 'n'));
+    l.dataset.haut = haut;
+    d.appendChild(l);
+  });
+  return d;
+}
+function majSalles(etat) {
+  const c = etat.cloture;
+  if (!c) return;
+  elPanneau.querySelectorAll('.salle-lp').forEach((l, i) => {
+    const n = Math.round(c.clients[i] * part), servis = Math.min(n, c.servis[i]), u = l.querySelector('u'), s = l.querySelector('s');
+    u.style.width = servis / l.dataset.haut * 100 + '%'; u.style.borderRightWidth = servis ? '5px' : 0;
+    s.style.left = servis / l.dataset.haut * 100 + '%'; s.style.width = (n - servis) / l.dataset.haut * 100 + '%';
+    l.querySelector('.n').textContent = servis + (n - servis ? ' (+' + (n - servis) + ')' : '');
+  });
+}
+function lignesCoups(etat, p) {
+  etat.cloture.coups.slice().sort((a, b) => (b.cible === MOI) - (a.cible === MOI)).forEach(c => p.appendChild(element('div', 'coup-lp' + (c.pris ? ' pris' : ''), phraseCoup(etat, c))));
+}
+function panneauSoiree(etat) {
+  const p = ouvrirPanneau('La rue se remplit');
+  if (etat.cloture.surprise) p.appendChild(aide(etat.cloture.surprise.titre + ' ' + etat.cloture.surprise.texte));
+  lignesCoups(etat, p);
+  p.append(salles(etat), aide('🍺 servis, en rouge ceux qui sont repartis sans boire'));
+  majSalles(etat);
+}
+
+// --- Bilan de la soirée ---
+const RAISONS = { refus: 'du monde refusé', victime: 'saboté', pris: 'saboteur démasqué', accuse_faux: 'accusation fausse', tournee: 'tournée de la meilleure recette' };
+const EFFETS = { reussi: 'a marché, et personne ne sait que c’est toi.', pris: 'a raté : tu t’es fait prendre.', rate: 'n’a servi à rien : on t’a remboursé.' };
+function ligneVerdict(texte, css) { const v = element('div', 'verdict-lp', texte); v.style.setProperty('--c', css); return v; }
+function action(titre, texte, ...suite) {
+  const a = element('div', 'action-lp');
+  a.append(element('b', '', titre), document.createTextNode(texte), ...suite);
+  return a;
+}
+function panneauBilan(etat) {
+  const c = etat.cloture, d = etat.doses, p = ouvrirPanneau(etat.jour + ' soir, les comptes'), b = mien && mien.bilan;
+  p.classList.add('bilan-lp');
+  if (assis(etat) && b) {
+    const net = b.recette - b.depenses - b.salaires;
+    p.appendChild(ligneVerdict(net ? signe(net) : 'Tu rentres dans tes frais', net > 0 ? CSS_HAUT : net < 0 ? CSS_BAS : CSS_OR));
+    const l = element('div', 'comptes-lp');
+    [['Recette', signe(b.recette)], ['Dépenses', signe(-b.depenses)], ['Salaires', signe(-b.salaires)]].forEach(([t, v]) => { const x = element('div', '', t); x.appendChild(element('b', '', v)); l.appendChild(x); });
+    p.appendChild(l);
+    // Ce que j'ai à faire d'abord : offrir ma tournée, accuser.
+    if (c.roi === MOI && c.tournee === null && d.tournee) p.appendChild(action('🏆 Meilleure recette !', 'À toi d’offrir ta tournée. Qui boit ' + gorgees(d.tournee) + ' ?', blocCibles(etat, (i) => agir({ type: 'lp_tournee', cible: i }))));
+    const subis = c.coups.filter(x => x.cible === MOI && !x.pris && x.auteur === null);
+    if (subis.length && !c.accusations.some(a => a.par === MOI)) {
+      p.appendChild(action('🕵️ Qui t’a fait ça ?', 'Trouvé : le coupable te paie ' + etat.catalogue.amende + ' € et boit ' + gorgees(d.pris) + '. Raté : ' + (d.accuse_faux ? 'tu bois ' + gorgees(d.accuse_faux) + '.' : 'il ne se passe rien.') + ' Tu peux aussi laisser couler.',
+        blocCibles(etat, (i) => agir({ type: 'lp_accuser', cible: i }))));
+    }
+    if (b.coup) p.appendChild(aide('🤫 ' + trouver(etat.catalogue.coups, b.coup.id).titre + ' chez ' + etat.joueurs[b.coup.cible] + ' : ton coup ' + EFFETS[b.coup.effet]));
+  }
+  if (c.roi !== null && c.roi !== MOI) p.appendChild(aide('🏆 Meilleure recette : ' + etat.joueurs[c.roi] + (c.tournee === null ? (d.tournee ? ' choisit qui boit.' : '.') : ' offre sa tournée à ' + nomDe(etat, c.tournee) + '.')));
+  else if (c.roi === MOI && c.tournee !== null) p.appendChild(aide('🏆 Ta tournée est pour ' + etat.joueurs[c.tournee] + '.'));
+  c.accusations.forEach(a => p.appendChild(element('div', 'coup-lp' + (a.juste ? ' pris' : ''), '🕵️ ' + (a.par === MOI ? 'Tu accuses ' : etat.joueurs[a.par] + ' accuse ') + nomDe(etat, a.contre) + ' : ' + (a.juste ? 'bien vu !' : 'raté.'))));
+  const boivent = c.boit.map((n, i) => [i, n]).filter(([, n]) => n).sort((x, y) => (y[0] === MOI) - (x[0] === MOI));
+  p.appendChild(aide(boivent.length ? '🍺 ' + boivent.map(([i, n]) => (i === MOI ? 'Toi' : etat.joueurs[i]) + ' ' + gorgees(n) + ' (' + [...new Set(c.raisons[i])].map(r => RAISONS[r]).join(', ') + ')').join(', ') : 'Personne ne boit pour l’instant.'));
+  lignesCoups(etat, p);
+  const l = element('div', 'lignes-lp' + (etat.joueurs.length > 5 ? ' serre' : '')), dimanche = etat.fortunes && etat.soir % 7 === 0;
+  if (dimanche) p.appendChild(element('div', 'titre-soiree', '📰 Dimanche : la rue découvre ce que vaut chaque bar'));
+  etat.joueurs.map((_, i) => i).sort((x, y) => (dimanche ? etat.fortunes[y] - etat.fortunes[x] : c.recettes[y] - c.recettes[x])).forEach((i) => {
+    const e = element('div', 'ligne-lp' + (i === MOI ? ' moi' : '')), t = element('span', '', etat.joueurs[i]), pt = element('i');
+    pt.style.setProperty('--j', couleurCss(i));
+    const h = c.humeurs[i];
+    t.append(element('small', '', c.prix[i] + ' €, ' + c.servis[i] + ' servis' + (c.refuses[i] ? ', ' + c.refuses[i] + ' repartis' : '') + (c.concerts[i] ? ', ' + etat.catalogue.concerts[c.concerts[i]].titre.toLowerCase() : '')),
+      element('small', '', etoiles(etat.etoiles[i]) + (h > 0 ? ' ▲' : h < 0 ? ' ▼' : '') + '  ' + equipeDe(etat, i)));
+    e.append(pt, t, element('b', '', (dimanche ? etat.fortunes[i] : c.recettes[i]) + ' €'));
+    l.appendChild(e);
+  });
+  p.appendChild(l);
+  if (assis(etat)) {
+    const s = bouton(etat.suivants[MOI] ? 'En attente des autres…' : etat.soir < etat.nb_soirs ? 'Soir suivant ▶' : 'Voir le résultat ▶', '', () => agir({ type: 'lp_suivant' }));
+    s.disabled = !!etat.suivants[MOI];
+    const bas = rangee(s); bas.className = 'rangee suite-collee-lp';
+    p.appendChild(bas);
+  }
+  p.appendChild(element('div', 'compte'));
+}
+function equipeDe(etat, i) {
+  const k = etat.catalogue;
+  return k.employes.map(e => e.icone.repeat(etat.equipes[i][e.id])).join('') + etat.travaux[i].map(t => trouver(k.travaux, t).icone).join('');
+}
+
+function panneauPause() {
+  const p = ouvrirPanneau('Il manque du monde');
+  p.appendChild(aide('Il faut être deux pour se faire concurrence. La partie reprend dès que quelqu’un revient, sinon on fait les comptes dans une minute.'));
+}
+
+// --- Fin de partie ---
+function panneauFin(etat) {
+  const f = etat.final, d = dosesDe('patrons', etat);
+  const p = ouvrirPanneau(f.gagnants.includes(MOI) && assis(etat) ? '🏆 Tu es le roi de la rue !' : '🏆 ' + f.gagnants.map(i => etat.joueurs[i]).join(', ') + (f.gagnants.length > 1 ? ' gagnent !' : ' gagne !'));
+  const l = element('div', 'lignes-lp' + (etat.joueurs.length > 5 ? ' serre' : ''));
+  f.classement.forEach((i, k) => {
+    const e = element('div', 'ligne-lp' + (i === MOI ? ' moi' : '')), t = element('span', '', etat.joueurs[i]);
+    t.appendChild(element('small', '', f.caisses[i] + ' € en caisse, ' + f.servis[i] + ' pintes servies, ' + etoiles(etat.etoiles[i])));
+    e.append(element('span', '', String(k + 1)), t, element('b', '', etat.fortunes[i] + ' €'));
+    l.appendChild(e);
+  });
+  p.appendChild(l);
+  const noms = (liste) => liste.map(i => nomDe(etat, i)).join(', ');
+  if (f.rois.length) p.appendChild(element('div', 'titre-soiree', '🍻 Le plus de meilleures recettes : ' + noms(f.rois) + ' (' + f.tournees[f.rois[0]] + ')'));
+  if (f.saboteurs.length) p.appendChild(element('div', 'titre-soiree', '😈 Le pire voisin : ' + noms(f.saboteurs) + ' (' + pluriel(f.reussis[f.saboteurs[0]], 'coup') + ' bas réussi' + (f.reussis[f.saboteurs[0]] > 1 ? 's' : '') + ')'));
+  if (f.detectives.length) p.appendChild(element('div', 'titre-soiree', '🕵️ Le meilleur flair : ' + noms(f.detectives) + ' (' + pluriel(f.demasques[f.detectives[0]], 'saboteur') + ')'));
+  if (f.derniers.length && d.fin_dernier) p.appendChild(aide('🍺 Pour finir : ' + noms(f.derniers.map(x => x.joueur)) + ', ' + gorgees(d.fin_dernier) + '.'));
+  const n = joueursProchainePartie(etat);
+  p.appendChild(blocReglage(() => rafraichirPanneau(true)));
+  if (n < JOUEURS_MIN) p.appendChild(aide('Il faut au moins ' + JOUEURS_MIN + ' joueurs présents pour rejouer.'));
+  const b = bouton('Rejouer', '', () => Soiree.lancer('patrons', (options) => agir({ ...messageDemarrer(), ...options })));
+  b.disabled = n < JOUEURS_MIN || n > JOUEURS_MAX;
+  p.appendChild(rangee(b, boutonMenuJeux()));
+}
+
+// --- Réglage : le nombre de semaines ---
+function joueursProchainePartie(etat) {
+  return Math.max(0, (salon.joueurs.length || etat.joueurs.length) - etat.partis.filter(Boolean).length);
+}
+function messageDemarrer() { return { type: 'lp_demarrer', semaines: semainesChoisies }; }
+function blocReglage(redessiner) {
+  const d = element('div');
+  d.appendChild(element('div', 'reglage-titre', 'Nombre de semaines (environ ' + DUREES[semainesChoisies] + ' min)'));
+  d.appendChild(rangee(...SEMAINES.map(m => bouton(String(m), 'sombre petit' + (m === semainesChoisies ? ' choisi' : ''), () => { semainesChoisies = m; redessiner(); }))));
+  return d;
+}
+
+// =====================================================================
+// ACCUEIL ET SALON
+// =====================================================================
+let enPartie = false;
+const JOUEURS_MIN = 3;
+const JOUEURS_MAX = 12;
+
+// Objet de Grande Soirée (commun/objets-jeu.js) : quand son bouton sert à quelque chose. Le serveur vérifie aussi.
+window.objetPossible = () => !!etatCourant && enPartie && etatCourant.phase === 'journee' && !!mien && !mien.tuyau;
+
+const salon = creerSalon({
+  jeu: 'patrons',
+  titre: 'Les Patrons de bar',
+  accroche: 'Remplis ta salle, vide celle d’en face',
+  joueursMin: JOUEURS_MIN,
+  joueursMax: JOUEURS_MAX,
+  ui: { ouvrirPanneau, cacherPanneau, bouton, aide, message: elMessage, rappel: elRappel, compteur: elCompteur },
+  enPartie: () => enPartie,
+  moi: () => MOI,
+  recevoir: clientRecevoir,
+  attente: {
+    invitation: 'De 3 à 12 joueurs : un bar chacun, et tout le monde prépare sa soirée en même temps. Le QR de la soirée est sur l’accueil.',
+    reglages: (p, n, redessiner) => p.appendChild(blocReglage(redessiner)),
+    bouton: 'Démarrer la partie',
+    demarrer: messageDemarrer,
+    trop: (n) => 'Vous êtes ' + n + ' : la rue n’a que ' + JOUEURS_MAX + ' bars.',
+    invite: 'En attente du créateur du salon...',
+  },
+  avantDeconnecte: arreterSoiree,
+  deconnecte: 'Ta place et ton bar sont gardés, il tourne sans toi. Reconnecte-toi pour reprendre.',
+  qrEnPartie: 'Partie en cours : celui qui rejoint joue tout de suite, avec une copie du bar du dernier.',
+});
+
+// =====================================================================
+// BOUCLE DE RENDU
+// =====================================================================
+const clock = new THREE.Clock();
+let nuit = 0;
+function poserHauteur(c) {
+  const { fut, haut } = c.groupe.userData;
+  fut.scale.y = Math.max(0.02, c.h);
+  haut.position.y = c.h + 0.04 + Math.abs(Math.sin(c.saut * Math.PI)) * 0.16 * c.saut;
+}
+function boucle() {
+  requestAnimationFrame(boucle);
+  const dt = Math.min(clock.getDelta(), 0.1), t = clock.elapsedTime;
+  const k = 1 - Math.exp(-dt * 5);
+  podium.forEach((c) => {
+    c.h += (c.cible - c.h) * k;
+    c.saut = Math.max(0, c.saut - dt * 1.4);
+    poserHauteur(c);
+  });
+  secousse = Math.max(0, secousse - dt * 0.6);
+  nuit += (noirceur - nuit) * (1 - Math.exp(-dt * 2.5));
+  lumieres.forEach(({ l, plein }) => { l.intensity = plein * (1 - nuit); });
+  rue.forEach((b) => {
+    if (!b.groupe.visible) return;
+    b.facade.userData.animer(dt, t);
+    if (Math.abs(b.objectif - b.niveau) > 0.002) { b.niveau += (b.objectif - b.niveau) * k; remplir(b.chope, b.niveau); }
+  });
+
+  animerFetes(t);
+  camera.position.lerp(CAM_POS, k);
+  regard.lerp(CAM_CIBLE, k);
+  if (secousse > 0.3) camera.position.x += Math.sin(t * 60) * 0.05 * secousse;
+  camera.lookAt(regard);
+  zone.appliquer(camera, { points: cadre.points }, { pos: CAM_POS, cible: CAM_CIBLE });
+  renderer.render(scene, camera);
+}
+
+// Dès l'accueil, une rue animée : quatre bars ouverts et leurs clients.
+batirRue(['', '', '', ''], [], -1);
+[['terrasse'], ['enseigne', 'brasserie'], ['scene'], []].forEach((t, i) => {
+  const f = rue[i].facade.userData;
+  f.travaux(t); f.concert(i === 2 ? 1 : 0); f.clients([38, 52, 45, 24][i], 0); f.lumiere([0.8, 1, 0.9, 0.5][i]);
+});
+
+salon.demarrer();
+lisserScene(scene);
+zone.mesurer();
+boucle();
+surveillerFluidite();
+</script>
+<script>
+  // Appli installable (PWA) : voir service-worker.js
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('service-worker.js').catch(() => {});
+</script>
+</body>
+</html>

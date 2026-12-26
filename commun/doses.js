@@ -20,6 +20,7 @@ const HABITUELLES = {
   poste: { innocent: 1, passe: 1, attrape: 2, repere: 2, calomnie: 1, fin_dernier: 2 },
   casse: { obstacle: 1, pince: 2, accuse: 1, bagarre: 1, prison: 2, fin_dernier: 3 },
   blackout: { panne: 3, invendu: 1, salee: 1, fin_dernier: 3 },
+  patrons: { tournee: 2, refus: 1, victime: 0, pris: 2, accuse_faux: 1, fin_dernier: 3 },
 };
 
 // « 1 gorgée », « 3 gorgées », « rien ».
@@ -106,6 +107,9 @@ const PHRASES = {
     'Braquage raté, pour tous : ' + gorgees(d.prison) + '. Dernier de la partie : ' + gorgees(d.fin_dernier) + '.'],
   blackout: (d) => ['Black-out : ' + gorgees(d.panne) + ' pour tout le monde.',
     'Facture salée (18 € ou plus) : ' + gorgees(d.salee) + ' pour qui a fixé le prix. Rien vendu : ' + gorgees(d.invendu) + '.',
+    'Dernier de la partie : ' + gorgees(d.fin_dernier) + '.'],
+  patrons: (d) => ['Du monde refusé (5 ou plus) : ' + gorgees(d.refus) + '. Tournée de la meilleure recette : ' + gorgees(d.tournee) + ' pour qui elle veut.',
+    'Bar saboté : ' + gorgees(d.victime) + '. Saboteur démasqué : ' + gorgees(d.pris) + '. Accusation fausse : ' + gorgees(d.accuse_faux) + '.',
     'Dernier de la partie : ' + gorgees(d.fin_dernier) + '.'],
 };
 
