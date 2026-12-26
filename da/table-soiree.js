@@ -16,7 +16,7 @@
 // seulement quand quelque chose a bougé, peu d'images par seconde au repos.
 // =====================================================================
 import * as THREE from 'three';
-import { boite, de, eclairer, ombreContact, pinte, pion } from './patte.js';
+import { boite, chope, de, eclairer, ombreContact, pinte } from './patte.js';
 import { animerFetes, EN_FETE, tourDeTable } from './fetes3d.js';
 import { modeLeger, optionsRendu, reglerRendu } from './qualite.js';
 import { fusionner } from '../commun/fusion3d.js';
@@ -127,7 +127,7 @@ const OBJETS = {
   },
   justepinte(g) { const p = pinte(); p.scale.setScalar(2.9); g.add(p); },
   quidenous(g) {
-    [[-0.3, 0x2f7fe0], [0, 0xe2483a], [0.3, 0x2fae5c]].forEach(([x, c], k) => { const p = pion(c); p.scale.setScalar(0.95); p.position.set(x, 0, k === 1 ? 0.12 : -0.08); g.add(p); });
+    [[-0.3, 0x2f7fe0], [0, 0xe2483a], [0.3, 0x2fae5c]].forEach(([x, c], k) => { const p = pinte(); p.scale.setScalar(1.25); p.position.set(x, 0, k === 1 ? 0.12 : -0.08); g.add(p); });
     const q = new THREE.Sprite(new THREE.SpriteMaterial({ toneMapped: false, transparent: true, map: image(128, 128, (x) => { x.font = '700 128px "League Gothic", Impact, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineWidth = 14; x.strokeStyle = '#241c18'; x.strokeText('?', 64, 70); x.fillStyle = '#ffcf24'; x.fillText('?', 64, 70); }) }));
     q.scale.setScalar(0.5); q.position.y = 0.86; g.add(q);
   },
@@ -346,8 +346,9 @@ export function creerTableSoiree(conteneur, { image: demander = window.requestAn
     tries.forEach((nom, i) => {
       const a = ((i - debut + n) % n) / n * Math.PI * 2, dir = V(Math.sin(a), 0, Math.cos(a));
       const couleur = COULEURS[i % COULEURS.length];
-      const avatar = new THREE.Group(), corps = pion(couleur), taille = n > 10 ? 1.7 : n > 6 ? 2.15 : 2.5;
-      corps.scale.setScalar(taille); avatar.add(corps);
+      const avatar = new THREE.Group(), corps = chope(couleur), taille = n > 10 ? 1.7 : n > 6 ? 2.15 : 2.5;
+      corps.scale.setScalar(taille * 0.9); avatar.add(corps);
+      corps.userData.boire(12); corps.userData.verser(1);   // à la table de la soirée, les pintes sont pleines
       const tabouret = piece3d(tour([[0, 0], [0.34, 0], [0.34, 0.05], [0.1, 0.1], [0.08, 0.5], [0.36, 0.54], [0.42, 0.6], [0.4, 0.68], [0, 0.7]], 28), mat(0x7a2f5c, { roughness: 0.6 }), 0, SOL, 0);
       tabouret.receiveShadow = true;
       corps.position.y = SOL + 0.7;

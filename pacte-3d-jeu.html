@@ -259,7 +259,7 @@
 import * as THREE from 'three';
 import { lisser as lisserScene } from './da/bar-moderne.js';
 import { modeLeger, optionsRendu, reglerRendu, surveillerFluidite } from './da/qualite.js';
-import { eclairer, pion, prenom as dessinerPrenom } from './da/patte.js';
+import { eclairer, chope, prenom as dessinerPrenom } from './da/patte.js';
 import { EN_FETE, animerFetes, cadeaux, guirlande, sapin } from './da/fetes3d.js';
 import { suivreZoneLibre } from './da/cadrage.js';
 import { creerSalon } from './commun/salon.js';
@@ -371,15 +371,18 @@ const pions = [];       // { groupe, corps, nom, signe, cible, chute, saut }
 function creerPions(n) {
   while (pions.length > n) scene.remove(pions.pop().groupe);
   while (pions.length < n) {
-    const groupe = new THREE.Group(), corps = pion(COULEURS[pions.length % COULEURS.length]);
+    const groupe = new THREE.Group(), corps = chope(COULEURS[pions.length % COULEURS.length]);
     corps.scale.setScalar(1.5);
     lisserScene(corps);
+    const flaque = new THREE.Mesh(new THREE.CircleGeometry(0.3, 32), new THREE.MeshStandardMaterial({ color: 0xe08600, roughness: 0.15, transparent: true, opacity: 0.85, depthWrite: false }));
+    flaque.rotation.x = -Math.PI / 2; flaque.position.y = 0.03; flaque.visible = false;
+    corps.add(flaque);
     const nom = sprite(384, 96, 1.16, 0.29), signe = sprite(96, 96, 0.44, 0.44);
     nom.position.y = 1.0; signe.position.y = 1.32; signe.visible = false;
     groupe.add(corps, nom, signe);
     groupe.position.set(0, 0, -1.2);
     scene.add(groupe);
-    pions.push({ groupe, corps, nom, signe, cible: groupe.position.clone(), chute: 0, penche: 0, saut: 0 });
+    pions.push({ groupe, corps, flaque, nom, signe, cible: groupe.position.clone(), chute: 0, penche: 0, saut: 0 });
   }
 }
 function ecrireNom(p, texte, options) {
@@ -969,12 +972,18 @@ function boucle() {
   pions.forEach((p, i) => {
     p.groupe.position.lerp(p.cible, k);
     p.saut = Math.max(0, p.saut - dt * 1.6);
+    if (!etatCourant || etatCourant.phase !== 'revelation') p.corps.userData.boire(etatCourant && etatCourant.gorgees ? etatCourant.gorgees[i] : 0);   // pas avant la révélation
+    p.corps.userData.verser(k);
     p.penche += (p.chute - p.penche) * k;
-    // On discute : les pions se balancent ; un perdant tombe à la renverse.
+    // On discute : les pintes se balancent ; celle d'un perdant se renverse, son sous-bock reste en place.
     const parle = nego && !etatCourant.a_signe[i] ? Math.sin(t * 6 + i * 1.7) * 0.05 : 0;
-    p.corps.position.x = p.penche * 0.4;      // couché, il reste à l'écran
-    p.corps.position.y = Math.abs(Math.sin(p.saut * Math.PI * 2)) * 0.25 * p.saut + Math.abs(p.penche) * 0.16;
-    p.corps.rotation.z = parle + p.penche * 1.45;
+    const verre = p.corps.userData.verre, bascule = Math.abs(p.penche);
+    p.corps.position.y = Math.abs(Math.sin(p.saut * Math.PI * 2)) * 0.25 * p.saut;
+    p.corps.rotation.z = parle;
+    verre.position.set(p.penche * 0.27, 0.023 + bascule * 0.17, 0);   // couchée, elle reste à l'écran
+    verre.rotation.z = -p.penche * 1.45;      // la pinte est tournée d'un demi-tour : sens inversé
+    p.flaque.visible = bascule > 0.02;
+    p.flaque.position.x = -p.penche * 0.17; p.flaque.scale.set(bascule, bascule * 0.7, 1);
   });
   tas.count = jetons.length;
   jetons.forEach((j, n) => {

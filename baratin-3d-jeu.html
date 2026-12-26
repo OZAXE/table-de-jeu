@@ -271,7 +271,7 @@
 import * as THREE from 'three';
 import { lisser as lisserScene } from './da/bar-moderne.js';
 import { modeLeger, optionsRendu, reglerRendu, surveillerFluidite } from './da/qualite.js';
-import { eclairer, pion, prenom as dessinerPrenom } from './da/patte.js';
+import { eclairer, chope, prenom as dessinerPrenom } from './da/patte.js';
 import { EN_FETE, animerFetes, cadeaux, guirlande, sapin } from './da/fetes3d.js';
 import { suivreZoneLibre } from './da/cadrage.js';
 import { creerSalon } from './commun/salon.js';
@@ -357,7 +357,7 @@ if (EN_FETE) {
 }
 
 // =====================================================================
-// LES JOUEURS : un pion chacun, en public devant l'étal. Le meilleur
+// LES JOUEURS : sa pinte chacun, en public devant l'étal. Le meilleur
 // menteur de la question monte sur la caisse du camelot.
 // =====================================================================
 const pions = [];       // { groupe, corps, cible, taille, saut }
@@ -380,7 +380,7 @@ function ecrireEtiquette(texte, couleur) {
 function creerPions(n) {
   while (pions.length > n) scene.remove(pions.pop().groupe);
   while (pions.length < n) {
-    const groupe = new THREE.Group(), corps = pion(COULEURS[pions.length % COULEURS.length]);
+    const groupe = new THREE.Group(), corps = chope(COULEURS[pions.length % COULEURS.length]);
     groupe.add(corps);
     lisserScene(groupe);
     groupe.position.set(0, 0, 1);
@@ -549,7 +549,7 @@ function appliquerEtat(etat) {
     if (avant && etat.phase === 'vote') { sonAppel(); vibrer(100); }
   } else {
     if (avant.joueurs.length !== etat.joueurs.length || avant.partis.join() !== etat.partis.join()) couronner(etat, etat.phase === 'revelation' && toutMontre(etat) ? etat.resultat.roi : etat.phase === 'fin' ? etat.final.gagnants[0] : null);
-    // Un pion saute quand son joueur a répondu.
+    // Une pinte saute quand son joueur a répondu.
     if (etat.phase !== 'revelation') etat.fait.forEach((f, i) => { if (f && !avant.fait[i] && pions[i]) pions[i].saut = 1; });
   }
   majBandeau(etat);
@@ -898,6 +898,8 @@ function boucle() {
     p.groupe.position.lerp(p.cible, k);
     p.groupe.scale.setScalar(p.groupe.scale.x + (p.taille - p.groupe.scale.x) * k);
     p.saut = Math.max(0, p.saut - dt * 1.6);
+    if (!etatCourant || etatCourant.phase !== 'revelation') p.corps.userData.boire(etatCourant && etatCourant.gorgees ? etatCourant.gorgees[i] : 0);   // pas avant la révélation
+    p.corps.userData.verser(k);
     p.corps.position.y = Math.abs(Math.sin(p.saut * Math.PI * 2)) * 0.2 * p.saut;
     // Le meilleur menteur harangue la foule.
     if (i === roi) p.corps.rotation.set(Math.sin(t * 7) * 0.05, Math.sin(t * 1.6) * 0.45, 0);

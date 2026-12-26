@@ -317,7 +317,7 @@
 import * as THREE from 'three';
 import { lisser as lisserScene } from './da/bar-moderne.js';
 import { modeLeger, optionsRendu, reglerRendu, surveillerFluidite } from './da/qualite.js';
-import { eclairer, pion, prenom as dessinerPrenom } from './da/patte.js';
+import { eclairer, chope, prenom as dessinerPrenom } from './da/patte.js';
 import { EN_FETE, animerFetes, cadeaux, guirlande, neige, sapin } from './da/fetes3d.js';
 import { suivreZoneLibre } from './da/cadrage.js';
 import { creerSalon } from './commun/salon.js';
@@ -399,7 +399,7 @@ if (EN_FETE) {
 }
 
 // =====================================================================
-// LES JOUEURS : un pion chacun. À gauche ceux qui attendent, au milieu celui
+// LES JOUEURS : sa pinte chacun. À gauche ceux qui attendent, au milieu celui
 // qui est au guichet, à droite ceux qui sont passés. Au bilan, les gens
 // libres franchissent la barrière, les autres sont dans la cellule.
 // =====================================================================
@@ -422,7 +422,7 @@ function creerPions(n) {
   while (pions.length > n) scene.remove(pions.pop().groupe);
   while (pions.length < n) {
     const couleur = COULEURS[pions.length % COULEURS.length];
-    const groupe = new THREE.Group(), corps = pion(couleur), etiquette = creerEtiquette();
+    const groupe = new THREE.Group(), corps = chope(couleur), etiquette = creerEtiquette();
     // Pendant les fêtes, les pions ont déjà leur bonnet : la guérite suffit à reconnaître le Douanier.
     const chapeau = EN_FETE ? null : casquette();
     if (chapeau) { chapeau.visible = false; corps.add(chapeau); }
@@ -1028,6 +1028,8 @@ function boucle() {
     p.corps.scale.setScalar(p.corps.scale.x + (p.taille - p.corps.scale.x) * k);
     p.etiquette.position.y = 0.6 * p.corps.scale.x + 0.1;
     p.saut = Math.max(0, p.saut - dt * 1.8);
+    if (!etatCourant || etatCourant.phase !== 'verdict') p.corps.userData.boire(etatCourant && etatCourant.gorgees ? etatCourant.gorgees[i] : 0);   // pas avant la révélation
+    p.corps.userData.verser(k);
     // Il marche : un petit rebond tant qu'il n'est pas arrivé.
     const marche = Math.min(1, p.groupe.position.distanceTo(p.cible) * 2);
     p.corps.position.y = Math.abs(Math.sin(p.saut * Math.PI * 2)) * 0.18 * p.saut + Math.abs(Math.sin(t * 9 + i)) * 0.07 * marche;

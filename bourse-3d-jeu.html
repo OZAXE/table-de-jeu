@@ -277,7 +277,7 @@
 import * as THREE from 'three';
 import { lisser as lisserScene } from './da/bar-moderne.js';
 import { modeLeger, optionsRendu, reglerRendu, surveillerFluidite } from './da/qualite.js';
-import { eclairer, pion, prenom as dessinerPrenom } from './da/patte.js';
+import { eclairer, chope, prenom as dessinerPrenom } from './da/patte.js';
 import { EN_FETE, animerFetes, cadeaux, guirlande, sapin } from './da/fetes3d.js';
 import { suivreZoneLibre } from './da/cadrage.js';
 import { creerSalon } from './commun/salon.js';
@@ -413,8 +413,9 @@ function monterPodium(etat) {
   etat.final.classement.forEach((i, k) => {
     // Le premier au milieu, les suivants à droite et à gauche.
     const x = (k % 2 ? 1 : -1) * Math.ceil(k / 2) * pas + (n % 2 ? 0 : -pas / 2);
-    const g = colonne(COULEURS[i % COULEURS.length]), corps = pion(COULEURS[i % COULEURS.length]), nom = sprite(384, 96, 1.0, 0.25);
+    const g = colonne(COULEURS[i % COULEURS.length]), corps = chope(COULEURS[i % COULEURS.length]), nom = sprite(384, 96, 1.0, 0.25);
     corps.position.y = 0.04; corps.scale.setScalar(1.25); lisserScene(corps);
+    corps.userData.boire(etat.gorgees[i]); corps.userData.verser(1);
     dessinerPrenom(nom.material.map.image.getContext('2d'), etat.joueurs[i], { couleur: COULEURS[i % COULEURS.length], actif: i === MOI, absent: etat.partis[i] });
     nom.position.y = 0.85 + (n > 6 && k % 2 ? 0.24 : 0);
     g.userData.haut.add(corps, nom);

@@ -263,7 +263,7 @@
 import * as THREE from 'three';
 import { lisser as lisserScene } from './da/bar-moderne.js';
 import { modeLeger, optionsRendu, reglerRendu, surveillerFluidite } from './da/qualite.js';
-import { eclairer, pion, prenom as dessinerPrenom } from './da/patte.js';
+import { eclairer, chope, prenom as dessinerPrenom } from './da/patte.js';
 import { decorerFetes, animerFetes } from './da/fetes3d.js';
 import { suivreZoneLibre } from './da/cadrage.js';
 import { creerSalon } from './commun/salon.js';
@@ -365,15 +365,17 @@ function ecrireSyllabe(texte) {
 }
 
 // =====================================================================
-// LES JOUEURS : un pion chacun, autour de la table. Moi, toujours devant.
+// LES JOUEURS : sa pinte chacun, autour de la table. Moi, toujours devant.
 // =====================================================================
 const pions = [];       // { groupe, corps, matieres, etiquette, cible, taille, saut, suie }
 const SUIE = new THREE.Color(0x2b2422);
 function creerPions(n) {
   while (pions.length > n) scene.remove(pions.pop().groupe);
   while (pions.length < n) {
-    const i = pions.length, groupe = new THREE.Group(), corps = pion(COULEURS[i % COULEURS.length]);
+    const i = pions.length, groupe = new THREE.Group(), corps = chope(COULEURS[i % COULEURS.length]);
     const matieres = [];
+    // Des matières à soi : la suie ne doit noircir que cette pinte-là.
+    corps.traverse(o => { if (o.isMesh && !o.material.transparent && o.material.color) o.material = o.material.clone(); });
     corps.traverse(o => { if (o.isMesh && o.material.color && !o.material.transparent && !matieres.some(m => m.m === o.material)) matieres.push({ m: o.material, base: o.material.color.clone() }); });
     const etiquette = pancarte(384, 96, 0.92);
     etiquette.position.y = 0.78;
@@ -857,10 +859,12 @@ function boucle() {
   requestAnimationFrame(boucle);
   const dt = Math.min(clock.getDelta(), 0.1), t = clock.elapsedTime, k = 1 - Math.exp(-dt * 6);
 
-  pions.forEach((p) => {
+  pions.forEach((p, i) => {
     p.groupe.position.lerp(p.cible, k);
     p.groupe.scale.setScalar(p.groupe.scale.x + (p.taille - p.groupe.scale.x) * k);
     p.saut = Math.max(0, p.saut - dt * 1.8);
+    p.corps.userData.boire(etatCourant && etatCourant.gorgees ? etatCourant.gorgees[i] : 0);
+    p.corps.userData.verser(k);
     p.corps.position.y = Math.abs(Math.sin(p.saut * Math.PI)) * 0.4 * p.saut;
     p.corps.rotation.z = p.noirci ? Math.sin(t * 3) * 0.12 : 0;
     const suie = p.noirci ? 1 : 0;
@@ -890,7 +894,7 @@ function boucle() {
   renderer.render(scene, camera);
 }
 
-// Quelques pions dès l'accueil, la bombe au milieu.
+// Quelques pintes dès l'accueil, la bombe au milieu.
 placerPions({ joueurs: ['', '', '', '', '', ''], partis: [], phase: 'fin', joueur: null });
 pions.forEach(p => { p.groupe.position.copy(p.cible); p.groupe.scale.setScalar(p.taille); });
 bombe.userData.visible = true;
