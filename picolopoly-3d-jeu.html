@@ -194,6 +194,7 @@
     width: min(340px, 84vw); background: #fff; border-radius: 16px; padding: 16px 20px 20px;
     box-shadow: 0 16px 40px rgba(40,60,80,0.3); text-align: center; opacity: 0; transition: opacity 0.25s, transform 0.25s;
     border-top: 12px solid var(--accent);
+    z-index: 5;   /* au-dessus des joueurs, sinon leurs étiquettes cachent le texte */
   }
   #carte.visible { opacity: 1; transform: translate(-50%, -50%) scale(1); }
   #carte.caisse { border-top-color: #4da3e0; }

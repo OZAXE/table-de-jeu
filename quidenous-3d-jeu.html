@@ -173,6 +173,8 @@
     #joueurs.nombreux { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 3px; }
     #joueurs.nombreux .joueur { padding: 2px 5px; font-size: 12px; gap: 4px; }
     #joueurs.nombreux .pastille { width: 9px; height: 9px; }
+    /* A répondu : la coche remplace la pastille, pour laisser la place au prénom. */
+    #joueurs.nombreux .pastille.fait { width: 12px; height: 12px; margin: 0 -1px 0 -2px; font: 900 10px/12px sans-serif; color: #161413; text-align: center; }
     #joueurs.nombreux .nom { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     #joueurs.nombreux .info { font-size: 10px; letter-spacing: -0.3px; }
     #bandeau { top: 12px; max-width: calc(100vw - 130px); left: 8px; transform: none; text-align: left; }
@@ -970,7 +972,9 @@ function majListeJoueurs(etat) {
     p.style.background = couleurCss(i);
     const nm = document.createElement('span');
     nm.className = 'nom';
-    nm.textContent = (etat.phase === 'vote' && etat.a_vote[i] ? '✔️ ' : '') + (serre && i === MOI ? 'Toi' : nom + (i === MOI ? ' (toi)' : ''));
+    const fait = etat.phase === 'vote' && etat.a_vote[i];
+    if (fait && serre) { p.classList.add('fait'); p.textContent = '✓'; }
+    nm.textContent = (fait && !serre ? '✔️ ' : '') + (serre && i === MOI ? 'Toi' : nom + (i === MOI ? ' (toi)' : ''));
     const inf = document.createElement('span');
     inf.className = 'info';
     inf.textContent = serre ? '🔮' + etat.points[i] + ' 🍺' + etat.gorgees[i] : '🔮 ' + etat.points[i] + ' · 🍺 ' + etat.gorgees[i];
