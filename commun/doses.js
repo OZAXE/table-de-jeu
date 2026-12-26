@@ -24,7 +24,13 @@ const HABITUELLES = {
   comptoirs: { mise: 1, prise: 1, egalite: 1, pari_rate: 1, fin_dernier: 2 },
   faussaire: { pris: 3, vole: 1, berne: 1, distribue: 2, sans_trait: 1, sans_vote: 1, fin_dernier: 2 },
   curseur: { rate: 2, mille: 2, pari_rate: 1, fin_perdants: 2 },
+  // La Tournée : sans niveau, chaque plateau a ses gorgées (ici celles du Pub).
+  tournee: { piege: 1, tournee: 2, duel: 2, minijeu_dernier: 2, fin_dernier: 3, videur: 0, tous: 1, carte: 2, objet: 2, rate: 9, minijeu_tous: 1 },
+  conquete: { region_perdue: 1, regions: 1, plafond_par_attaque: 3, declin_distribue: 2, dernier_boit: 3, vainqueur_distribue: 5, vengeance_distribue: 1 },
+  loupgarou: { mort: 2, elimine: 2, loup_demasque: 3, accusateur_innocent: 1, perdant: 2, pari: 1 },
+  pichenette: { but_encaisse: 1, contre_son_camp: 2, defaite: 5, cul_sec: 2 },
   coupdefeu: { rate: 2, parfait: 3, maladroit: 1, ferme: 3 },
+  telephone: { meilleur_album: 2, meilleur_soiree: 3, mal_compris: 1, retard: 1, incompris: 0 },
 };
 
 // « 1 gorgée », « 3 gorgées », « rien ».
@@ -123,9 +129,31 @@ const PHRASES = {
   curseur: (d) => ['À côté de la zone, toute l’équipe : ' + gorgees(d.rate) + '.',
     'En plein dedans, ceux d’en face : ' + gorgees(d.mille) + ', sauf s’ils l’avaient parié. Mauvais pari : ' + gorgees(d.pari_rate) + '.',
     'Équipe battue à la fin : ' + gorgees(d.fin_perdants) + '.'],
+  tournee: (d) => ['Case Piège : ' + (d.piege ? gorgees(d.piege) + ' et des pièces perdues.' : 'des pièces perdues, personne ne boit.'),
+    'Case Tournée : ' + gorgees(d.tournee) + ' à distribuer. Duel perdu : ' + gorgees(d.duel) + '.',
+    'Dernier du mini-jeu : ' + gorgees(d.minijeu_dernier) + (d.minijeu_tous > 1 ? ', un tour sur ' + d.minijeu_tous + ' seulement.' : '.'),
+    ...(d.videur ? ['S’arrêter sur le videur : ' + gorgees(d.videur) + '.'] : []),
+    'Tournée générale ou apéro : ' + gorgees(d.tous) + '. Cartes « bois un coup » : ' + gorgees(d.carte) + '. Tournée offerte : ' + gorgees(d.objet) + '.',
+    'Dernier de la partie : ' + gorgees(d.fin_dernier) + '.'],
+  conquete: (d) => [(d.regions > 1 ? 'Toutes les ' + d.regions + ' régions que tu perds : ' : 'Région perdue : ') + gorgees(d.region_perdue) + '.',
+    'Déclin : ' + gorgees(d.declin_distribue) + ' à distribuer.',
+    'Fin de partie : le dernier boit ' + d.dernier_boit + ', le vainqueur en distribue ' + d.vainqueur_distribue + '.',
+    'Vengeance (option) : ' + (d.vengeance_distribue ? gorgees(d.vengeance_distribue) + ' à distribuer.' : 'rien.')],
+  loupgarou: (d) => ['Mort (la nuit, abattu ou de chagrin) : ' + gorgees(d.mort) + '.',
+    'Éliminé au vote : ' + gorgees(d.elimine) + ', ' + gorgees(d.loup_demasque) + ' pour un loup démasqué.',
+    d.accusateur_innocent ? 'Innocent éliminé : chacun de ses accusateurs boit ' + d.accusateur_innocent + '.' : 'Innocent éliminé : ses accusateurs ne boivent pas.',
+    'Camp perdant à la fin : ' + gorgees(d.perdant) + '.',
+    'Pari des fantômes : ' + gorgees(d.pari) + ' à donner ou à boire.'],
+  pichenette: (d) => ['But encaissé, chaque joueur de l’équipe : ' + gorgees(d.but_encaisse) + '.',
+    'Contre son camp : ' + gorgees(d.contre_son_camp) + ' de plus pour le tireur.',
+    'Défaite, chaque perdant : ' + gorgees(d.defaite) + '.',
+    'Objet « Cul sec » : ' + gorgees(d.cul_sec) + ' à un adversaire.'],
   coupdefeu: (d) => ['Service raté, tout le monde : ' + gorgees(d.rate) + '. Bar fermé, tout le monde : ' + gorgees(d.ferme) + '.',
     'Service parfait, ceux que vous désignez : ' + gorgees(d.parfait) + '.',
     'Le plus maladroit du service : ' + gorgees(d.maladroit) + '.'],
+  telephone: (d) => ['Meilleur moment d’un album : ' + gorgees(d.meilleur_album) + ' à distribuer. Meilleur moment de la partie : ' + gorgees(d.meilleur_soiree) + ' à distribuer.',
+    'Dessin le plus mal compris : ' + gorgees(d.mal_compris) + '. Page vide à la fin du temps : ' + gorgees(d.retard) + '.',
+    ...(d.incompris ? ['Dessin que le suivant n’a pas compris : ' + gorgees(d.incompris) + ' pour son auteur (pas en Knock-Off).'] : [])],
 };
 
 // En tête des règles, les gorgées de cette partie quand elles ne sont pas celles du jeu.

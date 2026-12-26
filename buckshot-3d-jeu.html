@@ -366,6 +366,7 @@ import { eclairer, pinte, sousBock, remplir, prenom } from './da/patte.js';
 import { animerFetes, decorerFetes } from './da/fetes3d.js';
 import { suivreZoneLibre } from './da/cadrage.js';
 import { creerSalon } from './commun/salon.js';
+import { blocNiveau } from './commun/niveaux.js';
 import { dosesDe, dosesReglees, gorgees, gorgeesDues, reglesDoses } from './commun/doses.js';
 import {
   FOND as FOND_SALOON, POLICE_TEXTE, POLICE_TITRE, preparerAmbianceSaloon, creerTableSaloon,
@@ -1976,6 +1977,7 @@ function panneauFin(etat) {
     : noms.length ? '💀 ' + noms.join(' et ') + (noms.length > 1 ? ' perdent' : ' perd') + ' la partie' : 'Personne n’a bu !');
   if (noms.length) p.appendChild(aide((dosesReglees('buckshot', etat) ? 'Le plus de coups encaissés' : 'Le plus de gorgées') + ' au bout de ' + etat.manches + ' manches.'));
   p.appendChild(bilanManche(etat));
+  p.appendChild(blocNiveau('buckshot'));
   const r = rangee();
   r.appendChild(bouton('Rejouer', '', () => Soiree.lancer('buckshot', o => envoyerIntention(MOI, { type: 'bt_demarrer', ...o }))));
   r.appendChild(boutonMenuJeux());

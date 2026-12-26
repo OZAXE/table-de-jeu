@@ -270,6 +270,8 @@ import { boite, eclairer, ombreContact, pinte, sousBock } from './da/patte.js';
 import { EN_FETE, animerFetes, contour, guirlande } from './da/fetes3d.js';
 import { suivreZoneLibre } from './da/cadrage.js';
 import { creerSalon } from './commun/salon.js';
+import { blocNiveau } from './commun/niveaux.js';
+import { dosesDe, gorgees, reglesDoses } from './commun/doses.js';
 import { FOND as FOND_SALLE, preparerAmbiancePub, creerDecorPub, quandPolicesPub } from './da/themes/pub.js';
 import { texture, mat, mate, aleatoire, ombreAuSol } from './da/themes/outils.js';
 
@@ -820,12 +822,12 @@ function annoncerTir(tir) {
   let couleur = EQUIPES[tir.but].couleur === '#8c2f1c' ? '#ff9a7a' : '#ffd25a';
   if (csc !== null && csc !== undefined) {
     gros = 'CONTRE SON CAMP !';
-    petit = csc >= 0 ? (csc === MOI ? 'C’est toi… 2 gorgées de plus' : etat.joueurs[csc] + ' : 2 gorgées de plus') : 'But pour les ' + nomEq;
+    petit = csc >= 0 ? (csc === MOI ? 'C’est toi… ' : etat.joueurs[csc] + ' : ') + gorgees(dosesDe('pichenette', etat).contre_son_camp) + ' de plus' : 'But pour les ' + nomEq;
   } else if (tir.buteur !== null && tir.buteur !== undefined) {
     petit = (tir.buteur === MOI ? 'Tu marques' : etat.joueurs[tir.buteur] + ' marque') + ' pour les ' + nomEq;
   }
   if (boitMoi) petit += ' · tu bois ' + boitMoi.gorgees;
-  else if (monEq === tir.but) petit += ' · ils boivent !';
+  else if (monEq === tir.but && dosesDe('pichenette', etat).but_encaisse) petit += ' · ils boivent !';
   annoncer(gros, petit, couleur, 2.6, { flash: monEq === tir.but, vibrer: boitMoi ? 200 : [60, 40, 120] });
 }
 
@@ -846,7 +848,9 @@ function matsFantome(e) {
 }
 function objetInfo(id) {
   const cat = (CAT.objets && CAT.objets.catalogue) || [];
-  return cat.find(o => o.id === id) || { id, nom: id, icone: '🎁', cible: null, detail: '' };
+  const o = cat.find(x => x.id === id) || { id, nom: id, icone: '🎁', cible: null, detail: '' };
+  if (id !== 'cul_sec') return o;
+  return { ...o, detail: 'L’adversaire de ton choix boit ' + gorgees(dosesDe('pichenette', etatCourant).cul_sec) + '.' };
 }
 function effetsActifs(etat) {
   etat = etat || etatCourant;
@@ -936,7 +940,10 @@ function annoncerObjets(objets) {
   const gros = objets.map(o => objetInfo(o.objet).icone + ' ' + objetInfo(o.objet).nom.toUpperCase()).join(' + ');
   const petit = objets.map(o => {
     let t = EQUIPES[o.equipe].court;
-    if (o.objet === 'cul_sec' && etat) t += ' : ' + (o.cible === MOI ? 'tu bois 2 gorgées !' : etat.joueurs[o.cible] + ' boit 2 gorgées');
+    if (o.objet === 'cul_sec' && etat) {
+      const g = gorgees(dosesDe('pichenette', etat).cul_sec);
+      t += ' : ' + (o.cible === MOI ? 'tu bois ' + g + ' !' : etat.joueurs[o.cible] + ' boit ' + g);
+    }
     else if (o.objet === 'tete') t += ' : l’écran des ' + EQUIPES[1 - o.equipe].court + ' va tanguer';
     else if (o.objet === 'tournee' && etat) t += ' : ' + etat.joueurs[o.par] + ' tire une capsule de plus';
     return t;
@@ -1352,6 +1359,7 @@ function appliquerEtat(etat) {
   const avant = etatCourant;
   if (!enPartie) demarrerScene();
   etatCourant = etat;
+  reglesDoses('pichenette', etat);
   if (BUTS.includes(etat.buts_victoire)) butsChoisis = etat.buts_victoire;
   if (etat.mode) modeChoisi = etat.mode;
   echeanceLocale = etat.delai === null || etat.delai === undefined ? null : Date.now() + etat.delai * 1000;
@@ -1420,8 +1428,8 @@ function annoncerFin(etat) {
   // Égalité jusqu'au bout : le score seul ne dit pas pourquoi on a gagné.
   if (f.raison === 'terrain') { annoncer(e === null ? 'Victoire des ' + EQUIPES[f.gagnante].court : e === f.gagnante ? 'VICTOIRE !' : 'DÉFAITE…', raisonFin(f), e === null || e === f.gagnante ? '#ffd25a' : '#ff8a6a', 3.6, { vibrer: 200 }); return; }
   if (e === null) annoncer('Victoire des ' + EQUIPES[f.gagnante].court, f.score.join(' - '), '#ffd25a', 3);
-  else if (e === f.gagnante) annoncer('VICTOIRE !', f.score[e] + ' - ' + f.score[1 - e] + ' · les ' + EQUIPES[1 - e].court + ' boivent ' + CAT.gorgees.defaite, '#ffd25a', 3.2, { flash: true, vibrer: [60, 40, 120] });
-  else annoncer('DÉFAITE…', 'Tu bois ' + CAT.gorgees.defaite + ' gorgées', '#ff8a6a', 3.2, { vibrer: 300 });
+  else if (e === f.gagnante) annoncer('VICTOIRE !', f.score[e] + ' - ' + f.score[1 - e] + ' · les ' + EQUIPES[1 - e].court + ' boivent ' + dosesDe('pichenette', etat).defaite, '#ffd25a', 3.2, { flash: true, vibrer: [60, 40, 120] });
+  else annoncer('DÉFAITE…', 'Tu bois ' + gorgees(dosesDe('pichenette', etat).defaite), '#ff8a6a', 3.2, { vibrer: 300 });
 }
 
 // =====================================================================
@@ -1677,9 +1685,10 @@ function panneauFin(etat) {
     t.appendChild(tr);
   });
   p.appendChild(t);
-  p.appendChild(aide('🍺 Les ' + EQUIPES[1 - f.gagnante].court + ' boivent ' + CAT.gorgees.defaite + ' gorgées chacun. Rejouer retire les équipes au sort.'));
+  p.appendChild(aide('🍺 Les ' + EQUIPES[1 - f.gagnante].court + ' boivent ' + gorgees(dosesDe('pichenette', etat).defaite) + ' chacun. Rejouer retire les équipes au sort.'));
   const n = joueursProchainePartie(etat);
   p.appendChild(blocReglage(() => rafraichirPanneau(true)));
+  p.appendChild(blocNiveau('pichenette'));
   const rg = rangee();
   const b = bouton('Rejouer', '', () => agir(messageDemarrer()));
   b.disabled = n < JOUEURS_MIN || n > JOUEURS_MAX;
@@ -1694,6 +1703,7 @@ function panneauSpectateur(etat) {
     const s = document.createElement('p'); s.innerHTML = htmlScore(etat); p.appendChild(s);
     const n = joueursProchainePartie(etat);
     p.appendChild(blocReglage(() => rafraichirPanneau(true)));
+    p.appendChild(blocNiveau('pichenette'));
     const rg = rangee();
     const b = bouton('Rejouer', '', () => agir(messageDemarrer()));
     b.disabled = n < JOUEURS_MIN || n > JOUEURS_MAX;

@@ -351,6 +351,7 @@ import { eclairer, pinte, prenom as dessinerPrenom, remplir, sousBock } from './
 import { EN_FETE, animerFetes, cadeaux, sapin } from './da/fetes3d.js';
 import { suivreZoneLibre } from './da/cadrage.js';
 import { creerSalon } from './commun/salon.js';
+import { choisirNiveau, niveauChoisi as niveauDeTable } from './commun/niveaux.js';
 import { dosesDe, gorgees, reglesDoses } from './commun/doses.js';
 import { COLONNES, COMPTOIR, FOND, GENRES, LUMIERE, carte, creerDecorComptoirs, place, preparerAmbianceComptoirs } from './da/themes/comptoirs.js';
 
@@ -534,7 +535,7 @@ let abandon = null;             // le tour où je demande à abandonner, tant qu
 let suivi = null;               // le duel que je regarde quand je n'en joue pas
 let echeanceLocale = null, echeances = [];
 let clePanneau = '';
-let duelsChoisis = 3, niveauChoisi = 'moyenne';
+let duelsChoisis = 3, niveauChoisi = niveauDeTable();
 const annonces = new Set();     // verdicts déjà annoncés
 
 function element(balise, classe, texte) {
@@ -1224,7 +1225,7 @@ function blocReglage(redessiner) {
   d.appendChild(rangee(...NB_DUELS.map(m => bouton(s(m, 'duel'), 'sombre petit' + (m === duelsChoisis ? ' choisi' : ''), () => { duelsChoisis = m; redessiner(); }))));
   const [, mise, prise] = NIVEAUX[niveauChoisi];
   d.appendChild(element('div', 'reglage-titre', 'Duel perdu : ' + gorgees(mise) + '. ' + (prise ? 'Bar pris par l’autre : ' + gorgees(prise) + '.' : 'Rien à boire pendant le duel.')));
-  const r = rangee(...Object.entries(NIVEAUX).map(([k, [titre]]) => bouton(titre, 'sombre petit' + (k === niveauChoisi ? ' choisi' : ''), () => { niveauChoisi = k; redessiner(); })));
+  const r = rangee(...Object.entries(NIVEAUX).map(([k, [titre]]) => bouton(titre, 'sombre petit' + (k === niveauChoisi ? ' choisi' : ''), () => { niveauChoisi = k; choisirNiveau(k); redessiner(); })));
   r.classList.add('niveaux-gc');
   d.appendChild(r);
   return d;

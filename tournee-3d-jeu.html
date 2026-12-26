@@ -281,7 +281,7 @@
 
     <h3>Trois plateaux</h3>
     <table>
-      <tr><td>🌞 La Terrasse</td><td><span class="accent">Facile</span>, un port au soleil : la plage, la colline du phare, le marché, la jetée. Un bateau pour filer par la mer, peu de pièges, pas de vol. On boit peu.</td></tr>
+      <tr><td>🌞 La Terrasse</td><td><span class="accent">Facile</span>, un port au soleil : la plage, la colline du phare, le marché, la jetée. Un bateau pour filer par la mer, peu de pièges, pas de vol.</td></tr>
       <tr><td>🍺 Le Pub</td><td><span class="accent">Moyen</span>, la ville de nuit : la butte et ses escaliers, le quartier des néons, le canal. Un tram, un pont à péage, des duels, des vols de pièces.</td></tr>
       <tr><td>💀 La Cave</td><td><span class="accent">Difficile</span>, des caves volcaniques : le cratère, un pont suspendu au-dessus de la lave, un geyser, deux trappes, un videur qui rôde, des capsules qui se volent. Tout peut basculer au dernier tour.</td></tr>
     </table>
@@ -300,7 +300,7 @@
     <table>
       <tr><td>🏁 Départ</td><td>Passer dessus rapporte <span class="accent">5 pièces</span>.</td></tr>
       <tr><td>🪙 Pièces</td><td>+3 pièces (double pendant la happy hour).</td></tr>
-      <tr><td>🍺 Piège</td><td>Des pièces perdues et des gorgées (plus à la Cave).</td></tr>
+      <tr><td>🍺 Piège</td><td>Des pièces perdues, souvent avec des gorgées.</td></tr>
       <tr><td>🍻 Tournée</td><td>Tu <span class="accent">distribues des gorgées</span> : tu choisis qui boit.</td></tr>
       <tr><td>❓ Événement</td><td>Une surprise : pourboire, pickpocket, raccourci vers la capsule…</td></tr>
       <tr><td>🍀 Chance</td><td>Jackpot, poche trouée, échange de place…</td></tr>
@@ -323,7 +323,7 @@
       <tr><td>🤏 Main baladeuse</td><td>Tu voles 5 à 10 pièces (👝 Vide-poche : un objet).</td></tr>
       <tr><td>🍷 Verre renversé</td><td>Un piège sur ta case : le prochain qui s'y arrête te donne 10 pièces.</td></tr>
       <tr><td>😇 Ange gardien</td><td>Il bloque tout seul le prochain vol.</td></tr>
-      <tr><td>🍻 Tournée offerte</td><td>Le joueur de ton choix boit 2 gorgées.</td></tr>
+      <tr><td>🍻 Tournée offerte</td><td>Le joueur de ton choix boit un coup.</td></tr>
     </table>
 
     <h3>Le mini-jeu</h3>
@@ -366,6 +366,8 @@ import { modeLeger, optionsRendu, reglerRendu, surveillerFluidite } from './da/q
 import { EN_FETE, animerFetes, decorerFetes, neige } from './da/fetes3d.js';
 import { suivreZoneLibre } from './da/cadrage.js';
 import { creerSalon } from './commun/salon.js';
+import { blocNiveau } from './commun/niveaux.js';
+import { gorgees, reglesDoses } from './commun/doses.js';
 import { creerDirect } from './commun/minijeux/direct.js';
 import { creerMonde } from './commun/mondes3d.js';
 import { fusionner } from './commun/fusion3d.js';
@@ -855,7 +857,7 @@ function texteEffet(e) {
     return ['⚔️ Duel contre ' + prenom(e.adversaire), '#ffb070'];
   }
   if (e.type === 'trappe') return ['🕳️ Trappe !', '#b8a6ff'];
-  if (e.type === 'videur') return ['🕶️ Le videur te sort ! 🍺 ' + e.boit, '#ff6a6a'];
+  if (e.type === 'videur') return ['🕶️ Le videur te sort !' + (e.boit ? ' 🍺 ' + e.boit : ''), '#ff6a6a'];
   if (e.type === 'peage') return ['🚧 Péage ' + e.pieces + ' 🪙', '#d8d8e8'];
   if (e.type === 'transport') return [({ bateau: '⛵ En bateau !', tram: '🚋 En tram !', geyser: '🌋 Le geyser te propulse !' })[e.moyen] || '🚀 En route !', '#8af0ff'];
   if (e.type === 'objet') return [e.plein ? '🎁 Poches pleines : +' + e.pieces + ' 🪙' : '🎁 ' + nomObjet(e.objet), '#ffe27a'];
@@ -1198,7 +1200,7 @@ let finAnimation = 0;         // les pions avancent : le journal attend la fin
 let toursChoisis = 10;
 // Les trois plateaux (le serveur envoie la carte complète une fois la partie lancée).
 const PLATEAUX = [
-  { id: 'terrasse', nom: 'La Terrasse', icone: '🌞', difficulte: 'Facile', texte: 'Un port au soleil : plage, phare, bateau. Peu de pièges, on boit peu.' },
+  { id: 'terrasse', nom: 'La Terrasse', icone: '🌞', difficulte: 'Facile', texte: 'Un port au soleil : plage, phare, bateau. Peu de pièges, pas de vol.' },
   { id: 'pub', nom: 'Le Pub', icone: '🍺', difficulte: 'Moyen', texte: 'La ville de nuit : la butte, le canal, un tram et un péage. Duels et vols.' },
   { id: 'cave', nom: 'La Cave', icone: '💀', difficulte: 'Difficile', texte: 'Caves volcaniques : pont sur la lave, geyser, trappes, videur, capsules volées.' },
 ];
@@ -1256,7 +1258,7 @@ function clientRecevoir(msg) {
       if (u.protege) detail += ' : bloqué par l\'Ange gardien !';
       else if (u.pieces !== undefined) detail += ' : ' + u.pieces + ' 🪙';
       else if (u.vole) detail += ' : ' + nomObjet(u.vole);
-      else if (u.boit) detail += ' : ' + u.boit + ' gorgées';
+      else if (u.boit) detail += ' : ' + gorgees(u.boit);
       else if (u.valeur !== undefined) detail += ' : ' + u.valeur;
       quandLibre(() => annoncer((o ? o.icone + ' ' : '') + qui, detail, '#ffe27a', 2.2, { flash: u.cible === MOI }));
       if (u.boit && u.cible !== undefined) encaisser(u.cible);
@@ -1292,6 +1294,7 @@ function clientRecevoir(msg) {
 // APPLICATION DE L'ÉTAT
 // =====================================================================
 function appliquerEtat(etat) {
+  reglesDoses('tournee', etat);
   const avant = etatCourant;
   // Le temps passé dans la file (animations) compte dans le délai du serveur.
   if (etat.delai !== null && etat.delai !== undefined && etat.recu) {
@@ -1376,6 +1379,7 @@ function annoncerResultats(etat) {
   const moi = r.lignes.find(l => l.joueur === MOI);
   if (r.ensemble && moi) {
     if (r.ensemble.reussi) annoncer('🤝 Objectif atteint', '+' + moi.pieces + ' pièces', '#ffc23a', 2.2, { flash: true, vibrer: [60, 40, 120] });
+    else if (!moi.boit) annoncer('Objectif raté', 'Personne ne boit cette fois', '#fff4e6', 2.0);
     else { annoncer('🍺 Objectif raté', 'Vous buvez ' + moi.boit, '#ff8a6a', 2.0, { vibrer: 200 }); encaisser(MOI); }
   }
   else if (r.equipes && moi && r.bilan_equipes && r.bilan_equipes.gagnante === null) annoncer('🤝 Égalité', '+' + moi.pieces + ' pièces', '#fff4e6', 1.8);
@@ -1473,8 +1477,14 @@ function ouvrirMinijeu(etat) {
     // À deux ou trois : tous dans la même équipe, contre un objectif.
     const n = document.createElement('p');
     n.className = 'note-equipes';
-    n.textContent = '🤝 Tous ensemble : ' + m.objectif + ' points en moyenne et vous gagnez des pièces, sinon vous buvez.';
+    n.textContent = '🤝 Tous ensemble : ' + m.objectif + ' points en moyenne et vous gagnez des pièces, sinon ' + (m.enjeu === 0 ? 'rien.' : 'vous buvez.');
     c.insertBefore(n, c.querySelector('.decompte'));
+  }
+  if (m.enjeu === 0) {
+    const g = document.createElement('p');
+    g.className = 'note-equipes';
+    g.textContent = '😌 Sur ce mini-jeu, le dernier ne boit pas.';
+    c.insertBefore(g, c.querySelector('.decompte'));
   }
   if (m.gorgees_max) {
     const g = document.createElement('p');
@@ -2038,12 +2048,13 @@ function panneauFin(etat) {
   if (f.derniers.length) {
     const qui = f.derniers.map(d => d.joueur);
     const n = f.derniers[0].boit;
-    p.appendChild(aide('🍺 ' + (qui.length === 1 && qui[0] === MOI ? 'Tu es dernier : tu bois ' + n + ' gorgées.'
-      : qui.map(j => nomDe(j)).join(', ') + ' : dernier' + (qui.length > 1 ? 's, boivent ' : ', boit ') + n + ' gorgées.')));
+    p.appendChild(aide('🍺 ' + (qui.length === 1 && qui[0] === MOI ? 'Tu es dernier : tu bois ' + gorgees(n) + '.'
+      : qui.map(j => nomDe(j)).join(', ') + ' : dernier' + (qui.length > 1 ? 's, boivent ' : ', boit ') + gorgees(n) + '.')));
   }
   p.appendChild(aide('Une autre ? Ceux qui sont arrivés en cours de partie s’assoient.'));
   const n = joueursProchainePartie(etat);
   p.appendChild(blocReglage(() => rafraichirPanneau(true)));
+  p.appendChild(blocNiveau('tournee'));
   if (n < JOUEURS_MIN) p.appendChild(aide('Il faut au moins ' + JOUEURS_MIN + ' joueurs présents pour rejouer.'));
   else if (n > JOUEURS_MAX) {
     const al = document.createElement('div');
