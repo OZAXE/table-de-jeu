@@ -72,6 +72,7 @@
     patrons: { titre: 'Les Patrons de bar', page: 'patrons-3d-jeu.html', icone: '🍻' },
     comptoirs: { titre: 'La Guerre des comptoirs', page: 'comptoirs-3d-jeu.html', icone: '⚔️' },
     faussaire: { titre: 'Le Faussaire', page: 'faussaire-3d-jeu.html', icone: '🎨' },
+    curseur: { titre: 'Le Curseur', page: 'curseur-3d-jeu.html', icone: '🎯' },
   };
 
   function lire(cle) {

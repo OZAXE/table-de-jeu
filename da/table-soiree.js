@@ -297,6 +297,17 @@ const OBJETS = {
     const manche = cylindre(0.018, 0.026, 0.5, mat(0x9a4d22, { roughness: 0.4 }), 0.05, 0.03, 0.36, true); manche.rotation.y = 0.35; g.add(manche);
     g.add(piece3d(new THREE.SphereGeometry(0.045, 16, 12), mat(0xe2483a), 0.3, 0.045, 0.27));
   },
+  curseur(g) {
+    // Un manomètre de brasseur : bague de cuivre, cadran clair, zone dorée et aiguille rouge.
+    const cuivre = mat(0xc8703a, { metalness: 0.6, roughness: 0.35 });
+    const debout = (m) => { m.rotation.x = Math.PI / 2; return m; };
+    g.add(cylindre(0.2, 0.26, 0.08, cuivre, 0, 0.04, 0), cylindre(0.06, 0.06, 0.2, cuivre, 0, 0.16, 0));
+    g.add(debout(cylindre(0.4, 0.4, 0.14, cuivre, 0, 0.62, 0)), debout(cylindre(0.34, 0.34, 0.02, mat(0xfbf3e2), 0, 0.62, 0.075)));
+    g.add(piece3d(new THREE.RingGeometry(0.17, 0.32, 16, 1, 0.55, 0.6), mat(0xffc91f, { emissive: 0xffa800, emissiveIntensity: 0.35 }), 0, 0.62, 0.09));
+    const aiguille = piece3d(new THREE.BoxGeometry(0.035, 0.3, 0.02), mat(0xe2382e), 0.075, 0.74, 0.1);
+    aiguille.rotation.z = -0.56;
+    g.add(aiguille, debout(cylindre(0.05, 0.05, 0.05, mat(0x2b2f3a), 0, 0.62, 0.1)));
+  },
 };
 function objetDuJeu({ jeu, titre }) {
   const g = new THREE.Group();

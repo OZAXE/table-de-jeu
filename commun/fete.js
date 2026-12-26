@@ -49,6 +49,7 @@
     patrons: 'La concurrence déloyale',
     comptoirs: 'La guerre des services',
     faussaire: 'La signature imitée',
+    curseur: 'Le curseur de la direction',
   };
 
   function lire(cle) { try { return JSON.parse(localStorage.getItem(cle) || 'null'); } catch (e) { return null; } }

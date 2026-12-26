@@ -456,10 +456,19 @@ function tracer(ctx, points, couleur, alpha) {
   ctx.lineTo(der[0], der[1]); ctx.stroke();
   ctx.globalAlpha = 1;
 }
+// Avant la partie, la toile montre un chef-d'œuvre : une pinte, un trait par couleur.
+const ACCUEIL = [
+  [0, [[140, 90], [148, 170], [156, 250], [200, 256], [244, 250], [252, 170], [260, 90]]],
+  [1, [[262, 120], [300, 118], [314, 160], [298, 204], [254, 206]]],
+  [4, [[152, 130], [180, 138], [200, 128], [222, 138], [250, 128]]],
+  [2, [[132, 88], [128, 62], [156, 48], [176, 60], [196, 38], [222, 56], [246, 44], [272, 62], [264, 90]]],
+  [3, [[178, 160], [180, 200], [184, 236]]],
+  [6, [[60, 262], [140, 270], [260, 272], [345, 260]]],
+];
 // Tous les traits : ceux qui sont posés, puis celui qui se fait. seul : le joueur dont les traits ressortent.
 function tracerTout(ctx, seul = null) {
   const etat = etatCourant;
-  if (!etat) return;
+  if (!etat) { ACCUEIL.forEach(([c, points]) => tracer(ctx, points, couleurCss(c), 1)); return; }
   etat.traits.forEach(t => tracer(ctx, decoder(t.p), couleurCss(t.j), seul === null || seul === t.j ? 1 : 0.13));
   const mien = trace && trace.cle === etat.cle && etat.phase === 'dessin' ? trace.points : null;
   if (mien) tracer(ctx, mien, couleurCss(MOI), 1);
@@ -1073,17 +1082,10 @@ function boucle() {
   renderer.render(scene, camera);
 }
 
-// Quelques visiteurs et un chef-d'œuvre dès l'accueil : une pinte, un trait par couleur.
+// Quelques visiteurs et le chef-d'œuvre d'accueil.
 placerPions(6);
 pions.forEach((p) => p.groupe.position.copy(p.cible));
-decor.peindre((ctx) => [
-  [0, [[140, 90], [148, 170], [156, 250], [200, 256], [244, 250], [252, 170], [260, 90]]],
-  [1, [[262, 120], [300, 118], [314, 160], [298, 204], [254, 206]]],
-  [4, [[152, 130], [180, 138], [200, 128], [222, 138], [250, 128]]],
-  [2, [[132, 88], [128, 62], [156, 48], [176, 60], [196, 38], [222, 56], [246, 44], [272, 62], [264, 90]]],
-  [3, [[178, 160], [180, 200], [184, 236]]],
-  [6, [[60, 262], [140, 270], [260, 272], [345, 260]]],
-].forEach(([c, points]) => tracer(ctx, points, couleurCss(c), 1)));
+peindre();
 
 salon.demarrer();
 lisserScene(scene);
