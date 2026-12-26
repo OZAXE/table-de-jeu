@@ -283,6 +283,20 @@ const OBJETS = {
       g.add(piece3d(new THREE.CylinderGeometry(0.17, 0.17, 0.03, 24), mat(c), x * 1.1, 0.015, 0.3));
     });
   },
+  faussaire(g) {
+    // Un tableau encadré d'or, trois traits de trois couleurs, et le pinceau posé devant.
+    const or = mat(0xf0b840, { roughness: 0.32 }), t = new THREE.Group();
+    t.add(piece3d(boite(0.92, 0.74, 0.08, 0.03), or, 0, 0, 0));
+    t.add(piece3d(new THREE.PlaneGeometry(0.74, 0.56), mat(0xffffff, { map: image(296, 224, (x) => {
+      x.fillStyle = '#fbf3e2'; x.fillRect(0, 0, 296, 224); x.lineWidth = 15; x.lineCap = x.lineJoin = 'round';
+      [['#2f7fe0', [[96, 74], [106, 186], [178, 186], [188, 74]]], ['#e2483a', [[190, 96], [230, 100], [226, 150], [184, 154]]], ['#2fae5c', [[84, 72], [96, 42], [140, 54], [170, 34], [202, 70]]]].forEach(([c, l]) => {
+        x.strokeStyle = c; x.beginPath(); l.forEach(([a, b]) => x.lineTo(a, b)); x.stroke();
+      });
+    }) }), 0, 0, 0.045));
+    t.position.set(0, 0.42, -0.06); t.rotation.x = -0.2; g.add(t);
+    const manche = cylindre(0.018, 0.026, 0.5, mat(0x9a4d22, { roughness: 0.4 }), 0.05, 0.03, 0.36, true); manche.rotation.y = 0.35; g.add(manche);
+    g.add(piece3d(new THREE.SphereGeometry(0.045, 16, 12), mat(0xe2483a), 0.3, 0.045, 0.27));
+  },
 };
 function objetDuJeu({ jeu, titre }) {
   const g = new THREE.Group();

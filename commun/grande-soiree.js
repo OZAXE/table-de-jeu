@@ -792,7 +792,8 @@
     casse: 'fois',
     blackout: 'fois',
     patrons: 'fois',
-    comptoirs: 'duel' };
+    comptoirs: 'duel',
+    faussaire: 'toile' };
   const compte = (x) => (!UNITES[x.id] || !x.valeur ? '' : UNITES[x.id] === 'fois' ? x.valeur + ' fois' : pluriel(x.valeur, UNITES[x.id]));
   function etapes() {
     const b = E.final.bonus, l = [];

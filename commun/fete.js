@@ -48,6 +48,7 @@
     blackout: 'Le stagiaire a débranché la prise',
     patrons: 'La concurrence déloyale',
     comptoirs: 'La guerre des services',
+    faussaire: 'La signature imitée',
   };
 
   function lire(cle) { try { return JSON.parse(localStorage.getItem(cle) || 'null'); } catch (e) { return null; } }
