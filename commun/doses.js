@@ -24,6 +24,8 @@ const HABITUELLES = {
   comptoirs: { mise: 1, prise: 1, egalite: 1, pari_rate: 1, fin_dernier: 2 },
   faussaire: { pris: 3, vole: 1, berne: 1, distribue: 2, sans_trait: 1, sans_vote: 1, fin_dernier: 2 },
   curseur: { rate: 2, mille: 2, pari_rate: 1, fin_perdants: 2 },
+  loupgarou: { mort: 2, elimine: 2, loup_demasque: 3, accusateur_innocent: 1, perdant: 2, pari: 1 },
+  pichenette: { but_encaisse: 1, contre_son_camp: 2, defaite: 5, cul_sec: 2 },
 };
 
 // « 1 gorgée », « 3 gorgées », « rien ».
@@ -122,6 +124,15 @@ const PHRASES = {
   curseur: (d) => ['À côté de la zone, toute l’équipe : ' + gorgees(d.rate) + '.',
     'En plein dedans, ceux d’en face : ' + gorgees(d.mille) + ', sauf s’ils l’avaient parié. Mauvais pari : ' + gorgees(d.pari_rate) + '.',
     'Équipe battue à la fin : ' + gorgees(d.fin_perdants) + '.'],
+  loupgarou: (d) => ['Mort (la nuit, abattu ou de chagrin) : ' + gorgees(d.mort) + '.',
+    'Éliminé au vote : ' + gorgees(d.elimine) + ', ' + gorgees(d.loup_demasque) + ' pour un loup démasqué.',
+    d.accusateur_innocent ? 'Innocent éliminé : chacun de ses accusateurs boit ' + d.accusateur_innocent + '.' : 'Innocent éliminé : ses accusateurs ne boivent pas.',
+    'Camp perdant à la fin : ' + gorgees(d.perdant) + '.',
+    'Pari des fantômes : ' + gorgees(d.pari) + ' à donner ou à boire.'],
+  pichenette: (d) => ['But encaissé, chaque joueur de l’équipe : ' + gorgees(d.but_encaisse) + '.',
+    'Contre son camp : ' + gorgees(d.contre_son_camp) + ' de plus pour le tireur.',
+    'Défaite, chaque perdant : ' + gorgees(d.defaite) + '.',
+    'Objet « Cul sec » : ' + gorgees(d.cul_sec) + ' à un adversaire.'],
 };
 
 // En tête des règles, les gorgées de cette partie quand elles ne sont pas celles du jeu.
