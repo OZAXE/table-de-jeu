@@ -723,7 +723,8 @@ function majLeger(etat) {
   }
 }
 // Mon secret, s'il est bien celui du service affiché.
-const monSecret = (etat) => (prive && prive.service === etat.service ? prive : null);
+// Ma place peut changer un instant avant l'état (retour à la table) : des papiers sans identité à cette place ne sont plus les miens.
+const monSecret = (etat) => (prive && prive.service === etat.service && (!prive.champs || (etat.identites && etat.identites[MOI])) ? prive : null);
 const monRole = (etat) => { const s = monSecret(etat); return s && s.role; };
 const jouer = (type, plus) => agir({ type, service: etatCourant.service, ...plus });
 
