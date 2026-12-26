@@ -172,7 +172,7 @@
       /* Une affiche déchirée : aplat vif, trame de points, encre noire. Mêmes couleurs que da/mur.css. */
       .res-voile, .res-annonce { --encre-res: #161413; --papier-res: #fffaf0; --titre-res: 'League Gothic', 'Arial Narrow', Impact, sans-serif;
         --texte-res: 'Archivo Narrow', 'Arial Narrow', Arial, sans-serif; }
-      .res-voile { position: fixed; inset: 0; z-index: 99993; display: grid; place-items: center; overflow: hidden auto; padding: 16px;
+      .res-voile { position: fixed; inset: 0; z-index: 99993; display: grid; grid-template-columns: minmax(0, 1fr); place-items: center; overflow: hidden auto; padding: 16px;
         --fond-res: #fffaf0; font: 700 18px/1.25 var(--texte-res); animation: res-entre 0.35s ease-out both; cursor: pointer; background: var(--encre-res); }
       .res-voile.sort { animation: res-sort 0.35s ease-in forwards; }
       .res-voile.perdu { --fond-res: #ff5232; }

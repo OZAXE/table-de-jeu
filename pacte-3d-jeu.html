@@ -69,7 +69,6 @@
   button.gros { font-size: 22px; padding: 14px 30px; letter-spacing: 0.04em; }
   button.choisi { outline: 3px solid var(--accent); outline-offset: 2px; }
 
-  #joueurs.nombreux { gap: 3px; }
   .joueur .info b { color: #ff5f7a; font-weight: 700; }
   .joueur.actif .info b { color: inherit; }
 
@@ -164,6 +163,13 @@
     .modale { padding: 16px; }
     .modale h2 { font-size: 19px; }
     .modale p, .modale ul { font-size: 14px; }
+  }
+  /* Plus de huit à table : trois par ligne, prénoms raccourcis, sinon la liste passe par-dessus le panneau. */
+  @media (max-width: 760px), (pointer: coarse) {
+    #joueurs.nombreux { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 3px; }
+    #joueurs.nombreux .joueur { padding: 2px 5px; gap: 4px; }
+    #joueurs.nombreux .pastille { width: 9px; height: 9px; }
+    #joueurs.nombreux .nom { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   }
   @media (max-height: 460px) {
     #joueurs { top: 80px; }

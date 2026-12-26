@@ -162,6 +162,13 @@
     .modale h2 { font-size: 19px; }
     .modale p, .modale ul { font-size: 14px; }
   }
+  /* Plus de huit à table : trois par ligne, prénoms raccourcis, sinon la liste passe par-dessus le panneau. */
+  @media (max-width: 760px), (pointer: coarse) {
+    #joueurs.nombreux { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 3px; }
+    #joueurs.nombreux .joueur { padding: 2px 5px; gap: 4px; }
+    #joueurs.nombreux .pastille { width: 9px; height: 9px; }
+    #joueurs.nombreux .nom { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  }
   @media (max-height: 460px) {
     #joueurs { top: 80px; }
     #panneau { max-height: 78vh; padding: 8px 10px; }
@@ -521,8 +528,9 @@ function clientRecevoir(msg) {
       break;
     case 'bo_demarree':
       enPartie = true;
+      // Une reconnexion renvoie aussi ce message : le champ reste, sinon le clavier de l'iPhone se ferme.
+      if (!etatCourant || etatCourant.phase === 'fin') clePanneau = '';
       etatCourant = null;
-      clePanneau = '';
       break;
     case 'bo_frappe':
       if (etatCourant && msg.passe === etatCourant.passe) { frappe = msg.texte; majFrappe(); }
@@ -589,11 +597,12 @@ function majBandeau(etat) {
 }
 function majScores(etat) {
   elJoueurs.textContent = '';
+  elJoueurs.classList.toggle('nombreux', etat.joueurs.length > 8);
   etat.joueurs.forEach((nom, i) => {
     const d = element('div', 'joueur' + (etat.phase !== 'fin' && etat.joueur === i ? ' actif' : '') + (etat.partis[i] ? ' absent' : ''));
     const p = element('span', 'pastille');
     p.style.background = couleurCss(i);
-    d.append(p, element('span', 'nom', nom + (i === MOI ? ' (toi)' : '')), element('span', 'info', etat.points[i] + ' pt' + (etat.points[i] > 1 ? 's' : '') + (etat.explosions[i] ? ' 💥' + etat.explosions[i] : '')));
+    d.append(p, element('span', 'nom', i !== MOI ? nom : etat.joueurs.length > 8 ? 'Toi' : nom + ' (toi)'), element('span', 'info', etat.points[i] + ' pt' + (etat.points[i] > 1 ? 's' : '') + (etat.explosions[i] ? ' 💥' + etat.explosions[i] : '')));
     elJoueurs.appendChild(d);
   });
 }
@@ -670,7 +679,7 @@ function panneauJeu(etat) {
   jeu = j;
 }
 function majJeu(etat) {
-  const cle = [etat.phase, etat.bombe, etat.passe, etat.joueur, MOI, etat.partis[etat.joueur]].join('|');
+  const cle = [etat.phase, etat.bombe, etat.passe, etat.syllabe, etat.joueur, MOI, etat.partis[etat.joueur]].join('|');
   if (jeu.cle === cle) { majFrappe(); return; }
   const memeMain = jeu.passe === etat.passe;
   jeu.cle = cle; jeu.passe = etat.passe;

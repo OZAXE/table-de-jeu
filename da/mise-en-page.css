@@ -28,6 +28,14 @@
   }
 }
 
+/* Posé par da/cadrage.js quand la liste toucherait le panneau. */
+#joueurs.serree { gap: 2px !important; margin-top: 3px !important; }
+#joueurs.serree .joueur { padding: 1px 5px !important; gap: 4px !important; font-size: 13px !important; line-height: 1.25 !important; }
+#joueurs.serree .pastille { width: 9px !important; height: 9px !important; }
+#joueurs.serree .nom { min-width: 0; max-width: 8.5em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#joueurs.tres-serree .joueur { padding: 0 3px !important; gap: 3px !important; font-size: 12px !important; }
+#joueurs.tres-serree .nom { max-width: 4em; }
+
 @media (max-height: 460px) and (orientation: landscape) {
   #panneau {
     top: 52px !important; bottom: 0 !important; right: 0 !important; left: auto !important; transform: none !important;

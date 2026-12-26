@@ -35,13 +35,31 @@ export function suivreZoneLibre(apresChangement, {
   panneaux = ['panneau'],
   vitesse = 0.12,
   hauteurMin = 0.34,      // part de l'écran toujours gardée à la table, quitte à passer sous le panneau
+  colonne = false,        // panneau en colonne à droite sur ordinateur : il compte comme tel même s'il est court
   observer = true,
   sortie = null,
 } = {}) {
   const c = { fracH: 1, fracL: 1, dx: 0, dy: 0, zoom: 1, z: null };
   const actuel = { x: 0, y: 0 };
 
+  // Table nombreuse sur un petit téléphone : la liste des joueurs descendait sur le panneau et en
+  // cachait le haut. Elle se resserre, en deux crans, seulement quand c'est le cas (da/mise-en-page.css).
+  function serrerJoueurs() {
+    const liste = document.getElementById('joueurs'), panneau = document.getElementById(panneaux[0]);
+    if (!liste || !panneau) return;
+    liste.classList.remove('serree', 'tres-serree');
+    const p = panneau.getBoundingClientRect();
+    if (!p.height || panneau.classList.contains('cache') || p.top < window.innerHeight * 0.2) return;
+    const touche = () => {
+      const l = liste.getBoundingClientRect();
+      return l.height > 0 && l.bottom > p.top - 2 && l.right > p.left && l.left < p.right;
+    };
+    if (touche()) liste.classList.add('serree');
+    if (touche()) liste.classList.add('tres-serree');
+  }
+
   function zone() {
+    serrerJoueurs();
     const L = window.innerWidth, H = window.innerHeight;
     const visible = (r) => r.width > 0 && r.height > 0;
     const milieu = (r) => r.right > L * 0.25 && r.left < L * 0.75;
@@ -61,7 +79,8 @@ export function suivreZoneLibre(apresChangement, {
       if (!p || p.classList.contains('cache')) return;
       const r = p.getBoundingClientRect();
       if (!visible(r)) return;
-      if (r.top > H * 0.3) bas = Math.min(bas, r.top);                // panneau en bas
+      if (colonne && r.left > L * 0.5) droite = Math.min(droite, r.left);
+      else if (r.top > H * 0.3) bas = Math.min(bas, r.top);                // panneau en bas
       else if (r.left > L * 0.35) droite = Math.min(droite, r.left);  // colonne à droite
     });
     haut += 4; bas -= 4; gauche += 4; droite -= 4;

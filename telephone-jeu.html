@@ -1007,8 +1007,9 @@ function ecranVoteFinal() {
   if (barre) vue.append(el('div', { class: 'pied' }, barre));
 }
 
-// Un album entier sur une seule image, à garder ou à envoyer.
-function imageAlbum(a) {
+// Un album entier sur une seule image, à garder ou à envoyer. L'album et les prénoms viennent du bouton :
+// si le salon repart juste avant le toucher, `galerie` et `etat` sont déjà vidés.
+function imageAlbum(a, album, prenoms) {
   const L = 800, M = 40, H = 540, r = regles();
   const main = "'Patrick Hand', 'Comic Sans MS', cursive";
   const c = document.createElement('canvas');
@@ -1028,7 +1029,7 @@ function imageAlbum(a) {
     }
     return lignes.filter(Boolean);
   };
-  const pages = galerie[a].map(x => x.type === 'dessin' ? { x, h: H + 70 } : (l => ({ x, lignes: l, h: l.length * 52 + 70 }))(couper(x.contenu)));
+  const pages = album.map(x => x.type === 'dessin' ? { x, h: H + 70 } : (l => ({ x, lignes: l, h: l.length * 52 + 70 }))(couper(x.contenu)));
   c.width = L;
   c.height = 110 + pages.reduce((s, p) => s + p.h + 24, 0);
   ctx.fillStyle = '#ff9fc6'; ctx.fillRect(0, 0, L, c.height);
@@ -1047,14 +1048,14 @@ function imageAlbum(a) {
       ctx.restore();
     }
     ctx.fillStyle = '#6a5746'; ctx.font = '30px ' + main;
-    ctx.fillText((p.x.type === 'dessin' ? '✏️ ' : '💬 ') + (p.x.auteur === null ? 'la banque' : etat.joueurs[p.x.auteur]), M, y + p.h - 18);
+    ctx.fillText((p.x.type === 'dessin' ? '✏️ ' : '💬 ') + (p.x.auteur === null ? 'la banque' : prenoms[p.x.auteur]), M, y + p.h - 18);
     y += p.h + 24;
   }
   return c;
 }
-async function garderAlbum(a) {
+async function garderAlbum(a, album, prenoms) {
   // Conversion immédiate : Safari n'ouvre le partage que juste après le toucher.
-  const url = imageAlbum(a).toDataURL('image/jpeg', 0.9);
+  const url = imageAlbum(a, album, prenoms).toDataURL('image/jpeg', 0.9);
   const octets = Uint8Array.from(atob(url.split(',')[1]), x => x.charCodeAt(0));
   const fichier = new File([octets], `gribouillophone-album-${a + 1}.jpg`, { type: 'image/jpeg' });
   if (matchMedia('(pointer: coarse)').matches && navigator.canShare && navigator.canShare({ files: [fichier] })) {
@@ -1103,6 +1104,7 @@ function ecranFin() {
   if (galerie) {
     const albums = el('div', { class: 'carte' }, el('h2', { text: '📚 Les albums' }),
       el('p', { class: 'doux', text: 'Touche un album pour le revoir en entier et le garder en image.' }));
+    const prenoms = etat.joueurs;
     galerie.forEach((al, a) => {
       const derniere = al[al.length - 1];
       const d = el('details', { class: 'souvenir', open: albumsOuverts.has(a) }, el('summary', null,
@@ -1110,7 +1112,7 @@ function ecranFin() {
       const remplir = () => {
         if (d.childNodes.length > 1) return;
         const pages = el('div', { class: 'album' }, al.map(c => carteContribution(c)));
-        d.append(pages, el('button', { class: 'large', text: '📷 Enregistrer en image', onclick: () => garderAlbum(a) }));
+        d.append(pages, el('button', { class: 'large', text: '📷 Enregistrer en image', onclick: () => garderAlbum(a, al, prenoms) }));
       };
       if (d.open) remplir();
       d.addEventListener('toggle', () => { if (d.open) { albumsOuverts.add(a); remplir(); } else albumsOuverts.delete(a); });

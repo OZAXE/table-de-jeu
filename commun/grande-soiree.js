@@ -405,8 +405,10 @@
   const stPage = document.createElement('style');
   stPage.textContent = '.gs-active #btn-changer, .gs-ouverte :is(#onglet-enquete, #onglet-bingo, #onglet-test, #onglet-gs) { display: none !important; }' +
     ' #onglet-gs { right: 0; top: max(110px, calc(42% - 104px)); }' +
+    // Téléphone debout : sous « Règles », au-dessus de la liste des joueurs, qui tient toute la largeur.
+    ' @media (max-width: 760px) and (orientation: portrait) { #onglet-gs { top: calc(max(0px, env(safe-area-inset-top)) + 48px); padding: 5px 9px !important; } .gs-active #bandeau { min-height: 77px; } }' +
     // Téléphone couché : le panneau du jeu tient la droite (da/mise-en-page.css), l'onglet se met à côté.
-    ' @media (max-height: 460px) and (orientation: landscape) { #onglet-gs { right: min(44vw, 400px); } }';
+    ' @media (max-height: 460px) and (orientation: landscape) { #onglet-gs { right: min(44vw, 400px); } .gs-active #joueurs { max-width: calc(56vw - 62px) !important; } }';
   document.head.appendChild(stPage);
   // « Rejouer » change de panneau et de forme selon les jeux : on le cache dès qu'il apparaît.
   setInterval(() => {
@@ -598,7 +600,7 @@
     if (E.evenement) blocs.push(el('section', { class: 'feuille jaune evenement' }, el('h2', {}, E.evenement.titre), el('p', {}, E.evenement.texte)));
     const coup = (titre, note, f, plus) => coups.push(el('button', Object.assign({ onclick: () => ouvrir(f) }, plus), el('span', {}, titre, el('small', {}, note))));
     if (m) {
-      const riches = E.joueurs.filter((j) => !estMoi(j.nom) && j.pieces > 0), etoiles = E.joueurs.filter((j) => !estMoi(j.nom) && j.etoiles > 0);
+      const autres = E.joueurs.filter((j) => !estMoi(j.nom) && j.present), riches = autres.filter((j) => j.pieces > 0), etoiles = autres.filter((j) => j.etoiles > 0);
       if (m.vol_pieces_possible && riches.length) coup('Voler des pièces', pieces(E.prix.vol_pieces) + ' à qui tu veux', { nom: 'voler', quoi: 'pieces' });
       m.objets.filter((o) => o.possible).forEach((o) => coup(o.titre, o.texte, o.cible ? { nom: 'cible', objet: o } : { nom: 'objets' }));
       if (m.vol_etoile_possible && etoiles.length) coup('Voler une étoile', 'ça te coûte ' + pieces(E.prix.vol_etoile), { nom: 'voler', quoi: 'etoile' });
@@ -707,7 +709,7 @@
 
   // --- Les feuilles de choix ---
   function feuilleOuverte() {
-    const m = moi(), autres = E.joueurs.filter((j) => !estMoi(j.nom)), f = feuille;
+    const m = moi(), autres = E.joueurs.filter((j) => !estMoi(j.nom) && j.present), f = feuille;      // un absent ne se vole ni ne se défie
     const fermer = () => ouvrir(null);
     const poser = (titre, texte, ...liste) => {
       const c = el('div', { class: 'choix', role: 'dialog', 'aria-label': titre }, el('h2', {}, titre), texte && el('p', {}, texte),

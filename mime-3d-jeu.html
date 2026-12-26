@@ -422,11 +422,12 @@ function placerPions(etat) {
   const surScene = etat.phase === 'tour' || etat.phase === 'pret' ? etat.joueur : null;
   [0, 1].forEach((e) => {
     const membres = etat.joueurs.map((_, i) => i).filter(i => etat.equipes[i] === e && i !== surScene);
-    const rangs = membres.length > 10 ? 3 : 2, taille = membres.length > 6 ? 1 : 1.25;
-    const parRang = Math.ceil(membres.length / rangs), pas = Math.min(0.55, 2.0 / Math.max(1, parRang - 1));
+    // Un sous-bock fait 0,52 × la taille : les écarts restent plus grands, pour que les pintes ne se traversent pas.
+    const n = membres.length, rangs = n > 10 ? 3 : 2, taille = n > 10 ? 0.72 : n > 6 ? 0.8 : 0.95;
+    const parRang = Math.ceil(n / rangs), pas = Math.min(0.55, 2.0 / Math.max(1, parRang - 1));
     membres.forEach((i, k) => {
       const rang = k % rangs, colonne = Math.floor(k / rangs);
-      const x = 2.2 - rang * (rangs > 2 ? 0.3 : 0.42);
+      const x = 2.15 - rang * (rangs > 2 ? 0.4 : 0.5);
       const z = 0.75 - colonne * pas - (rang % 2) * pas / 2;
       pions[i].cible.set(e ? x : -x, 0, z);
       pions[i].taille = taille * (etat.partis[i] ? 0.8 : 1);
@@ -949,7 +950,7 @@ function boucle() {
 
 // Quelques pintes dès l'accueil : le spectacle a l'air prêt.
 creerPions(8);
-pions.forEach((p, i) => { p.cible.set((i % 2 ? 1 : -1) * (2.2 - (i > 3) * 0.42), 0, 0.75 - (Math.floor(i / 2) % 2) * 0.55 - (i > 3) * 0.27); p.groupe.position.copy(p.cible); p.taille = 1.25; });
+pions.forEach((p, i) => { p.cible.set((i % 2 ? 1 : -1) * (2.15 - (i > 3) * 0.5), 0, 0.75 - (Math.floor(i / 2) % 2) * 0.55 - (i > 3) * 0.27); p.groupe.position.copy(p.cible); p.taille = 0.95; });
 
 salon.demarrer();
 lisserScene(scene);

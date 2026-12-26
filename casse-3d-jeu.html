@@ -99,11 +99,13 @@
   .serres .obstacle-ca small.gens::before { content: ' · '; }
   .serres .obstacle-ca .nom-ca small:first-of-type::before { content: '\A'; white-space: pre; }
   .deux-ca { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .suite-collee-ca { position: sticky; bottom: calc(-10px - env(safe-area-inset-bottom, 0px)); background: var(--noir); padding: 5px 0; z-index: 2; }
   .bas-panneau-ca { position: sticky; bottom: calc(-10px - env(safe-area-inset-bottom, 0px)); z-index: 2; background: var(--noir); padding: 5px 0 10px; margin-bottom: -10px; }
   #panneau .deux-ca button { margin: 0 !important; padding: 8px 6px !important; }
   #panneau .deux-ca button small { display: block; font: 700 12px/1.2 'Archivo Narrow', Arial, sans-serif; text-transform: none; letter-spacing: 0; }
-  #panneau .deux-ca button.choisi, #panneau .grille-ca button.choisi { outline: 3px solid var(--papier); outline-offset: -3px; box-shadow: inset 0 0 0 6px var(--noir); }
+  /* Tous sombres, sauf celui qu'on a choisi (voir button.choisi dans da/affiche.css). */
   .grille-ca { display: grid; grid-template-columns: repeat(auto-fill, minmax(98px, 1fr)); gap: 6px; margin: 0 0 8px; }
+  .grille-ca.serree { grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); }
   #panneau .grille-ca button { margin: 0 !important; padding: 7px 4px !important; min-height: 46px; overflow-wrap: anywhere; }
   #panneau .grille-ca button small { display: block; font: 700 12px/1.15 'Archivo Narrow', Arial, sans-serif; text-transform: none; letter-spacing: 0; }
   .jauge-ca { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 8px; font-size: 14px; font-weight: 700; margin: 0 0 6px; text-align: left; }
@@ -124,6 +126,8 @@
     .traces-ca { font-size: 12px; } .traces-ca div { padding: 2px 9px; }
   }
   #overlay #panneau.salle-ca { max-height: 66vh; }
+  /* Table pleine sur un petit téléphone : le panneau s'arrête sous la liste des joueurs (--haut-libre, da/cadrage.js). */
+  @media (max-width: 760px) and (orientation: portrait) { #overlay #panneau.salle-ca { max-height: min(66vh, calc(100dvh - var(--haut-libre, 26vh) - 10px)); } }
   @media (min-width: 900px) and (pointer: fine) { #overlay #panneau.salle-ca { left: auto; right: 24px; bottom: 24px; transform: none; width: 440px; max-height: calc(100vh - 110px); box-sizing: border-box; } }
 
   /* --- Bilans --- */
@@ -336,7 +340,7 @@ let POINTS = [[-2.6, 2, 0], [2.6, 2, 0], [-2.6, 0, 1.6], [2.6, 0, 1.6]];
 const CAM_CIBLE = new THREE.Vector3(0, 0.9, 0.3), regard = CAM_CIBLE.clone();
 const CAM_POS = new THREE.Vector3(0, 2.4, 7);
 const camera = new THREE.PerspectiveCamera(40, window.innerWidth / window.innerHeight, 0.1, 50);
-const zone = suivreZoneLibre(cadrer);
+const zone = suivreZoneLibre(cadrer, { colonne: true });
 let demiL = 2.6, demiH = 1.4;
 function cadrer() {
   const vHalf = THREE.MathUtils.degToRad(camera.fov) / 2;
@@ -813,7 +817,7 @@ function panneauSalle(etat) {
   if (poste === null) bas.appendChild(aide(role.titre + ' : ' + role.texte.charAt(0).toLowerCase() + role.texte.slice(1) + ' Choisis un obstacle.'));
   else {
     const d = element('div', 'deux-ca');
-    d.append(boutonDouble('Bosser', '+' + etat.salaire + ', toute ta force', mien.choix === 'bosser' ? 'choisi' : '', () => choisir('bosser')),
+    d.append(boutonDouble('Bosser', '+' + etat.salaire + ', toute ta force', 'sombre' + (mien.choix === 'bosser' ? ' choisi' : ''), () => choisir('bosser')),
       boutonDouble('Me servir', '+' + etat.larcin + ' en poche, 1 de force en moins', 'sombre' + (mien.choix === 'servir' ? ' choisi' : ''), () => choisir('servir')));
     bas.append(d);
   }
@@ -856,7 +860,7 @@ function panneauFouille(etat) {
   }));
   p.appendChild(tr);
   const g = element('div', 'grille-ca');
-  etat.joueurs.forEach((nom, i) => { if (i !== MOI && etat.dedans[i] && !etat.partis[i]) g.appendChild(bouton(nom, mien.montre === i ? 'choisi' : '', () => montrer(i))); });
+  etat.joueurs.forEach((nom, i) => { if (i !== MOI && etat.dedans[i] && !etat.partis[i]) g.appendChild(bouton(nom, 'sombre' + (mien.montre === i ? ' choisi' : ''), () => montrer(i))); });
   g.appendChild(bouton('Personne', 'sombre' + (mien.montre === -1 ? ' choisi' : ''), () => montrer(-1)));
   p.append(g, element('div', 'note', (etat.nb_fouilles > 1 ? etat.nb_fouilles + ' fouilles au plus, deux voix au moins pour chacune' : 'Deux voix au moins pour fouiller') + '. Innocent : il touche ' + briques(etat.dedommagement) + '.'));
 }
@@ -882,8 +886,9 @@ function panneauPartage(etat) {
   const puni = etat.punis.includes(MOI), p = ouvrirPanneau(puni ? 'Pincé : tu regardes ce tour' : 'Quel lot veux-tu ?');
   p.append(blocObjectif(), blocJauge(etat));
   const g = element('div', 'grille-ca');
+  if (etat.table.length > 6) g.classList.add('serree');
   [...etat.table].sort((a, b) => b.valeur - a.valeur).forEach((l) => {
-    const t = lotDe(etat, l.genre), b = bouton(t.icone + ' ' + l.valeur, mien.montre === l.id ? 'choisi' : '', () => montrer(l.id));
+    const t = lotDe(etat, l.genre), b = bouton(t.icone + ' ' + l.valeur, 'sombre' + (mien.montre === l.id ? ' choisi' : ''), () => montrer(l.id));
     b.appendChild(element('small', '', t.titre)); b.disabled = puni;
     g.appendChild(b);
   });
@@ -926,7 +931,8 @@ function panneauBilan(etat) {
   if (assis(etat)) {
     const s = bouton(etat.prets[MOI] ? 'En attente des autres…' : etat.coup < etat.nb_coups ? 'Braquage suivant ▶' : 'Voir le résultat ▶', '', () => agir({ type: 'ca_suivant' }));
     s.disabled = !!etat.prets[MOI];
-    p.appendChild(rangee(s));
+    const bas = rangee(s); bas.className = 'rangee suite-collee-ca';
+    p.appendChild(bas);
   }
   p.appendChild(element('div', 'compte'));
 }

@@ -70,6 +70,12 @@
   button.choisi { outline: 3px solid var(--accent); outline-offset: 2px; }
 
   #joueurs.nombreux { gap: 3px; }
+  /* Sur téléphone, à plus de 8, la liste passait par-dessus le panneau : prénoms raccourcis, elle tient en quatre lignes. */
+  @media (max-width: 760px), (pointer: coarse) {
+    #joueurs.nombreux .joueur { padding: 2px 5px !important; gap: 4px; }
+    #joueurs.nombreux .pastille { width: 9px; height: 9px; }
+    #joueurs.nombreux .nom { max-width: 52px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  }
   .joueur .info b { color: #ff5f7a; font-weight: 700; }
   .joueur.actif .info b { color: inherit; }
 
@@ -95,10 +101,13 @@
   #panneau .boisson-br button.tout-br { font-size: 17px !important; }
   .poche-br { display: flex; justify-content: space-between; gap: 8px; font-size: 15px; font-weight: 700; margin: 0 2px 7px; }
   .poche-br b { font: 400 22px/1 var(--police-titre); color: #ffcf24; }
+  .suite-collee-br { position: sticky; bottom: calc(-10px - env(safe-area-inset-bottom, 0px)); background: var(--noir); padding: 5px 0; z-index: 2; }
   .bas-panneau-br { position: sticky; bottom: calc(-10px - env(safe-area-inset-bottom, 0px)); z-index: 2; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; background: var(--noir); padding: 5px 0 10px; margin-bottom: -10px; }
   #panneau .bas-panneau-br button { margin: 0 !important; padding: 8px 6px !important; }
   /* Les six boissons doivent tenir à l'écran : le panneau prend plus de place, ou passe à droite sur un grand écran. */
   #overlay #panneau.marche-br { max-height: 72vh; }
+  /* Table pleine sur un petit téléphone : le panneau s'arrête sous la liste des joueurs (--haut-libre, da/cadrage.js). */
+  @media (max-width: 760px) and (orientation: portrait) { #overlay #panneau.marche-br { max-height: min(72vh, calc(100dvh - var(--haut-libre, 26vh) - 10px)); } }
   @media (max-height: 740px) { .boisson-br { min-height: 40px; } #panneau .boisson-br button { min-height: 36px; height: 36px; } .tuyau-br { padding: 4px 12px 3px; } .tuyau-br b { font-size: 22px; } }
   @media (min-width: 900px) and (pointer: fine) { #overlay #panneau.marche-br { left: auto; right: 24px; bottom: 24px; transform: none; width: 440px; max-height: calc(100vh - 110px); box-sizing: border-box; } }
   .krach-br { font-size: 14px; font-weight: 700; color: #ff8a70; margin: 0 0 6px; }
@@ -320,7 +329,7 @@ let POINTS = [[-2.7, 2.2, 0], [2.7, 2.2, 0], [-2.7, 0, 0.5], [2.7, 0, 0.5]];
 const CAM_CIBLE = new THREE.Vector3(0, 1.05, 0), regard = CAM_CIBLE.clone();
 const CAM_POS = new THREE.Vector3(0, 2.4, 7);
 const camera = new THREE.PerspectiveCamera(40, window.innerWidth / window.innerHeight, 0.1, 50);
-const zone = suivreZoneLibre(cadrer);
+const zone = suivreZoneLibre(cadrer, { colonne: true });
 let demiL = 2.75, demiH = 1.3;
 function cadrer() {
   const vHalf = THREE.MathUtils.degToRad(camera.fov) / 2;
@@ -853,7 +862,8 @@ function panneauBilan(etat) {
   if (assis(etat)) {
     const s = bouton(etat.suivants[MOI] ? 'En attente des autres…' : etat.seance < etat.nb_seances ? 'Séance suivante ▶' : 'Voir le résultat ▶', '', () => agir({ type: 'br_suivant' }));
     s.disabled = !!etat.suivants[MOI];
-    p.appendChild(rangee(s));
+    const bas = rangee(s); bas.className = 'rangee suite-collee-br';
+    p.appendChild(bas);
   }
   p.appendChild(element('div', 'compte'));
 }
