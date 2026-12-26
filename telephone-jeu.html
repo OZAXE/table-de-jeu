@@ -61,6 +61,11 @@
   button.choix { flex: 1; padding: 12px 6px 9px; }
   button.choix.actif { background: var(--accent); color: var(--fond); }
   button.petit { padding: 10px 12px 7px; font-size: 1.2rem; }
+  .titre-niveau { font-size: 0.85rem; margin-bottom: 6px; text-align: center; }
+  .bloc-niveau { margin-bottom: 10px; }
+  .bloc-niveau .rangee { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+  .bloc-niveau button { min-width: 0; margin: 0; padding-left: 2px; padding-right: 2px; font-size: 1rem; }
+  .bloc-niveau button.choisi, .carnet .bloc-niveau button.choisi { background: var(--accent); color: var(--fond); }
   input[type=text] { font: inherit; width: 100%; padding: 13px 14px; border-radius: 0; border: 0;
     background: var(--texte); color: var(--fond); font-size: 1.1rem; }
   input[type=text]:focus { outline: 2px solid var(--accent); outline-offset: 0; }
@@ -250,6 +255,8 @@
 <script src="commun/soiree.js"></script>
 <script type="module">
 import { creerLien } from './commun/lien.js';
+import { blocNiveau, choisirNiveau, niveauChoisi } from './commun/niveaux.js';
+import { dosesDe, gorgees } from './commun/doses.js';
 // =====================================================================
 // Gribouillophone : on écrit, on dessine, on devine, on rit à la fin.
 // Les règles et le secret sont sur le serveur (telephone.py) : la page ne
@@ -280,6 +287,7 @@ const RAISONS = {
   retard: 'page vide',
   meilleur_album: 'meilleur moment de l’album',
   meilleur_soiree: 'meilleur moment de la partie',
+  incompris: 'dessin pas compris',
   mal_compris: 'dessin le plus mal compris',
 };
 
@@ -725,7 +733,7 @@ function ecranSalle() {
     } }));
   const lancer = el('button', { class: 'principal large', text: 'Lancer la partie',
     onclick: () => Soiree.lancer(JEU, o => envoyer({ type: 'td_demarrer', mode: reglages.mode, vitesse: reglages.vitesse,
-      source: reglages.source, etapes: reglages.etapes, ...o })) });
+      source: reglages.source, etapes: reglages.etapes, niveau: niveauChoisi(), ...o })) });
   lancer.disabled = n < 3 || n > 8;
   vue.append(el('div', { class: 'carte' },
     el('h2', { text: 'Réglages' }),
@@ -737,7 +745,8 @@ function ecranSalle() {
       : [groupeChoix('Phrases de départ', ['libre', 'banque', 'mixte', 'potes'], 'source', NOMS_SOURCES),
          el('p', { class: 'pale', text: { libre: 'Chacun écrit la sienne (avec une idée au besoin).', banque: 'Le jeu tire une phrase pour chaque album.', mixte: 'Une phrase de la banque, que chacun peut modifier.', potes: 'Le jeu tire des phrases avec vos prénoms dedans.' }[reglages.source] })],
     el('div', { class: 'etiquette', text: 'Étapes par album' }), etapes,
-    el('div', { style: 'margin-top:16px' }, lancer),
+    el('div', { style: 'margin-top:16px' }, blocNiveau(JEU)),
+    el('div', { style: 'margin-top:10px' }, lancer),
     n < 3 ? el('p', { class: 'pale', text: `Encore ${3 - n} joueur${3 - n > 1 ? 's' : ''} pour lancer.` })
       : n > 8 ? el('p', { class: 'pale', text: 'Plus de 8 joueurs : ouvrez une deuxième table.' })
       : el('p', { class: 'pale', text: 'Celui qui lance devient l’hôte : c’est lui qui lancera la révélation.' })));
@@ -955,7 +964,7 @@ function ecranRevelation() {
   } else if (resultat) {
     const g = resultat.gagnants;
     vue.append(el('div', { class: 'carte' }, el('h2', { text: g.length ? '🏆 ' + g.map(k => nomJ(contribs[k].auteur)).join(' et ') + ' !' : 'Personne n’a réagi' }),
-      el('p', { class: 'doux', text: g.length ? 'Le meilleur moment de cet album : distribue tes gorgées.' : 'Pas de gagnant pour cet album.' })));
+      el('p', { class: 'doux', text: g.length ? 'Le meilleur moment de cet album : distribue ' + gorgees(dosesDe(JEU, etat).meilleur_album) + '.' : 'Pas de gagnant pour cet album.' })));
   }
 
   const pied = el('div', { class: 'pied' });
@@ -991,7 +1000,7 @@ function ecranVoteFinal() {
   const nb = etat.a_vote.filter(Boolean).length;
   vue.append(el('div', { class: 'carte' },
     el('h2', { text: '🤔 Le dessin le plus mal compris ?' }),
-    el('p', { class: 'doux', text: 'Celui qui a le plus fait dérailler la chaîne' + (joue() ? ' (pas le tien)' : '') + '. Son auteur boit.' }),
+    el('p', { class: 'doux', text: 'Celui qui a le plus fait dérailler la chaîne' + (joue() ? ' (pas le tien)' : '') + '. Son auteur boit ' + gorgees(dosesDe(JEU, etat).mal_compris) + '.' }),
     el('p', { class: 'pale', text: `${nb} vote${nb > 1 ? 's' : ''} · ${etat.reste !== null ? etat.reste + ' s' : ''}` })));
   if (!galerie) { vue.append(el('p', { class: 'pale', text: 'Chargement des dessins…' })); return; }
   const grille = el('div', { class: 'galerie' });
@@ -1121,9 +1130,9 @@ function ecranFin() {
     vue.append(albums);
   }
   const { mode, vitesse, source } = etat;      // lus maintenant : Soiree.lancer interroge d'abord le serveur, qui a pu oublier la partie
-  vue.append(el('div', { class: 'commandes' },
+  vue.append(blocNiveau(JEU), el('div', { class: 'commandes' },
     el('button', { class: 'principal', text: 'Rejouer', onclick: () => Soiree.lancer(JEU, o => envoyer({ type: 'td_demarrer', mode,
-      vitesse, source, etapes: reglages.etapes, ...o })) }),
+      vitesse, source, etapes: reglages.etapes, niveau: niveauChoisi(), ...o })) }),
     el('button', { text: 'Tous les jeux', onclick: () => { location.href = 'index.html'; } })));
 }
 
@@ -1142,6 +1151,7 @@ const lien = creerLien({
     rendre(true);
   },
   recu(msg) {
+    if (msg.type === 'salon_jeu' && msg.jeu === JEU) choisirNiveau(msg.niveau);   // celui de la table
     if (Soiree.traiterMessage(msg, JEU)) return;
     if (msg.type === 'remplace') { lien.arreter(); ecranRemplace(); return; }
     recevoir(msg);

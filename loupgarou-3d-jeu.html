@@ -349,6 +349,8 @@ import { modeLeger, optionsRendu, reglerRendu, surveillerFluidite } from './da/q
 import { animerFetes, decorerFetes } from './da/fetes3d.js';
 import { suivreZoneLibre } from './da/cadrage.js';
 import { creerSalon } from './commun/salon.js';
+import { blocNiveau } from './commun/niveaux.js';
+import { dosesDe, gorgees, reglesDoses } from './commun/doses.js';
 import {
   FOND_NUIT, preparerAmbianceVeillee, creerTableVeillee, creerDecorVeillee, creerTabouretVeillee,
   creerBougie, allumerBougie, creerTombe, quandPolicesVeillee, POLICE_TEXTE,
@@ -938,6 +940,7 @@ function appliquerEtat(etat) {
     else construireTable(etat.joueurs);
   }
   etatCourant = etat;
+  reglesDoses('loupgarou', etat);
   echeanceLocale = etat.delai === null || etat.delai === undefined ? null : Date.now() + etat.delai * 1000;
   if (cleChoix !== cleMoment(etat)) { choix = null; choix2 = null; choixInfecter = null; choixSolo = undefined; choixPoison = null; choixSoin = false; enEdition = false; cleChoix = cleMoment(etat); }
   const nouvellePhase = !avant || avant.phase !== etat.phase || avant.nuit !== etat.nuit || avant.jour !== etat.jour;
@@ -1057,7 +1060,7 @@ function annoncerPhase(avant, etat) {
   } else if (etat.phase === 'fin' && etat.final) {
     const v = etat.final.vainqueur;
     const gagne = etat.final.gagnants.includes(MOI);
-    annoncer(VAINQUEURS[v] || 'Fin de la partie', MOI < etat.joueurs.length ? (gagne ? 'Victoire !' : 'Défaite : 2 gorgées') : '', v === 'village' ? '#9fe0b4' : v === 'amoureux' ? '#ff8ac0' : '#e0413a', 3.2, { flash: true, vibrer: gagne ? [60, 40, 60, 40, 160] : 200 });
+    annoncer(VAINQUEURS[v] || 'Fin de la partie', MOI < etat.joueurs.length ? (gagne ? 'Victoire !' : 'Défaite : ' + gorgees(dosesDe('loupgarou', etat).perdant)) : '', v === 'village' ? '#9fe0b4' : v === 'amoureux' ? '#ff8ac0' : '#e0413a', 3.2, { flash: true, vibrer: gagne ? [60, 40, 60, 40, 160] : 200 });
     conter(etat.message || '');
   }
 }
@@ -1654,14 +1657,14 @@ function panneauAnnonce(etat, s) {
       const tr = document.createElement('tr');
       tr.className = v.joueur === MOI ? 'moi' : '';
       const accuse = a.accusateurs.find(x => x.joueur === v.joueur);
-      [[(v.poids > 1 ? '🎖️ ' : '') + prenom(v.joueur) + (v.joueur === MOI ? ' (toi)' : '')], [(v.cible === null ? 'blanc' : prenom(v.cible)) + (v.poids > 1 ? ' ×2' : '')], [accuse ? '🍺 ' + accuse.boit : '', accuse ? 'n ko' : 'n']].forEach(([txt, cl]) => {
+      [[(v.poids > 1 ? '🎖️ ' : '') + prenom(v.joueur) + (v.joueur === MOI ? ' (toi)' : '')], [(v.cible === null ? 'blanc' : prenom(v.cible)) + (v.poids > 1 ? ' ×2' : '')], [accuse && accuse.boit ? '🍺 ' + accuse.boit : '', accuse ? 'n ko' : 'n']].forEach(([txt, cl]) => {
         const td = document.createElement('td'); td.textContent = txt; if (cl) td.className = cl; tr.appendChild(td);
       });
       t.appendChild(tr);
     });
     p.appendChild(t);
     if (a.corbeau !== null && a.corbeau !== undefined) p.appendChild(aide('🐦‍⬛ + 2 voix du corbeau contre ' + prenom(a.corbeau) + '.'));
-    if (a.accusateurs.length) p.appendChild(aide('😬 Un innocent : chacun de ses accusateurs boit ' + a.accusateurs[0].boit + '.'));
+    if (a.accusateurs.length && a.accusateurs[0].boit) p.appendChild(aide('😬 Un innocent : chacun de ses accusateurs boit ' + a.accusateurs[0].boit + '.'));
   }
   if (etat.phase === 'verdict' && lignePari(a.paris)) p.appendChild(aide(lignePari(a.paris)));
   if (a.tir) {
@@ -1784,19 +1787,21 @@ function blocPari(etat, s) {
   const r = rangee();
   r.style.marginTop = '6px';
   r.appendChild(b);
-  d.append(r, aide('Bon : tu donnes 1 gorgée à qui tu veux. Faux : tu la bois. Personne ne sort : rien.'));
+  const g = gorgees(dosesDe('loupgarou', etat).pari);
+  d.append(r, aide('Bon : tu donnes ' + g + ' à qui tu veux. Faux : tu bois ' + g + '. Personne ne sort : rien.'));
   return d;
 }
 
 // Au verdict : qui a gagné son pari, qui boit.
 function lignePari(paris) {
   if (!paris) return '';
+  const n = dosesDe('loupgarou', etatCourant).pari, g = gorgees(n);
   const l = [];
-  if (paris.gagnants.includes(MOI)) l.push('🎲 Pari gagné : donne 1 gorgée à qui tu veux !');
-  if (paris.perdants.includes(MOI)) l.push('🎲 Pari perdu : tu bois 1.');
+  if (paris.gagnants.includes(MOI)) l.push('🎲 Pari gagné : donne ' + g + ' à qui tu veux !');
+  if (paris.perdants.includes(MOI)) l.push('🎲 Pari perdu : tu bois ' + n + '.');
   const noms = t => t.filter(i => i !== MOI).map(prenom).join(', ');
-  if (noms(paris.gagnants)) l.push('🎲 Pari gagné, 1 gorgée à donner : ' + noms(paris.gagnants) + '.');
-  if (noms(paris.perdants)) l.push('🎲 Pari perdu, 1 gorgée à boire : ' + noms(paris.perdants) + '.');
+  if (noms(paris.gagnants)) l.push('🎲 Pari gagné, ' + g + ' à donner : ' + noms(paris.gagnants) + '.');
+  if (noms(paris.perdants)) l.push('🎲 Pari perdu, ' + g + ' à boire : ' + noms(paris.perdants) + '.');
   return l.join(' ');
 }
 
@@ -1851,7 +1856,7 @@ function panneauFin(etat) {
   if (f.meilleur_flair && f.meilleur_flair.length) {
     p.appendChild(aide('👀 Meilleur flair : ' + f.meilleur_flair.map(j => nomDe(j)).join(', ') + ' (' + f.flair[f.meilleur_flair[0]] + ' nuit' + (f.flair[f.meilleur_flair[0]] > 1 ? 's' : '') + ' à soupçonner un loup).'));
   }
-  if (f.perdants.length) p.appendChild(aide('🍺 Les perdants boivent ' + f.perdants[0].boit + ' gorgées chacun.'));
+  if (f.perdants.length) p.appendChild(aide('🍺 Les perdants boivent ' + gorgees(f.perdants[0].boit) + ' chacun.'));
   p.appendChild(aide('Une autre ? Ceux qui sont arrivés en cours de partie s’assoient.'));
   const n = joueursProchainePartie(etat);
   p.appendChild(blocReglage(n, () => rafraichirPanneau(true)));
@@ -1860,6 +1865,7 @@ function panneauFin(etat) {
     const al = div('alerte', 'Vous êtes ' + n + ' : le Loup-Garou se joue à ' + JOUEURS_MAX + ' au plus.');
     p.appendChild(al);
   }
+  p.appendChild(blocNiveau('loupgarou'));
   const rg = rangee();
   const b = bouton('Rejouer', '', () => agir(messageDemarrer()));
   b.disabled = n < JOUEURS_MIN || n > JOUEURS_MAX;

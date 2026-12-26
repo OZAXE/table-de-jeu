@@ -387,9 +387,20 @@
      'Une ligne complète (horizontale, verticale ou diagonale) : appuie sur BINGO.',
      'Un petit jury vérifie (« Vu » ou « Pas vu », votes anonymes). Sans vote, c’est « Vu ».',
      'Ligne validée : 1 point et tu distribues. BINGO refusé : tu bois et tu attends avant d’en annoncer un autre.',
-     'Grille pleine : gros bonus. Aucune gorgée juste pour avoir coché.'].forEach((x) => ul.appendChild(el('li', {}, x)));
+     'Grille pleine : gros bonus. Aucune gorgée juste pour avoir coché.', phraseDoses()].filter(Boolean).forEach((x) => ul.appendChild(el('li', {}, x)));
     d.appendChild(ul);
     (c || ecran).appendChild(d);
+  }
+
+  // Le niveau de gorgées choisi sur les autres jeux (commun/niveaux.js) sert aussi ici.
+  const NOMS_NIVEAUX = { tranquille: 'Tranquille', facile: 'Facile', moyenne: 'Moyenne', hardcore: 'Hardcore' };
+  function niveauGarde() {
+    try { return localStorage.getItem('shield.niveau') || undefined; } catch (e) { return undefined; }
+  }
+  function phraseDoses() {
+    const d = etat && etat.doses;
+    return d ? 'Gorgées : ligne validée, ' + d.ligne_distribue + ' à distribuer ; grille pleine, ' + d.grille_distribue +
+      ' ; vainqueur, ' + d.vainqueur_distribue + ' ; BINGO refusé, tu en bois ' + d.refus_boit + '.' : '';
   }
 
   function sansBingo() {
@@ -397,7 +408,7 @@
     c.appendChild(el('p', {}, 'Une grille de petits événements à cocher pendant que vous jouez aux autres jeux. Un coup d’œil de temps en temps suffit.'));
     c.appendChild(el('p', {}, 'Celui qui le crée devient l’hôte : il règle la vitesse et peut ajouter des cases à vous.'));
     const l = el('div', { className: 'ligne' });
-    l.appendChild(bouton('🎯 Créer le bingo', () => envoyer({ type: 'bng_creer' }), 'vert'));
+    l.appendChild(bouton('🎯 Créer le bingo', () => envoyer({ type: 'bng_creer', niveau: niveauGarde() }), 'vert'));
     c.appendChild(l);
     regles();
   }
@@ -435,6 +446,20 @@
       pv.appendChild(b);
     });
     r.appendChild(pv);
+
+    if (etat.niveaux) {
+      const ln = el('label', { className: 'champ' }, 'Niveau de gorgées');
+      const pn = el('div', { className: 'puces' });
+      etat.niveaux.forEach((k) => {
+        const b = bouton(NOMS_NIVEAUX[k] || k, () => envoyer({ type: 'bng_config', niveau: k }));
+        if (k === etat.niveau) b.classList.add('choisi');
+        b.dataset.niveau = k;
+        pn.appendChild(b);
+      });
+      ln.appendChild(pn);
+      ln.appendChild(el('p', { className: 'note' }, phraseDoses()));
+      r.appendChild(ln);
+    }
 
     const lf = el('label', { className: 'champ' }, 'Fin de la partie');
     if (etat.commun_enquete && etat.enquete_fin_a) {

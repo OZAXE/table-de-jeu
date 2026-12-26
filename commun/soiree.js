@@ -77,6 +77,7 @@
     telephone:  { titre: 'Gribouillophone', page: 'telephone-jeu.html', icone: '🖍️' },
     conquete:   { titre: 'Royaumes',   page: 'conquete-3d-jeu.html',   icone: '🏰' },
     justepinte: { titre: 'Le Juste Pinte', page: 'justepinte-3d-jeu.html', icone: '🎯' },
+    coupdefeu: { titre: 'Le Coup de feu', page: 'coupdefeu-3d-jeu.html', icone: '🛎️' },
     quidenous: { titre: 'Qui de nous ?', page: 'quidenous-3d-jeu.html', icone: '👉' },
     tournee: { titre: 'La Tournée', page: 'tournee-3d-jeu.html', icone: '🏆' },
     loupgarou: { titre: 'Loup-Garou', page: 'loupgarou-3d-jeu.html', icone: '🐺' },
