@@ -845,6 +845,7 @@ function toile(classe) {
 // --- Mon rôle : caché, il ne s'affiche que quelques secondes quand on le touche ---
 function fermerCarte() { clearTimeout(minuteurCarte); carteOuverte = false; }
 function ouvrirCarte(duree) {
+  if (!etatCourant) return;      // appui pendant qu'une nouvelle partie se charge
   clearTimeout(minuteurCarte);
   carteOuverte = !carteOuverte;
   if (carteOuverte) { carteVue = etatCourant.manche; minuteurCarte = setTimeout(() => { carteOuverte = false; rafraichirPanneau(); }, duree); }

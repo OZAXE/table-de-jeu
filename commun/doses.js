@@ -26,6 +26,7 @@ const HABITUELLES = {
   curseur: { rate: 2, mille: 2, pari_rate: 1, fin_perdants: 2 },
   loupgarou: { mort: 2, elimine: 2, loup_demasque: 3, accusateur_innocent: 1, perdant: 2, pari: 1 },
   pichenette: { but_encaisse: 1, contre_son_camp: 2, defaite: 5, cul_sec: 2 },
+  coupdefeu: { rate: 2, parfait: 3, maladroit: 1, ferme: 3 },
 };
 
 // « 1 gorgée », « 3 gorgées », « rien ».
@@ -133,6 +134,9 @@ const PHRASES = {
     'Contre son camp : ' + gorgees(d.contre_son_camp) + ' de plus pour le tireur.',
     'Défaite, chaque perdant : ' + gorgees(d.defaite) + '.',
     'Objet « Cul sec » : ' + gorgees(d.cul_sec) + ' à un adversaire.'],
+  coupdefeu: (d) => ['Service raté, tout le monde : ' + gorgees(d.rate) + '. Bar fermé, tout le monde : ' + gorgees(d.ferme) + '.',
+    'Service parfait, ceux que vous désignez : ' + gorgees(d.parfait) + '.',
+    'Le plus maladroit du service : ' + gorgees(d.maladroit) + '.'],
 };
 
 // En tête des règles, les gorgées de cette partie quand elles ne sont pas celles du jeu.

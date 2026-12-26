@@ -50,6 +50,7 @@
     comptoirs: 'La guerre des services',
     faussaire: 'La signature imitée',
     curseur: 'Le curseur de la direction',
+    coupdefeu: 'Le rush de fin d\'année',
   };
 
   function lire(cle) { try { return JSON.parse(localStorage.getItem(cle) || 'null'); } catch (e) { return null; } }
