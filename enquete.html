@@ -398,7 +398,7 @@
     const socket = new WebSocket(url);
     ws = socket;
     dernierSignal = Date.now();
-    socket.onopen = () => { if (ws !== socket) return; tentatives = 0; elErreur.textContent = ''; if (Soiree.modeTest) Soiree.modeTest('enquete'); };
+    socket.onopen = () => { if (ws !== socket) return; tentatives = 0; elErreur.textContent = ''; if (Soiree.modeTest) Soiree.modeTest('enquete'); if (Soiree.signalement) Soiree.signalement('enquete'); };
     socket.onmessage = (e) => {
       if (ws !== socket) return;
       dernierSignal = Date.now();
