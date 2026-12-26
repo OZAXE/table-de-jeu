@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#161413">
+<meta name="robots" content="noindex">
+<title>Ce qui a été signalé</title>
+<link rel="icon" href="icons/onglet.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo+Narrow:wght@700&family=League+Gothic&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="da/mur.css">
+<style>
+  /* La liste des « Ça bugue » et « Trop long », soirée par soirée puis jeu par jeu. */
+  body { padding-bottom: calc(24px + env(safe-area-inset-bottom)); }
+  .page { max-width: 640px; }
+  .haut { display: flex; gap: 8px; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+  .haut a, .haut button { border: 0; padding: 11px 14px 8px; background: var(--papier); color: var(--noir); text-decoration: none; font: 400 1.25rem/1 var(--titre); }
+  h1 { font: 400 clamp(2.6rem, 13vw, 4rem)/0.95 var(--titre); margin-bottom: 8px; }
+  .soiree { margin-top: 26px; }
+  .soiree h2 { font: 400 1.9rem/1 var(--titre); margin-bottom: 10px; }
+  .jeu-signale { background: var(--papier); color: var(--noir); padding: 14px 12px 6px; margin-bottom: 12px; }
+  .jeu-signale h3 { font: 400 1.7rem/1 var(--titre); display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; margin-bottom: 8px; }
+  .compte { font: 700 1rem/1 var(--texte); padding: 6px 8px; }
+  .bug .genre, .compte.bug { background: var(--rouge); }
+  .long .genre, .compte.long { background: var(--jaune); }
+  .signal { border-top: 2px solid var(--noir); padding: 9px 0; overflow-wrap: anywhere; }
+  .genre { padding: 2px 6px; margin-right: 6px; white-space: nowrap; }
+  .detail { font-size: 0.95rem; margin-top: 4px; }
+</style>
+</head>
+<body>
+<main class="page">
+  <div class="haut"><a href="index.html">Accueil</a><button type="button" id="copier" hidden>Copier la liste</button></div>
+  <h1>Ce qui a été signalé</h1>
+  <p id="etat" role="status">Un instant…</p>
+  <div id="liste"></div>
+</main>
+<script src="commun/soiree.js"></script>
+<script>
+  const GENRES = { bug: '🐞 Ça bugue', long: '🐌 Trop long' };
+  const el = (balise, classe, texte) => {
+    const e = document.createElement(balise);
+    if (classe) e.className = classe;
+    if (texte) e.textContent = texte;
+    return e;
+  };
+  const heure = (s) => new Date(s.quand * 1000).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+  // Une soirée qui commence après minuit appartient encore à la veille.
+  const jour = (s) => 'Soirée du ' + new Date((s.quand - 6 * 3600) * 1000).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
+  function details(s) {
+    const l = [];
+    const min = s.depuis == null ? null : Math.round(s.depuis / 60);
+    if (min != null) l.push('Après ' + (min < 1 ? 'moins d’une minute' : min + ' min') + ' de partie, à ' + s.joueurs);
+    if (s.en_cours) l.push('Partie encore en cours : le détail s’affichera à la fin.');
+    if (s.ecran) l.push('À l’écran : « ' + s.ecran + ' »');
+    if (s.phase) l.push('Étape : ' + s.phase);
+    if (s.appareil) l.push('Appareil : ' + s.appareil);
+    (s.erreurs || []).forEach((e) => l.push('Erreur : ' + e));
+    return l;
+  }
+  const compter = (l, genre) => l.filter((s) => s.genre === genre).length;
+
+  let texte = '';
+  function dessiner(soirees) {
+    const liste = document.getElementById('liste');
+    texte = '';
+    soirees.sort((a, b) => b.signalements[0].quand - a.signalements[0].quand).forEach((soiree) => {
+      const bloc = el('section', 'soiree');
+      bloc.appendChild(el('h2', '', jour(soiree.signalements[0])));
+      texte += jour(soiree.signalements[0]) + '\n';
+      const parJeu = new Map();
+      soiree.signalements.forEach((s) => parJeu.set(s.titre, [...(parJeu.get(s.titre) || []), s]));
+      // Le jeu le plus signalé d'abord : c'est par lui qu'il faut commencer.
+      [...parJeu].sort((a, b) => b[1].length - a[1].length).forEach(([titre, signaux]) => {
+        const carte = el('article', 'jeu-signale');
+        const h = el('h3', '', titre);
+        texte += '\n' + titre + '\n';
+        Object.keys(GENRES).forEach((g) => { const n = compter(signaux, g); if (n) h.appendChild(el('span', 'compte ' + g, GENRES[g] + ' × ' + n)); });
+        carte.appendChild(h);
+        signaux.forEach((s) => {
+          const ligne = el('div', 'signal ' + s.genre);
+          ligne.append(el('span', 'genre', GENRES[s.genre]), heure(s) + (s.nom ? ' · ' + s.nom : ''));
+          const d = details(s);
+          d.forEach((x) => ligne.appendChild(el('div', 'detail', x)));
+          texte += '- ' + heure(s) + ', ' + GENRES[s.genre] + (s.nom ? ', ' + s.nom : '') + (d.length ? '. ' + d.join('. ') : '') + '\n';
+          carte.appendChild(ligne);
+        });
+        bloc.appendChild(carte);
+      });
+      texte += '\n';
+      liste.appendChild(bloc);
+    });
+  }
+
+  (async () => {
+    const etat = document.getElementById('etat');
+    const dire = (t) => { etat.textContent = t; };
+    const miennes = Soiree.soirees();
+    const actuelle = Soiree.actuelle();
+    if (actuelle && !miennes.some((x) => x.code === actuelle.code)) miennes.unshift({ code: actuelle.code, serveur: actuelle.serveur });
+    if (!miennes.length) { dire('Ce téléphone n’a encore participé à aucune soirée : ouvre cette page depuis un téléphone qui y était.'); return; }
+    let soirees = [], incomplet = false;
+    try {
+      for (const serveur of new Set(miennes.map((x) => x.serveur))) {
+        const codes = miennes.filter((x) => x.serveur === serveur).slice(0, 8).map((x) => x.code).join(',');
+        const rep = await Soiree.appelReveil(Soiree.http(serveur) + '/signalements?soirees=' + codes, (s) => dire(Soiree.texteReveil(s)));
+        if (!rep.ok) throw new Error('refus');
+        const r = await rep.json();
+        soirees = soirees.concat(r.soirees);
+        incomplet = incomplet || r.incomplet;
+      }
+    } catch (e) { dire('La liste ne répond pas pour le moment. Réessaie dans une minute, rien n’est perdu.'); return; }
+    dessiner(soirees);
+    const total = soirees.reduce((n, s) => n + s.signalements.length, 0);
+    dire((total ? '' : 'Rien de signalé dans les dernières soirées de ce téléphone. Pendant un jeu, c’est le drapeau 🚩 au bord droit de l’écran.') +
+      (incomplet ? ' La liste est peut-être incomplète, réessaie dans une minute.' : ''));
+    if (!total) return;
+    const copier = document.getElementById('copier');
+    copier.hidden = false;
+    copier.addEventListener('click', async () => {
+      try { await navigator.clipboard.writeText(texte.trim()); copier.textContent = 'Copié'; } catch (e) { copier.textContent = 'Copie refusée'; }
+      setTimeout(() => { copier.textContent = 'Copier la liste'; }, 2000);
+    });
+  })();
+</script>
+</body>
+</html>
