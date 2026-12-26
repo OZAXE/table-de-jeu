@@ -297,6 +297,15 @@ const OBJETS = {
     const manche = cylindre(0.018, 0.026, 0.5, mat(0x9a4d22, { roughness: 0.4 }), 0.05, 0.03, 0.36, true); manche.rotation.y = 0.35; g.add(manche);
     g.add(piece3d(new THREE.SphereGeometry(0.045, 16, 12), mat(0xe2483a), 0.3, 0.045, 0.27));
   },
+  coupdefeu(g) {
+    // La sonnette du comptoir, et le bon de commande planté sur sa pique derrière elle.
+    const or = mat(0xf2b632, { roughness: 0.28, emissive: 0x6a3a00, emissiveIntensity: 0.3 }), noir = mat(0x2a1a16, { roughness: 0.5 }), rouge = mat(0xe2483a, { roughness: 0.45 });
+    g.add(cylindre(0.4, 0.43, 0.08, rouge, -0.08, 0.04, 0.12), cylindre(0.035, 0.035, 0.1, or, -0.08, 0.46, 0.12));
+    g.add(piece3d(new THREE.SphereGeometry(0.34, 36, 18, 0, Math.PI * 2, 0, Math.PI / 2), or, -0.08, 0.1, 0.12), piece3d(new THREE.SphereGeometry(0.06, 18, 12), or, -0.08, 0.53, 0.12));
+    const bon = piece3d(new THREE.BoxGeometry(0.42, 0.62, 0.02), mat(0xfffaf0), 0.3, 0.62, -0.24); bon.rotation.set(-0.1, -0.25, -0.12);
+    g.add(bon, cylindre(0.014, 0.014, 1.05, noir, 0.32, 0.52, -0.29));
+    [0.14, 0.02, -0.1].forEach((y, k) => bon.add(piece3d(new THREE.BoxGeometry(k === 2 ? 0.16 : 0.28, 0.05, 0.012), k === 2 ? rouge : noir, k === 2 ? -0.06 : 0, y, 0.012)));
+  },
   curseur(g) {
     // Un manomètre de brasseur : bague de cuivre, cadran clair, zone dorée et aiguille rouge.
     const cuivre = mat(0xc8703a, { metalness: 0.6, roughness: 0.35 });
