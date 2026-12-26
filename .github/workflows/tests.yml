@@ -45,7 +45,9 @@ jobs:
                pacte_navigateur,
                eclair_navigateur,
                bourse_navigateur,
-               poste_navigateur]
+               poste_navigateur,
+               casse_navigateur,
+               blackout_navigateur]
     steps:
       - uses: actions/checkout@v5
         with:

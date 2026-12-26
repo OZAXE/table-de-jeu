@@ -788,7 +788,9 @@
     pacte: 'trahison',
     eclair: 'épreuve',
     bourse: 'joueur',
-    poste: 'passage' };
+    poste: 'passage',
+    casse: 'fois',
+    blackout: 'fois' };
   const compte = (x) => (!UNITES[x.id] || !x.valeur ? '' : UNITES[x.id] === 'fois' ? x.valeur + ' fois' : pluriel(x.valeur, UNITES[x.id]));
   function etapes() {
     const b = E.final.bonus, l = [];
