@@ -302,6 +302,7 @@ import { eclairer, pinte, sousBock, remplir, prenom as dessinerPrenom } from './
 import { animerFetes, decorerFetes } from './da/fetes3d.js';
 import { suivreZoneLibre } from './da/cadrage.js';
 import { creerSalon, champTexte } from './commun/salon.js';
+import { blocNiveau } from './commun/niveaux.js';
 import { dosesDe, gorgees, reglesDoses } from './commun/doses.js';
 import {
   FOND as FOND_SALLE, POLICE_TEXTE, preparerAmbianceInterrogatoire, creerTableInterrogatoire, creerDecorInterrogatoire,
@@ -1428,6 +1429,7 @@ function panneauFin(etat) {
     p.appendChild(al);
   }
   const rg = rangee();
+  p.appendChild(blocNiveau('undercover'));
   const b = bouton('Rejouer', '', () => agir(messageDemarrer()));
   b.disabled = !ok;
   rg.appendChild(b);

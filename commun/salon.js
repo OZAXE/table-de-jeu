@@ -43,6 +43,7 @@
 //
 // Puis, tout en bas de la page : salon.demarrer().
 import { creerLien } from './lien.js';
+import { aDesNiveaux, blocNiveau, choisirNiveau, niveauChoisi } from './niveaux.js';
 
 const SITE = 'https://ozaxe.github.io/table-de-jeu/';
 
@@ -117,6 +118,7 @@ export function creerSalon(o) {
       Soiree.verifierJeuEnCours(jeu);
     },
     recu(msg) {
+      if (msg.type === 'salon_jeu' && msg.jeu === jeu) choisirNiveau(msg.niveau);   // celui de la table
       if (o.avantMessage && o.avantMessage(msg)) return;
       if (Soiree.traiterMessage(msg, jeu)) return;
       if (msg.type === 'remplace') { lien.arreter(); panneauRemplace(); return; }
@@ -130,6 +132,9 @@ export function creerSalon(o) {
   });
 
   Soiree.envoyerTable = lien.envoyer;
+
+  // Un lancement (« Démarrer » ou « Rejouer ») part avec le niveau de gorgées choisi.
+  const envoyer = (msg) => lien.envoyer(aDesNiveaux(jeu) && /^(.._)?demarrer$/.test(msg.type) ? { niveau: niveauChoisi(), ...msg } : msg);
 
   function seConnecter() {
     Soiree.memoriser(code, serveur);
@@ -296,13 +301,15 @@ export function creerSalon(o) {
     if (!createur && !(n && o.moi() === 0)) { p.appendChild(aide(a.invite)); return; }
 
     if (a.reglages) a.reglages(p, n, panneauAttente);
+    p.appendChild(blocNiveau(jeu));
     const trop = !!o.joueursMax && n > o.joueursMax;
     const manque = o.joueursMin - n;
     // Avec des réglages au-dessus, la rangée reste collée en bas du panneau
     // quand ils dépassent (classe « lancement », da/mise-en-page.css).
-    const r = a.reglages ? rangee() : rangee('6px');
-    if (a.reglages) r.classList.add('lancement');
-    const b = bouton(a.bouton, '', () => Soiree.lancer(jeu, (options) => lien.envoyer({ ...a.demarrer(), ...options })));
+    const regle = a.reglages || aDesNiveaux(jeu);
+    const r = regle ? rangee() : rangee('6px');
+    if (regle) r.classList.add('lancement');
+    const b = bouton(a.bouton, '', () => Soiree.lancer(jeu, (options) => envoyer({ ...a.demarrer(), ...options })));
     b.disabled = manque > 0 || trop || (!!a.peutLancer && !a.peutLancer(n));
     r.appendChild(b);
     p.appendChild(r);
@@ -396,7 +403,7 @@ export function creerSalon(o) {
     peutRelancer(partis) { return createur || partis.indexOf(false) === o.moi(); },
     get joueurs() { return joueurs; },
     set joueurs(liste) { joueurs = liste; },
-    envoyer: lien.envoyer,
+    envoyer,
     envoyerSiLibre: lien.envoyerSiLibre,
     // Redemande l'état complet de la partie au serveur.
     demanderEtat() { return lien.envoyer({ type: 'resync' }); },

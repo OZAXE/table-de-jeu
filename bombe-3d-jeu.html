@@ -274,6 +274,7 @@ import { eclairer, chope, prenom as dessinerPrenom } from './da/patte.js';
 import { decorerFetes, animerFetes } from './da/fetes3d.js';
 import { suivreZoneLibre } from './da/cadrage.js';
 import { creerSalon } from './commun/salon.js';
+import { blocNiveau } from './commun/niveaux.js';
 import { dosesDe, gorgees, reglesDoses } from './commun/doses.js';
 import { FOND, SOL, RAYON, preparerAmbianceMine, creerDecorMine, creerBombe, creerExplosion } from './da/themes/mine.js';
 
@@ -788,6 +789,7 @@ function panneauFin(etat) {
   const n = joueursProchainePartie(etat);
   p.appendChild(blocReglage(() => rafraichirPanneau(true)));
   if (n < JOUEURS_MIN) p.appendChild(aide('Il faut au moins ' + JOUEURS_MIN + ' joueurs présents pour rejouer.'));
+  p.appendChild(blocNiveau('bombe'));
   const b = bouton('Rejouer', '', () => Soiree.lancer('bombe', (options) => { b.disabled = true; setTimeout(() => { b.disabled = false; }, 3000); salon.envoyer({ ...messageDemarrer(), ...options }); }));
   b.disabled = n < JOUEURS_MIN || n > JOUEURS_MAX;
   p.appendChild(rangee(b, boutonMenuJeux()));

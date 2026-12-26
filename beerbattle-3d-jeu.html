@@ -359,6 +359,7 @@ import { metal } from './da/metal.js';
 import { animerFetes, decorerFetes } from './da/fetes3d.js';
 import { suivreZoneLibre } from './da/cadrage.js';
 import { creerSalon } from './commun/salon.js';
+import { blocNiveau } from './commun/niveaux.js';
 import { dosesReglees, gorgees as texteGorgees, reglesDoses } from './commun/doses.js';
 import { blocPari, nouveauxParis, textePari } from './commun/paris.js';
 import {
@@ -2360,6 +2361,7 @@ function panneauVictoire(gagnant) {
       + ' dans la partie suivante.'));
   }
 
+  p.appendChild(blocNiveau('beerbattle'));
   const r = document.createElement('div');
   r.className = 'rangee';
   r.appendChild(bouton('Relancer une partie', '', () => {

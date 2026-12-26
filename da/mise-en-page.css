@@ -63,3 +63,8 @@
   background: var(--bas-panneau, rgb(9, 18, 14)); pointer-events: none;
 }
 #panneau .rangee.lancement ~ * { position: relative; z-index: 3; }
+
+/* Niveau de gorgées (commun/niveaux.js) : quatre boutons sur une ligne, même sur un petit téléphone. */
+#panneau .titre-niveau { font-size: 13px; color: var(--texte-doux); margin: 8px 0 4px; }
+#panneau .bloc-niveau .rangee { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+#panneau .bloc-niveau button { min-width: 0; margin: 0; padding-left: 2px; padding-right: 2px; }
