@@ -246,7 +246,7 @@
       <tr><td>Fin de partie</td><td>Le dernier boit 3, le vainqueur en distribue 5.</td></tr>
       <tr><td>Vengeance (option)</td><td>Trois tours adverses d'affilée à perdre des régions : tu distribues 1.</td></tr>
     </table>
-    <p class="note">Selon la vitesse : ×1,5 en Flash, ×1,25 en Express, ×0,75 en Marathon.</p>
+    <p class="note">Le niveau de gorgées se choisit au lancement et avant « Rejouer ».</p>
 
     <h3>Le temps</h3>
     <p>La partie dure un nombre de tours conseillé selon le nombre de joueurs (en Soirée : 10 à 2-3 joueurs, 9 à 4, 8 à 5-6, 7 à 7-8 ; moitié en Flash), que l'hôte peut changer. Chaque tour a un minuteur. À zéro, le serveur redéploie tes pions à ta place et passe au suivant. Négociez à voix haute : la carte est visible de tous, « attaque-le, pas moi » fait partie du jeu.</p>
@@ -286,6 +286,8 @@ import { preparerAmbianceRoyaumes, creerSalleRoyaumes, creerTableRoyaumes, FOND 
 import { EN_FETE, animerFetes, cadeaux, sapin } from './da/fetes3d.js';
 import { suivreZoneLibre } from './da/cadrage.js';
 import { creerSalon } from './commun/salon.js';
+import { blocNiveau } from './commun/niveaux.js';
+import { reglesDoses } from './commun/doses.js';
 
 const LEGER = modeLeger();
 const ACCENT = 0xe0b04a;
@@ -305,10 +307,10 @@ const TERRAINS = {
 const MARQUES = { mine: { nom: 'mine', icone: '⛏️' }, source: { nom: 'source magique', icone: '🔮' } };
 // Copie de conquete_config.json (le serveur fait foi : sans « tours », il prend le conseillé).
 const VITESSES = {
-  flash:    { titre: 'Flash',    facteur: 0.5,  minuteur: 40, mult: '×1,5' },
-  express:  { titre: 'Express',  facteur: 0.75, minuteur: 45, mult: '×1,25' },
-  soiree:   { titre: 'Soirée',   facteur: 1,    minuteur: 60, mult: '×1' },
-  marathon: { titre: 'Marathon', facteur: 1.25, minuteur: 90, mult: '×0,75' },
+  flash:    { titre: 'Flash',    facteur: 0.5,  minuteur: 40 },
+  express:  { titre: 'Express',  facteur: 0.75, minuteur: 45 },
+  soiree:   { titre: 'Soirée',   facteur: 1,    minuteur: 60 },
+  marathon: { titre: 'Marathon', facteur: 1.25, minuteur: 90 },
 };
 // Tours par joueur en Soirée selon le nombre de joueurs (règle Realms : 10 à 2-3, 9 à 4, 8 à 5-6 ; 7 à 7-8)
 const TOURS_JOUEURS = { 2: 10, 3: 10, 4: 9, 5: 8, 6: 8, 7: 7, 8: 7 };
@@ -1101,6 +1103,7 @@ function recevoirCatalogue(msg) {
 }
 
 function appliquerEtat(msg) {
+  reglesDoses('conquete', msg);
   const ancien = etat;
   etat = msg;
   enPartie = true;
@@ -1645,6 +1648,7 @@ function panneauFin() {
   if (g) p.appendChild(aide(g));
   const r = rangee();
   if (salon.peutRelancer(etat.partis)) {
+    p.appendChild(blocNiveau('conquete'));
     r.appendChild(bouton('Rejouer', '', () => Soiree.lancer('conquete', o => envoyer({ ...messageDemarrer(), ...o }))));
   } else {
     p.appendChild(aide('Le créateur du salon peut relancer une partie.'));
@@ -1802,7 +1806,7 @@ function blocReglage(n) {
   Object.entries(VITESSES).forEach(([cle, x]) => {
     const m = document.createElement('div');
     m.className = 'mode' + (cle === v ? ' choisi' : '');
-    m.innerHTML = '<b>' + x.titre + '</b><span>' + toursConseilles(nj, cle) + ' tours · ' + x.minuteur + ' s · gorgées ' + x.mult + '</span>';
+    m.innerHTML = '<b>' + x.titre + '</b><span>' + toursConseilles(nj, cle) + ' tours · ' + x.minuteur + ' s</span>';
     m.addEventListener('click', () => { vitesseChoisie = cle; toursChoisis = null; salon.panneauAttente(); });
     modes.appendChild(m);
   });
