@@ -22,6 +22,8 @@ const HABITUELLES = {
   blackout: { panne: 3, invendu: 1, salee: 1, fin_dernier: 3 },
   patrons: { tournee: 2, refus: 1, victime: 0, pris: 2, accuse_faux: 1, fin_dernier: 3 },
   comptoirs: { mise: 2, egalite: 1, pari_rate: 1, fin_dernier: 2 },
+  faussaire: { pris: 3, vole: 1, berne: 1, distribue: 2, sans_trait: 1, sans_vote: 1, fin_dernier: 2 },
+  curseur: { rate: 2, mille: 2, pari_rate: 1, fin_perdants: 2 },
 };
 
 // « 1 gorgée », « 3 gorgées », « rien ».
@@ -113,6 +115,13 @@ const PHRASES = {
     'Bar saboté : ' + gorgees(d.victime) + '. Saboteur démasqué : ' + gorgees(d.pris) + '. Accusation fausse : ' + gorgees(d.accuse_faux) + '.',
     'Dernier de la partie : ' + gorgees(d.fin_dernier) + '.'],
   comptoirs: (d) => ['Duel perdu : ' + gorgees(d.mise) + ', le double si la mise a doublé.', 'Égalité : ' + gorgees(d.egalite) + ' chacun.', 'Pari raté : ' + gorgees(d.pari_rate) + '.', 'Dernier à la fin : ' + gorgees(d.fin_dernier) + '.'],
+  faussaire: (d) => ['Faussaire pris : ' + gorgees(d.pris) + ' pour lui. Mot volé : ' + gorgees(d.vole) + ' pour chaque artiste.',
+    'Faussaire pas trouvé : ' + gorgees(d.berne) + ' pour qui a accusé un autre' + (d.distribue ? ', et il en distribue ' + d.distribue : '') + '.',
+    'Rien dessiné à son tour : ' + gorgees(d.sans_trait) + '. Pas voté : ' + gorgees(d.sans_vote) + '.',
+    'Dernier de la partie : ' + gorgees(d.fin_dernier) + '.'],
+  curseur: (d) => ['À côté de la zone, toute l’équipe : ' + gorgees(d.rate) + '.',
+    'En plein dedans, ceux d’en face : ' + gorgees(d.mille) + ', sauf s’ils l’avaient parié. Mauvais pari : ' + gorgees(d.pari_rate) + '.',
+    'Équipe battue à la fin : ' + gorgees(d.fin_perdants) + '.'],
 };
 
 // En tête des règles, les gorgées de cette partie quand elles ne sont pas celles du jeu.

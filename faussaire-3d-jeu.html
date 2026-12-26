@@ -1,0 +1,1101 @@
+<!doctype html>
+<html lang="fr" data-famille="bluff">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
+<title>Le Faussaire 3D</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" type="image/png" sizes="96x96" href="icons/onglet-96.png?v=4">
+<link rel="apple-touch-icon" href="icons/icon-180.png?v=4">
+<meta name="theme-color" content="#141a38">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="SHIELD">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=League+Gothic&family=Archivo+Narrow:wght@400;700&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrious/4.0.2/qrious.min.js"></script>
+<style>
+  html, body { margin: 0; padding: 0; overflow: hidden; height: 100%; background: #141a38; }
+  canvas { display: block; }
+
+  #overlay { position: fixed; inset: 0; pointer-events: none; font-family: 'Outfit', system-ui, sans-serif; }
+  #vignette { position: fixed; inset: 0; pointer-events: none; }
+
+  /* --- Liste des joueurs --- */
+  #joueurs { position: absolute; top: 18px; left: 18px; display: flex; flex-direction: column; gap: 6px; max-height: 70vh; overflow: hidden; }
+  .joueur {
+    display: flex; align-items: center; gap: 8px;
+    padding: 6px 12px; font-size: 16px; min-width: 190px;
+    transition: border-color 0.2s, color 0.2s;
+  }
+  .joueur.absent { opacity: 0.45; font-style: italic; }
+  .joueur .pastille { width: 12px; height: 12px; border-radius: 50%; flex: 0 0 auto; }
+  .joueur .nom { flex: 1 1 auto; }
+  .joueur .info { font-size: 13px; color: var(--texte-doux); white-space: nowrap; }
+
+  /* --- Bandeau du haut --- */
+  #bandeau { position: absolute; top: 18px; left: 50%; transform: translateX(-50%); text-align: center; max-width: 52vw; }
+  #message { font-size: 21px; }
+  #rappel { font-size: 15px; margin-top: 4px; }
+  #compteur {
+    display: inline-block; margin-top: 6px; padding: 4px 14px;
+    color: var(--texte); font-size: 14px;
+    background: var(--verre); border: 1px solid var(--bord); border-radius: 999px;
+    backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+  }
+  #compteur:empty { display: none; }
+  #compteur b { color: var(--accent); }
+  #compteur .chrono.urgent { color: #ff8a8a; font-weight: 700; }
+
+  /* --- Panneau du bas --- */
+  #panneau {
+    position: absolute; bottom: 24px; left: 50%; transform: translateX(-50%);
+    pointer-events: auto; padding: 14px 18px;
+    min-width: 320px; max-width: min(720px, 94vw); text-align: center;
+    max-height: 62vh; overflow-y: auto;
+  }
+  #panneau.cache { display: none; }
+  #panneau h2 { margin: 0 0 8px; font-size: 20px; }
+  #panneau p { margin: 0 0 10px; font-size: 16px; }
+  .rangee { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+
+  button {
+    pointer-events: auto; font-family: 'Outfit', system-ui, sans-serif;
+    font-weight: 700; font-size: 18px; padding: 11px 22px; cursor: pointer;
+  }
+  button.petit { font-size: 14px; padding: 7px 14px; }
+  button.gros { font-size: 22px; padding: 14px 30px; letter-spacing: 0.04em; }
+  button.choisi { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+  /* --- Le tableau --- */
+  .etape-fa { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 16px; font-weight: 700; color: var(--texte-doux); margin: 0 0 6px; text-align: left; }
+  .etape-fa b { color: var(--papier); font: 400 25px/1 var(--police-titre); }
+  .toile-fa { position: relative; width: 100%; max-width: 470px; margin: 0 auto 8px; background: #fbf3e2; aspect-ratio: 4 / 3; }
+  .toile-fa.petite { max-width: 250px; }
+  .toile-fa.mini { max-width: 172px; }
+  /* La toile laisse toujours voir les boutons sous elle, même sur un petit téléphone. */
+  .toile-fa.active { max-width: min(470px, calc((62vh - 170px) * 1.333)); }
+  .rangee.collee { position: sticky; bottom: -10px; z-index: 2; background: var(--noir); padding: 8px 0; }
+  #panneau .deux { flex-wrap: nowrap; }
+  #panneau .deux button { margin: 0; padding-left: 12px; padding-right: 12px; }
+  .toile-fa canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .toile-fa.active { outline: 4px solid var(--c); }
+  .toile-fa.active canvas { touch-action: none; cursor: crosshair; }
+  .toile-fa .consigne { position: absolute; left: 8px; right: 8px; bottom: 8px; color: #6b5a48; font-size: 17px; font-weight: 700; pointer-events: none; }
+  .encre-fa { max-width: min(470px, calc((62vh - 170px) * 1.333)); margin: -2px auto 8px; height: 8px; background: #38322f; }
+  .encre-fa i { display: block; height: 100%; width: 100%; background: var(--c); }
+  /* Le rôle : la même carte pour tous, cachée tant qu'on ne la touche pas. */
+  #panneau .role-fa { display: block; width: 100%; box-sizing: border-box; margin: 0 0 10px; padding: 14px 12px 10px; background: var(--papier) !important; color: var(--noir) !important; font: 400 30px/1.1 var(--police-titre) !important; overflow-wrap: anywhere; }
+  #panneau .role-fa small { display: block; font: 700 15px/1.3 var(--police); color: #5c5049; margin-top: 4px; }
+  #panneau button.mot-fa { flex: 0 0 auto; min-height: 38px; font-size: 19px !important; padding: 8px 12px 6px; max-width: 62%; }
+  .indice-fa { background: #ffcf24; color: #241c18; padding: 8px 12px; margin: 0 0 8px; font-size: 16px; font-weight: 700; line-height: 1.3; }
+
+  /* --- Le vote --- */
+  .suspects { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 6px; margin-bottom: 8px; }
+  #panneau .suspect { display: flex; align-items: center; justify-content: center; gap: 7px; min-height: 46px; margin: 0; padding: 8px 6px 6px; font-size: 21px !important; min-width: 0; }
+  .suspect .nom { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pastille { outline: 1.5px solid rgba(255, 250, 240, 0.75); }
+  .suspect .pastille { width: 13px; height: 13px; border-radius: 50%; flex: 0 0 auto; }
+  .mots-fa { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 8px; }
+  #panneau .mots-fa button { margin: 0; padding: 10px 6px 7px; font-size: 21px !important; line-height: 1.05 !important; overflow-wrap: anywhere; }
+  .mots-fa span { background: var(--plat); color: var(--papier); padding: 8px 6px; font-size: 16px; font-weight: 700; overflow-wrap: anywhere; }
+
+  /* --- La révélation --- */
+  .verdict-fa { font: 400 32px/1.1 var(--police-titre); color: var(--c); margin: 0 0 6px; overflow-wrap: anywhere; }
+  .verdict-fa.bois { color: #ffcf24; font-size: 28px; }
+  .votes-fa { display: grid; gap: 3px; margin: 6px 0 8px; text-align: left; font-size: 16px; color: var(--texte-doux); }
+  .votes-fa div { background: #221e1c; padding: 6px 10px; overflow-wrap: anywhere; }
+  .votes-fa b { color: var(--papier); }
+  .votes-fa .juste { border-left: 5px solid var(--c); }
+  .compte { font-size: 15px; color: var(--texte-doux); margin: 8px 0; }
+
+  /* --- Classement --- */
+  .bilan { margin: 6px auto 10px; border-collapse: collapse; font-size: 17px; width: 100%; max-width: 460px; }
+  .bilan td, .bilan th { padding: 5px 8px; color: var(--texte); text-align: left; border-bottom: 1px solid var(--bord); overflow-wrap: anywhere; }
+  .bilan th { font-size: 14px; color: var(--texte-doux); }
+  .bilan th.n, .bilan td.n { text-align: center; }
+  .bilan tr.moi td { font-weight: 700; color: var(--c); }
+  .titre-soiree { font-size: 17px; margin: 6px 0 10px; color: var(--texte); }
+
+  /* --- Réglages --- */
+  .reglage-titre { font-size: 13px; color: var(--texte-doux); margin: 8px 0 4px; }
+
+  input[type="text"] {
+    pointer-events: auto; font-family: 'Outfit', system-ui, sans-serif;
+    font-size: 18px; text-align: center; padding: 10px 14px; width: 210px; margin: 0 4px;
+  }
+  input#code-salon { width: 120px; letter-spacing: 6px; text-transform: uppercase; }
+  .code-salon { font-size: 38px; letter-spacing: 8px; margin: 2px 0 6px; }
+  .liste-attente { font-size: 17px; margin: 10px 0; line-height: 1.6; }
+  .qr { display: block; margin: 10px auto 4px; width: 168px; height: 168px; }
+  @media (max-width: 760px), (pointer: coarse) { .qr { width: 132px; height: 132px; } }
+
+  /* --- Règles --- */
+  #btn-regles { position: absolute; top: 18px; right: 18px; pointer-events: auto; font-size: 15px; padding: 8px 16px; cursor: pointer; }
+  #modale-regles {
+    position: fixed; inset: 0; z-index: 50; display: flex; align-items: flex-start; justify-content: center;
+    padding: 20px; overflow-y: auto; pointer-events: auto;
+  }
+  #modale-regles.cache { display: none; }
+  .modale { padding: 22px; max-width: 490px; width: 100%; margin: auto; line-height: 1.55; }
+  .modale h2 { font-size: 22px; margin: 0 0 12px; text-align: center; }
+  .modale h3 { font-size: 17px; margin: 16px 0 6px; }
+  .modale p { margin: 0 0 10px; font-size: 15px; }
+  .modale ul { margin: 0 0 10px 18px; font-size: 15px; padding: 0; }
+  .modale li { margin-bottom: 5px; }
+  .modale table { width: 100%; border-collapse: collapse; margin: 8px 0; font-size: 14px; }
+  .modale td { padding: 5px 7px; text-align: left; border-bottom: 1px solid var(--bord); vertical-align: top; }
+  .modale td:first-child { white-space: nowrap; color: var(--texte); }
+  .modale .accent { color: var(--accent); font-weight: 700; }
+
+  .cache { display: none !important; }
+  .note { font-size: 12px; margin-top: 10px; }
+  .alerte { font-size: 13px; color: #e0a05a; margin-top: 8px; }
+
+  /* ================= Téléphones ================= */
+  @media (max-width: 760px), (pointer: coarse) {
+    #joueurs { top: 88px; left: 8px; right: 8px; flex-direction: row; flex-wrap: wrap; gap: 4px; justify-content: center; }
+    .joueur { padding: 3px 9px; font-size: 13px; min-width: 0; gap: 5px; }
+    .joueur .info { font-size: 11px; }
+    #bandeau { top: 12px; left: 8px; transform: none; text-align: left; }
+    #overlay #bandeau { max-width: calc(100vw - 175px); }   /* la place de « Changer de jeu », même avec une police plus large */
+    #message { font-size: 17px; }
+    #rappel { font-size: 12px; }
+    #compteur { font-size: 11px; padding: 2px 9px; margin-top: 3px; white-space: nowrap; }
+    #btn-regles { top: 10px; right: 10px; font-size: 13px; padding: 6px 12px; }
+    #panneau {
+      bottom: 0; left: 0; right: 0; transform: none; width: 100%; max-width: none; min-width: 0; box-sizing: border-box;
+      padding: 10px 10px calc(10px + env(safe-area-inset-bottom, 0px)); max-height: 62vh;
+    }
+    #panneau h2 { font-size: 17px; margin-bottom: 6px; }
+    #panneau p { font-size: 14px; margin-bottom: 8px; }
+    button { font-size: 15px; padding: 9px 14px; }
+    button.gros { font-size: 19px; padding: 12px 24px; }
+    .rangee { gap: 7px; }
+    input[type="text"] { width: 160px; font-size: 16px; }
+    input#code-salon { width: 104px; }
+    .code-salon { font-size: 30px; letter-spacing: 6px; }
+    .modale { padding: 16px; }
+    .modale h2 { font-size: 19px; }
+    .modale p, .modale ul { font-size: 14px; }
+  }
+  @media (max-height: 460px) {
+    #joueurs { top: 80px; }
+    #panneau { max-height: 78vh; padding: 8px 10px; }
+  }
+  /* Téléphone couché : le panneau prend la droite, le bandeau se centre dans la place qui reste, les joueurs dessous. */
+  @media (max-height: 460px) and (orientation: landscape) { #bandeau { left: 28vw; } #joueurs { top: 112px; } .toile-fa.active, .encre-fa { max-width: calc((86vh - 180px) * 1.333); } }
+
+  /* Grande annonce pour toute la table (manche, fin du tour) */
+  .annonce-fa { position: fixed; left: calc(var(--zone-gauche, 0px) + 8px); right: calc(var(--zone-droite, 0px) + 8px); top: calc(var(--haut-libre, 14vh) + 6px); z-index: 60; text-align: center; pointer-events: none; }
+  .annonce-fa .gros { font: 900 clamp(30px, 10vmin, 78px)/1.05 'Outfit', system-ui, sans-serif; letter-spacing: 0.02em; color: var(--c);
+    text-shadow: 0 0 26px var(--c), 0 6px 22px rgba(0, 0, 0, 0.85); animation: fa-pop 0.45s cubic-bezier(.2, 1.6, .4, 1) both; }
+  .annonce-fa .petit { display: inline-block; margin-top: 12px; padding: 7px 16px; border-radius: 999px; background: rgba(0, 0, 0, 0.6);
+    border: 1px solid var(--c); color: #fff; font: 700 clamp(16px, 5vw, 22px)/1.25 'Outfit', system-ui, sans-serif; animation: fa-monte 0.4s 0.15s both; }
+  .annonce-fa.sort { animation: fa-sort 0.35s ease-in forwards; }
+  @keyframes fa-pop { from { opacity: 0; transform: scale(2.2) rotate(-6deg); } to { opacity: 1; transform: none; } }
+  @keyframes fa-monte { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+  @keyframes fa-sort { to { opacity: 0; transform: translateY(-16px) scale(0.92); } }
+  @media (prefers-reduced-motion: reduce) { .annonce-fa .gros, .annonce-fa .petit { animation: none; } }
+</style>
+<!-- Direction artistique commune ; le décor (la salle du musée) est dans da/themes/galerie.js. -->
+<link rel="stylesheet" href="da/bar-moderne.css">
+<link rel="stylesheet" href="da/affiche.css">
+<link rel="stylesheet" href="da/mise-en-page.css">
+</head>
+<body>
+
+<div id="overlay">
+  <button id="btn-regles">Règles &#9432;</button>
+  <div id="joueurs"></div>
+  <div id="bandeau">
+    <div id="message">Le Faussaire</div>
+    <div id="rappel"></div>
+    <div id="compteur"></div>
+  </div>
+  <div id="panneau"></div>
+</div>
+<div id="vignette"></div>
+
+<div id="modale-regles" class="cache">
+  <div class="modale">
+    <h2>Règles du Faussaire</h2>
+    <p>Toute la table peint <span class="accent">le même tableau</span>, un trait chacun. Tout le monde connaît le mot à dessiner, sauf un : le Faussaire, qui doit faire semblant.</p>
+
+    <h3>Le tableau</h3>
+    <ul>
+      <li>Ton téléphone te montre ton rôle, à toi seul : le mot, ou « Tu es le Faussaire ». Le thème, lui, est connu de tous.</li>
+      <li>Chacun son tour, un seul trait, sans lever le doigt, à sa couleur. L'encre est limitée. À 4 ou 5, chacun fait trois traits, au-delà deux.</li>
+      <li>Trop clair, tu donnes le mot au Faussaire. Trop vague, on te prend pour lui.</li>
+    </ul>
+
+    <h3>Le vote</h3>
+    <ul>
+      <li>Débattez à voix haute, puis votez en secret. Le Faussaire vote aussi.</li>
+      <li>Il est pris s'il a le plus de voix, <span class="accent">seul en tête</span>. Une égalité lui profite.</li>
+      <li>Pris, il a une dernière chance : trouver le mot parmi huit.</li>
+    </ul>
+
+    <h3>Les points</h3>
+    <table>
+      <tr><td>Bon vote</td><td>1 point si tu as voté pour le Faussaire.</td></tr>
+      <tr><td>Faussaire pris</td><td>1 point de plus pour chaque artiste, s'il ne trouve pas le mot.</td></tr>
+      <tr><td>Mot volé</td><td>2 points pour le Faussaire pris qui trouve le mot.</td></tr>
+      <tr><td>Pas trouvé</td><td>3 points pour le Faussaire qui s'en sort.</td></tr>
+    </table>
+
+    <h3>Les gorgées</h3>
+    <ul>
+      <li>Faussaire pris, et il ne trouve pas le mot : il boit 3 gorgées.</li>
+      <li>Mot volé : 1 gorgée pour chaque artiste.</li>
+      <li>Faussaire pas trouvé : 1 gorgée pour ceux qui ont accusé un autre, et il en distribue 2.</li>
+      <li>Rien dessiné à ton tour, ou pas voté : 1 gorgée.</li>
+      <li>À la fin, le dernier boit 2 gorgées.</li>
+    </ul>
+    <p>De 4 à 12 joueurs. Un retardataire regarde le tableau en cours et joue au suivant, avec les points du dernier.</p>
+    <div class="rangee"><button id="btn-son" class="sombre petit"></button></div>
+
+    <div id="bloc-qr-regles" class="cache">
+      <h3>Inviter quelqu'un</h3>
+      <p>Salon <span class="accent" id="qr-code-salon">----</span> : fais scanner ce code, le prénom suffira.</p>
+      <canvas id="qr-regles" class="qr"></canvas>
+      <div id="qr-note-regles" class="note"></div>
+      <div class="rangee" style="margin-top:8px;">
+        <button id="copier-lien-regles" class="sombre">Copier le lien</button>
+      </div>
+    </div>
+
+    <div class="rangee" style="margin-top:14px;">
+      <button id="fermer-regles">Fermer</button>
+      <button id="quitter-table" class="sombre cache">Quitter la table</button>
+      <button id="menu-jeux" class="sombre">🎲 Tous les jeux</button>
+    </div>
+    <p class="note" style="text-align:center;">À consommer avec modération.</p>
+  </div>
+</div>
+
+<script src="commun/soiree.js"></script>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.min.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+} }
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { lisser as lisserScene } from './da/bar-moderne.js';
+import { modeLeger, optionsRendu, reglerRendu, surveillerFluidite } from './da/qualite.js';
+import { eclairer, chope, prenom as dessinerPrenom } from './da/patte.js';
+import { EN_FETE, animerFetes, cadeaux, guirlande, sapin } from './da/fetes3d.js';
+import { suivreZoneLibre } from './da/cadrage.js';
+import { creerSalon } from './commun/salon.js';
+import { dosesDe, gorgees, reglesDoses } from './commun/doses.js';
+import { blocDistribution, texteDistribution } from './commun/distribuer.js';
+import { FOND, PAPIER, TOILE, ESTRADE, preparerAmbianceGalerie, creerDecorGalerie } from './da/themes/galerie.js';
+
+// Version légère (interrupteur de l'accueil) : même scène, moins de détails.
+const LEGER = modeLeger();
+
+const elModaleRegles = document.getElementById('modale-regles');
+document.getElementById('btn-regles').addEventListener('click', () => {
+  salon.majQR();
+  document.getElementById('quitter-table').classList.toggle('cache', !enPartie);
+  elModaleRegles.classList.remove('cache');
+});
+document.getElementById('fermer-regles').addEventListener('click', () => elModaleRegles.classList.add('cache'));
+document.getElementById('menu-jeux').addEventListener('click', () => { location.href = 'index.html'; });
+elModaleRegles.addEventListener('click', e => { if (e.target === elModaleRegles) elModaleRegles.classList.add('cache'); });
+document.getElementById('quitter-table').addEventListener('click', () => salon.quitter());
+
+// =====================================================================
+// CONSTANTES
+// =====================================================================
+// Chacun peint à sa couleur : toutes doivent se voir sur le papier clair de la toile.
+const COULEURS = [0x2f7fe0, 0xe2483a, 0x2fae5c, 0xa45ce0, 0xf0b81e, 0x18b3b8, 0xf47c20, 0xee5fa2, 0x9a6238, 0x9cc92c, 0x74879a, 0x2c2a3c];
+const TABLEAUX = [3, 4, 6];
+const THEMES = { animal: 'Animaux', bar: 'Au bar', manger: 'À manger', objet: 'Maison', lieu: 'Lieux', transport: 'Transports', personnage: 'Personnages', sport: 'Sport et loisirs', dehors: 'Nature' };
+const URGENT = 6;            // dernières secondes : le chrono rougit
+const TRAIT_MIN = 15, POINTS_MAX = 160, PAS_MIN = 5.8, EPAISSEUR = 5;      // faussaire_config.json, « dessin »
+const DIRECT = 220;          // ms entre deux envois du trait en cours
+
+// =====================================================================
+// SCÈNE / CAMÉRA / RENDU
+// =====================================================================
+const scene = new THREE.Scene();
+scene.fog = new THREE.FogExp2(FOND, 0.03);
+
+// Le chevalet et le public tiennent dans la zone libre de l'écran (da/cadrage.js).
+const POINTS = [[-1.95, 0, 1.0], [1.95, 0, 1.0], [-1.95, 1.2, 0], [1.95, 1.2, 0], [0, TOILE.y + TOILE.h / 2 + 0.2, TOILE.z]];
+const CAM_CIBLE = new THREE.Vector3(0, 1.15, -0.4);
+const CAM_POS = new THREE.Vector3(0, 3, 6);
+const camera = new THREE.PerspectiveCamera(46, window.innerWidth / window.innerHeight, 0.1, 40);
+const zone = suivreZoneLibre(cadrer, { hauteurMin: 0.2 });     // le tableau prend beaucoup de place dans le panneau
+function cadrer() {
+  const vHalf = THREE.MathUtils.degToRad(camera.fov) / 2;
+  const hHalf = Math.atan(Math.tan(vHalf) * camera.aspect);
+  const d = Math.max(2.35 / (Math.tan(hHalf) * zone.c.fracL), 2.05 / (Math.tan(vHalf) * zone.c.fracH), 4) * zone.c.zoom;
+  CAM_POS.copy(CAM_CIBLE).addScaledVector(zone.direction(0.16, 0.34), d);
+  scene.fog.density = Math.min(0.03, 0.25 / d);
+}
+cadrer();
+camera.position.copy(CAM_POS);
+camera.lookAt(CAM_CIBLE);
+
+const renderer = new THREE.WebGLRenderer(optionsRendu());
+renderer.setSize(window.innerWidth, window.innerHeight);
+reglerRendu(renderer);
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.2;
+document.body.appendChild(renderer.domElement);
+
+function redimensionner() {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  zone.recalculer();
+  cadrer();
+}
+window.addEventListener('resize', redimensionner);
+window.addEventListener('orientationchange', redimensionner);
+
+preparerAmbianceGalerie(renderer, scene, { leger: LEGER });
+eclairer(scene, { echelle: 2, chaud: 0xffe6c4, ambiance: 0x8c9ce6, rebond: 0x7a4a3a, force: 0.8, fond: 1.1, leger: LEGER });
+const decor = creerDecorGalerie(scene, { leger: LEGER });
+
+// Pendant les fêtes : guirlande sur le mur, sapin et cadeaux au fond de la salle.
+if (EN_FETE) {
+  const feston = Array.from({ length: 41 }, (_, k) => new THREE.Vector3(-3.2 + k / 40 * 6.4, 3.05 - 0.22 * Math.abs(Math.sin(k / 10 * Math.PI)), -2.8));
+  scene.add(guirlande(feston, { epaisseur: 0.05, ecart: 0.3, leger: LEGER }));
+  const arbre = sapin({ leger: LEGER }); arbre.position.set(-1.75, 0, -2.45); arbre.scale.multiplyScalar(0.85); scene.add(arbre);
+  const paquets = cadeaux(); paquets.position.set(1.75, 0, -2.3); scene.add(paquets);
+}
+
+// =====================================================================
+// LES JOUEURS : sa pinte chacun, en public devant le chevalet. Celui qui
+// dessine monte sur l'estrade, à côté de la toile ; à la révélation, c'est
+// le Faussaire.
+// =====================================================================
+const VEDETTE = { x: 1.12, z: 0.12 };       // devant la toile, sans la cacher
+const pions = [];       // { groupe, corps, cible, taille, saut }
+const etiquette = (() => {
+  const c = document.createElement('canvas'); c.width = 512; c.height = 128;
+  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false, fog: false, toneMapped: false }));
+  s.renderOrder = 10; s.scale.set(1.3, 0.325, 1); s.visible = false;
+  s.position.set(VEDETTE.x, ESTRADE.y + 1.05, VEDETTE.z);
+  scene.add(s);
+  return s;
+})();
+function ecrireEtiquette(texte, couleur) {
+  const cle = texte + couleur;
+  if (etiquette.userData.cle === cle) return;
+  etiquette.userData.cle = cle;
+  dessinerPrenom(etiquette.material.map.image.getContext('2d'), texte, { couleur });
+  etiquette.material.map.needsUpdate = true;
+}
+function creerPions(n) {
+  while (pions.length > n) scene.remove(pions.pop().groupe);
+  while (pions.length < n) {
+    const groupe = new THREE.Group(), corps = chope(COULEURS[pions.length % COULEURS.length]);
+    groupe.add(corps);
+    lisserScene(groupe);
+    groupe.position.set(0, 0, 1);
+    scene.add(groupe);
+    pions.push({ groupe, corps, cible: groupe.position.clone(), taille: 1, saut: 0 });
+  }
+}
+// Le public, de part et d'autre : le milieu reste libre pour voir la toile.
+function placerPions(n, vedette = null, partis = []) {
+  creerPions(n);
+  const public_ = Array.from({ length: n }, (_, i) => i).filter(i => i !== vedette);
+  [0, 1].forEach((cote) => {
+    public_.filter((_, k) => k % 2 === cote).forEach((i, k) => {
+      const rang = k % 2, colonne = Math.floor(k / 2), x = 1.8 - colonne * 0.56 - rang * 0.28;
+      pions[i].cible.set(cote ? x : -x, 0, 0.98 + rang * 0.45);
+      pions[i].taille = (n > 8 ? 0.95 : 1.1) * (partis[i] ? 0.8 : 1);
+    });
+  });
+  if (vedette !== null && pions[vedette]) { pions[vedette].cible.set(VEDETTE.x, ESTRADE.y, VEDETTE.z); pions[vedette].taille = 1.6; }
+}
+let vedette = null;
+function mettreEnVedette(etat, i, masque) {
+  vedette = i;
+  placerPions(etat.joueurs.length, i, etat.partis);
+  etiquette.visible = i !== null;
+  if (i !== null) ecrireEtiquette((masque || '') + etat.joueurs[i], couleurCss(i));
+}
+
+// =====================================================================
+// LE TABLEAU : traits en coordonnées du cadre (400 x 300), encodés comme au
+// Gribouillophone, deux caractères par coordonnée.
+// =====================================================================
+const B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
+const VAL = Object.fromEntries([...B64].map((c, i) => [c, i]));
+const enc = (v) => B64[v >> 6] + B64[v & 63];
+const encoder = (points) => points.map(([x, y]) => enc(x) + enc(y)).join('');
+function decoder(p) {
+  const points = [];
+  for (let k = 0; k + 3 < p.length; k += 4) points.push([VAL[p[k]] * 64 + VAL[p[k + 1]], VAL[p[k + 2]] * 64 + VAL[p[k + 3]]]);
+  return points;
+}
+function tracer(ctx, points, couleur, alpha) {
+  if (!points.length) return;
+  ctx.globalAlpha = alpha;
+  ctx.lineCap = ctx.lineJoin = 'round';
+  ctx.strokeStyle = ctx.fillStyle = couleur;
+  ctx.lineWidth = EPAISSEUR;
+  ctx.beginPath();
+  if (points.length === 1) { ctx.arc(points[0][0], points[0][1], EPAISSEUR / 2, 0, Math.PI * 2); ctx.fill(); ctx.globalAlpha = 1; return; }
+  ctx.moveTo(points[0][0], points[0][1]);
+  for (let i = 1; i < points.length - 1; i++) ctx.quadraticCurveTo(points[i][0], points[i][1], (points[i][0] + points[i + 1][0]) / 2, (points[i][1] + points[i + 1][1]) / 2);
+  const der = points[points.length - 1];
+  ctx.lineTo(der[0], der[1]); ctx.stroke();
+  ctx.globalAlpha = 1;
+}
+// Avant la partie, la toile montre un chef-d'œuvre : une pinte, un trait par couleur.
+const ACCUEIL = [
+  [0, [[140, 90], [148, 170], [156, 250], [200, 256], [244, 250], [252, 170], [260, 90]]],
+  [1, [[262, 120], [300, 118], [314, 160], [298, 204], [254, 206]]],
+  [4, [[152, 130], [180, 138], [200, 128], [222, 138], [250, 128]]],
+  [2, [[132, 88], [128, 62], [156, 48], [176, 60], [196, 38], [222, 56], [246, 44], [272, 62], [264, 90]]],
+  [3, [[178, 160], [180, 200], [184, 236]]],
+  [6, [[60, 262], [140, 270], [260, 272], [345, 260]]],
+];
+// Tous les traits : ceux qui sont posés, puis celui qui se fait. seul : le joueur dont les traits ressortent.
+function tracerTout(ctx, seul = null) {
+  const etat = etatCourant;
+  if (!etat) { ACCUEIL.forEach(([c, points]) => tracer(ctx, points, couleurCss(c), 1)); return; }
+  etat.traits.forEach(t => tracer(ctx, decoder(t.p), couleurCss(t.j), seul === null || seul === t.j ? 1 : 0.13));
+  const mien = trace && trace.cle === etat.cle && etat.phase === 'dessin' ? trace.points : null;
+  if (mien) tracer(ctx, mien, couleurCss(MOI), 1);
+  else if (enDirect && enDirect.cle === etat.cle && etat.phase === 'dessin') tracer(ctx, decoder(enDirect.p), couleurCss(enDirect.j), 1);
+}
+// Repeint la toile du panneau et celle du chevalet.
+function peindre() {
+  document.querySelectorAll('.toile-fa canvas').forEach((c) => {
+    const l = Math.round((c.clientWidth || 300) * Math.min(window.devicePixelRatio || 1, 2.5));
+    if (c.width !== l) { c.width = l; c.height = Math.round(l * 0.75); }
+    const ctx = c.getContext('2d'), k = c.width / 400;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.fillStyle = PAPIER; ctx.fillRect(0, 0, c.width, c.height);
+    ctx.setTransform(k, 0, 0, k, 0, 0);
+    tracerTout(ctx, suspect);
+  });
+  decor.peindre(ctx => tracerTout(ctx));
+}
+window.addEventListener('resize', () => requestAnimationFrame(peindre));
+
+// =====================================================================
+// SON, VIBREUR, ÉCRAN ALLUMÉ
+// =====================================================================
+let son = null, sonActif = true;
+try { sonActif = localStorage.getItem('faussaire.son') !== '0'; } catch (e) { /* tant pis */ }
+// Un navigateur ne laisse sortir un son qu'après un premier appui sur la page.
+document.addEventListener('pointerdown', () => {
+  try {
+    if (!son) son = new (window.AudioContext || window.webkitAudioContext)();
+    if (son.state !== 'running') son.resume().catch(() => {});
+  } catch (e) { /* pas de son */ }
+});
+function note(frequence, duree, quand = 0, volume = 0.18, forme = 'sine') {
+  if (!sonActif || !son || son.state !== 'running') return;
+  const o = son.createOscillator(), g = son.createGain(), t = son.currentTime + quand;
+  o.type = forme; o.frequency.value = frequence;
+  g.gain.setValueAtTime(volume, t); g.gain.exponentialRampToValueAtTime(0.001, t + duree);
+  o.connect(g).connect(son.destination);
+  o.start(t); o.stop(t + duree);
+}
+const sonTrait = () => note(520, 0.09, 0, 0.1, 'triangle');
+const sonPiege = () => { note(330, 0.12, 0, 0.14, 'triangle'); note(220, 0.25, 0.1, 0.16, 'triangle'); };
+const sonVrai = () => { note(660, 0.12); note(880, 0.12, 0.1); note(1320, 0.35, 0.2); };
+const sonAppel = () => { note(660, 0.1); note(990, 0.2, 0.09); };
+function vibrer(motif) { try { if (navigator.vibrate) navigator.vibrate(motif); } catch (e) { /* pas de vibreur */ } }
+const btnSon = document.getElementById('btn-son');
+function majBoutonSon() { btnSon.textContent = sonActif ? '🔔 Sons : oui' : '🔕 Sons : non'; }
+btnSon.addEventListener('click', () => {
+  sonActif = !sonActif;
+  try { localStorage.setItem('faussaire.son', sonActif ? '1' : '0'); } catch (e) { /* tant pis */ }
+  majBoutonSon();
+  if (sonActif) sonAppel();
+});
+majBoutonSon();
+
+// Grande annonce HTML, la même pour tous.
+let annonce = null, minuteurAnnonce = null;
+function annoncer(gros, petit, couleur, duree) {
+  if (annonce) annonce.remove();
+  clearTimeout(minuteurAnnonce);
+  const a = annonce = document.createElement('div');
+  a.className = 'annonce-fa';
+  a.style.setProperty('--c', couleur);
+  a.appendChild(element('div', 'gros', gros));
+  if (petit) a.appendChild(element('div', 'petit', petit));
+  document.body.appendChild(a);
+  minuteurAnnonce = setTimeout(() => { a.classList.add('sort'); setTimeout(() => a.remove(), 350); }, duree * 1000);
+}
+
+// =====================================================================
+// CLIENT : messages du serveur
+// =====================================================================
+let MOI = 0;
+const elMessage = document.getElementById('message');
+const elRappel = document.getElementById('rappel');
+const elCompteur = document.getElementById('compteur');
+const elPanneau = document.getElementById('panneau');
+const elJoueurs = document.getElementById('joueurs');
+
+let etatCourant = null;
+let moi = null;               // ma partie secrète : rôle, mot, vote, indice
+let echeanceLocale = null;
+let clePanneau = '';
+let reglage = { manches: 4, themes: [] };      // aucun thème choisi : tous
+let choixDon = [];
+let trace = null;             // mon trait : { cle, points, longueur, fini }
+let enDirect = null;          // le trait que fait un autre : { cle, j, p }
+let suspect = null;           // au vote : celui que je regarde, ses traits ressortent
+let carteOuverte = false, minuteurCarte = null, carteVue = 0;      // mon rôle est affiché ; tableau où je l'ai déjà lu
+
+function element(balise, classe, texte) {
+  const e = document.createElement(balise);
+  if (classe) e.className = classe;
+  if (texte !== undefined) e.textContent = texte;
+  return e;
+}
+const pluriel = (n, mot) => n + ' ' + mot + (n > 1 ? 's' : '');
+const couleurCss = (i) => '#' + COULEURS[i % COULEURS.length].toString(16).padStart(6, '0');
+const assis = (etat) => MOI < etat.joueurs.length;
+
+function clientRecevoir(msg) {
+  switch (msg.type) {
+    case 'ton_index':
+      MOI = msg.index;
+      salon.garderPlace(msg);
+      if (!enPartie) salon.panneauAttente();
+      break;
+    case 'joueur_rejoint':
+      salon.joueurs = msg.joueurs;
+      if (enPartie) elRappel.textContent = msg.nom + (msg.retour ? ' est revenu.' : ' rejoint la partie.');
+      else salon.panneauAttente();
+      break;
+    case 'joueur_parti':
+      salon.joueurs = msg.joueurs;
+      if (enPartie) elRappel.textContent = msg.nom + ' a quitté la table.';
+      else salon.panneauAttente();
+      break;
+    case 'fa_demarree':
+      enPartie = true;
+      etatCourant = moi = trace = enDirect = suspect = null;
+      clePanneau = '';
+      carteVue = 0;
+      fermerCarte();
+      break;
+    case 'fa_moi':
+      MOI = msg.index;
+      if (msg.indice && !(moi && moi.manche === msg.manche && moi.indice)) sonAppel();
+      moi = msg;
+      if (etatCourant) rafraichirPanneau();
+      break;
+    case 'fa_direct':
+      // Le trait d'un autre, pendant qu'il le fait. Un trait déjà fini n'est plus à montrer.
+      if (!etatCourant || msg.cle !== etatCourant.cle || etatCourant.phase !== 'dessin') break;
+      Object.entries(msg.j || {}).forEach(([j, x]) => { if (+j === etatCourant.main && +j !== MOI && x.o) enDirect = { cle: msg.cle, j: +j, p: x.o.p || '' }; });
+      peindre();
+      break;
+    case 'fa_etat':
+      appliquerEtat(msg);
+      break;
+    case 'erreur':
+      elRappel.textContent = msg.message;
+      if (enPartie && etatCourant) rafraichirPanneau(true);
+      break;
+  }
+}
+
+// Ma partie secrète, si elle parle bien du tableau affiché.
+const mienne = (etat) => (moi && moi.manche === etat.manche && assis(etat) ? moi : null);
+const aMoi = (etat) => etat.phase === 'dessin' && etat.main === MOI && assis(etat);
+
+const TAMPONS = { pris: ['DÉMASQUÉ', '#c8322a'], vole: ['VOLÉ !', '#6a3fb0'], echappe: ['VENDU !', '#1f7a45'] };
+
+function appliquerEtat(etat) {
+  const avant = etatCourant;
+  enPartie = true;
+  etatCourant = etat;
+  reglesDoses('faussaire', etat);
+  // Rejouer reprend les réglages de la partie finie, même sur une page rechargée.
+  if (!avant && TABLEAUX.includes(etat.nb_manches)) reglage.manches = etat.nb_manches;
+  echeanceLocale = etat.delai === null || etat.delai === undefined ? null : Date.now() + etat.delai * 1000;
+
+  const nouvellePhase = !avant || avant.phase !== etat.phase || avant.manche !== etat.manche;
+  const nouveauTrait = !avant || avant.cle !== etat.cle || avant.phase !== etat.phase;
+  if (nouveauTrait) {
+    trace = null;
+    enDirect = etat.brouillon ? { cle: etat.cle, j: etat.brouillon.j, p: etat.brouillon.p } : null;
+    // Ma page rechargée au milieu de mon trait : je le retrouve, prêt à valider.
+    if (aMoi(etat) && enDirect) { const points = decoder(enDirect.p); trace = { cle: etat.cle, points, longueur: longueurDe(points), fini: true }; enDirect = null; }
+    if (avant && aMoi(etat)) { sonAppel(); vibrer([90, 60, 90]); }
+    else if (avant && etat.phase === 'dessin' && avant.phase === 'dessin') sonTrait();
+  }
+  if (nouvellePhase) {
+    suspect = null;
+    fermerCarte();
+    if (etat.phase === 'annonce') { decor.nettoyer(); choixDon = []; if (avant) annoncer('Tableau ' + etat.manche, etat.manche === etat.nb_manches ? 'Le dernier !' : 'sur ' + etat.nb_manches, '#ffcf24', 1.6); }
+    if (avant && etat.phase === 'vote') { sonAppel(); vibrer(100); }
+    if (avant && etat.phase === 'devine') { sonPiege(); vibrer(200); annoncer(etat.faussaire === MOI && assis(etat) ? 'Démasqué !' : etat.joueurs[etat.faussaire] + ' est le Faussaire', 'Peut encore voler le tableau', '#ff5232', 2.4); }
+    if (etat.phase === 'revelation') {
+      const r = etat.resultat;
+      decor.tamponner(...TAMPONS[r.issue]);
+      if (avant) {
+        if (r.issue === 'pris') sonVrai(); else sonPiege();
+        vibrer(r.boit[MOI] && assis(etat) ? 250 : 80);
+        annoncer({ pris: 'Tableau sauvé !', vole: 'Tableau volé !', echappe: 'C’était ' + (r.faussaire === MOI && assis(etat) ? 'toi !' : etat.joueurs[r.faussaire] + ' !') }[r.issue], 'Le mot : ' + r.mot, { pris: '#ffcf24', vole: '#c9a4ff', echappe: '#7fe0a4' }[r.issue], 2.4);
+      }
+    }
+    if (etat.phase === 'fin') pions.forEach((p, i) => { if (etat.final.gagnants.includes(i)) p.saut = 1; });
+  }
+  if (nouveauTrait || nouvellePhase || avant.joueurs.length !== etat.joueurs.length || avant.partis.join() !== etat.partis.join()) {
+    if (etat.phase === 'dessin') mettreEnVedette(etat, etat.main, '🖌️ ');
+    else if (etat.phase === 'devine' || etat.phase === 'revelation') mettreEnVedette(etat, etat.faussaire, '🎭 ');
+    else if (etat.phase === 'fin') mettreEnVedette(etat, etat.final.gagnants[0], '🏆 ');
+    else mettreEnVedette(etat, null);
+  }
+  // Une pinte saute quand son joueur a posé son trait ou voté.
+  if (avant && !nouvellePhase) {
+    if (etat.phase === 'dessin' && avant.main !== etat.main && pions[avant.main]) pions[avant.main].saut = 1;
+    if (etat.phase === 'vote') etat.fait.forEach((f, i) => { if (f && !avant.fait[i] && pions[i]) pions[i].saut = 1; });
+  }
+  majBandeau(etat);
+  majScores(etat);
+  rafraichirPanneau(nouvellePhase);
+  majChrono();
+  peindre();
+}
+
+// =====================================================================
+// MON TRAIT : un seul, du doigt posé au doigt levé, tant qu'il y a de l'encre.
+// =====================================================================
+const ecart = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+const longueurDe = (points) => points.reduce((s, p, k) => s + (k ? ecart(points[k - 1], p) : 0), 0);
+let dernierDirect = 0, minuteurDirect = null;
+function direDirect(maintenant) {
+  clearTimeout(minuteurDirect);
+  const partir = () => { if (trace && etatCourant && trace.cle === etatCourant.cle) { dernierDirect = Date.now(); salon.envoyer({ type: 'fa_direct', cle: trace.cle, p: encoder(trace.points) }); } };
+  const attente = DIRECT - (Date.now() - dernierDirect);
+  if (maintenant || attente <= 0) partir(); else minuteurDirect = setTimeout(partir, attente);
+}
+function majEncre() {
+  const j = document.querySelector('.encre-fa i');
+  if (j && etatCourant) j.style.width = Math.max(0, 100 - (trace ? trace.longueur / etatCourant.encre * 100 : 0)) + '%';
+}
+function brancherDessin(canvas) {
+  let doigt = null;
+  const point = (ev) => {
+    const b = canvas.getBoundingClientRect(), borne = (v, m) => Math.max(0, Math.min(m, Math.round(v)));
+    return [borne((ev.clientX - b.left) / b.width * 400, 400), borne((ev.clientY - b.top) / b.height * 300, 300)];
+  };
+  canvas.addEventListener('pointerdown', (ev) => {
+    if (!etatCourant || !aMoi(etatCourant) || doigt !== null || trace) return;      // un deuxième doigt, ou un trait déjà fait
+    ev.preventDefault();
+    doigt = ev.pointerId;
+    try { canvas.setPointerCapture(doigt); } catch (e) { /* le doigt est déjà levé */ }
+    trace = { cle: etatCourant.cle, points: [point(ev)], longueur: 0, fini: false };
+    const c = elPanneau.querySelector('.consigne'); if (c) c.remove();
+    peindre();
+  });
+  canvas.addEventListener('pointermove', (ev) => {
+    if (ev.pointerId !== doigt || !trace || trace.fini) return;
+    ev.preventDefault();
+    const evs = ev.getCoalescedEvents ? ev.getCoalescedEvents() : [];
+    for (const e of evs.length ? evs : [ev]) {
+      const p = point(e), pas = ecart(trace.points[trace.points.length - 1], p);
+      if (pas < PAS_MIN) continue;
+      if (trace.longueur + pas > etatCourant.encre || trace.points.length >= POINTS_MAX) { terminer(); return; }     // plus d'encre
+      trace.points.push(p); trace.longueur += pas;
+    }
+    peindre(); majEncre(); direDirect();
+  });
+  const terminer = () => {
+    doigt = null;
+    if (!trace || trace.fini) return;
+    if (trace.longueur < TRAIT_MIN) { trace = null; elRappel.textContent = 'Trop court : fais un vrai trait, sans lever le doigt.'; peindre(); majEncre(); return; }
+    trace.fini = true;
+    majBandeau(etatCourant);
+    direDirect(true);
+    peindre();
+    rafraichirPanneau();
+  };
+  const lever = (ev) => { if (ev.pointerId === doigt) terminer(); };
+  canvas.addEventListener('pointerup', lever);
+  canvas.addEventListener('pointercancel', lever);
+}
+
+// =====================================================================
+// BANDEAU, SCORES, CHRONO
+// =====================================================================
+function majBandeau(etat) {
+  elMessage.textContent = etat.phase === 'fin' ? 'Fin de la partie' : 'Tableau ' + etat.manche + ' sur ' + etat.nb_manches;
+  elRappel.textContent = aMoi(etat) ? 'À toi de dessiner !' : etat.message || '';
+}
+function majScores(etat) {
+  elJoueurs.textContent = '';
+  // Pendant le dessin, dans l'ordre de passage : chacun voit quand vient son tour.
+  const suite = etat.phase === 'dessin' ? [...etat.ordre, ...etat.joueurs.map((_, i) => i).filter(i => !etat.ordre.includes(i))] : etat.joueurs.map((_, i) => i);
+  // À plus de huit, les points attendent la révélation : la liste cacherait le tableau.
+  const serre = etat.joueurs.length > 8 && ['annonce', 'dessin', 'vote'].includes(etat.phase);
+  suite.forEach((i) => {
+    const nom = etat.joueurs[i], attendu = ['annonce', 'dessin', 'vote', 'devine'].includes(etat.phase);
+    const d = element('div', 'joueur' + (attendu && !etat.fait[i] && !etat.partis[i] ? ' actif' : '') + (etat.partis[i] ? ' absent' : ''));
+    const p = element('span', 'pastille');
+    p.style.background = couleurCss(i);
+    d.append(p, element('span', 'nom', nom + (i === MOI ? ' (toi)' : '')),
+      element('span', 'info', ((etat.phase === 'annonce' || etat.phase === 'vote') && etat.fait[i] && etat.ordre.includes(i) ? '✓ ' : '') + (serre ? '' : pluriel(etat.points[i], 'pt'))));
+    elJoueurs.appendChild(d);
+  });
+}
+function majChrono() {
+  const etat = etatCourant;
+  if (!etat || !enPartie || etat.phase === 'fin' || !echeanceLocale) { elCompteur.textContent = ''; return; }
+  const s = Math.max(0, Math.ceil((echeanceLocale - Date.now()) / 1000));
+  elCompteur.textContent = '';
+  const c = element('span', 'chrono' + (s <= URGENT && etat.phase !== 'revelation' ? ' urgent' : ''), '⏱ ' + s + ' s');
+  elCompteur.appendChild(c);
+}
+setInterval(majChrono, 200);
+
+// =====================================================================
+// PANNEAUX
+// =====================================================================
+function cacherPanneau() { elPanneau.className = 'cache'; elPanneau.innerHTML = ''; clePanneau = ''; }
+function bouton(texte, classe, onClick) {
+  const b = element('button', classe || '', texte);
+  b.addEventListener('click', onClick);
+  return b;
+}
+function boutonMenuJeux() { return bouton('🎲 Tous les jeux', 'sombre', () => { location.href = 'index.html'; }); }
+function ouvrirPanneau(titre) {
+  elPanneau.className = '';
+  elPanneau.innerHTML = '';
+  if (titre) elPanneau.appendChild(element('h2', '', titre));
+  return elPanneau;
+}
+function aide(texte) { return element('p', 'aide', texte); }
+function rangee(...boutons) { const r = element('div', 'rangee'); r.append(...boutons); return r; }
+// Gèle le panneau le temps que l'état suivant arrive ; rendu après 3 s si le message s'est perdu.
+function agir(msg) {
+  elPanneau.querySelectorAll('button').forEach(b => { b.disabled = true; });
+  salon.envoyer(msg);
+  const cle = clePanneau;
+  setTimeout(() => { if (cle === clePanneau) rafraichirPanneau(true); }, 3000);
+}
+
+// Reconstruit seulement quand il change de forme : la toile où l'on dessine
+// ne disparaît pas sous le doigt.
+function rafraichirPanneau(forcer) {
+  if (!enPartie || !etatCourant) return;
+  const etat = etatCourant, m = mienne(etat), d = etat.resultat && etat.resultat.distribution;
+  if (trace && !trace.fini && aMoi(etat)) return;
+  const cle = [etat.phase, etat.manche, MOI, m ? [m.role, m.mot, m.vote, JSON.stringify(m.indice)].join('/') : '', carteOuverte, carteVue,
+    etat.phase === 'dessin' ? etat.cle + '/' + !!(trace && trace.fini) : '', etat.phase === 'vote' ? suspect + '/' + JSON.stringify(etat.scrutin) : '',
+    etat.phase === 'revelation' || etat.phase === 'annonce' ? [etat.fait[MOI], d && d.pour].join('/') : '',
+    etat.phase === 'fin' ? joueursProchainePartie(etat) + '/' + JSON.stringify(reglage) : '', etat.joueurs.length].join('|');
+  if (!forcer && cle === clePanneau) { majLeger(etat); return; }
+  const memePhase = clePanneau.startsWith(etat.phase + '|' + etat.manche + '|');
+  clePanneau = cle;
+  const defile = elPanneau.scrollTop;
+  ({ annonce: panneauAnnonce, dessin: panneauDessin, vote: panneauVote, devine: panneauDevine, revelation: panneauRevelation, fin: panneauFin })[etat.phase](etat, m);
+  elPanneau.scrollTop = memePhase ? defile : 0;
+  majLeger(etat);
+  peindre();
+}
+function majLeger(etat) {
+  const c = elPanneau.querySelector('.compte');
+  if (!c) return;
+  const pr = etat.joueurs.map((_, i) => i).filter(i => !etat.partis[i] && (etat.phase === 'revelation' || etat.ordre.includes(i))), n = pr.filter(i => etat.fait[i]).length;
+  c.textContent = n + ' / ' + pr.length + ({ annonce: ' ont vu leur rôle', vote: ' ont voté', revelation: ' prêts pour la suite' })[etat.phase];
+}
+
+const nomDe = (etat, i) => (i === MOI && assis(etat) ? 'toi' : etat.joueurs[i]);
+const noms = (etat, liste) => liste.map(i => nomDe(etat, i)).join(', ');
+function toile(classe) {
+  const d = element('div', 'toile-fa' + (classe ? ' ' + classe : ''));
+  d.appendChild(document.createElement('canvas'));
+  return d;
+}
+
+// --- Mon rôle : caché, il ne s'affiche que quelques secondes quand on le touche ---
+function fermerCarte() { clearTimeout(minuteurCarte); carteOuverte = false; }
+function ouvrirCarte(duree) {
+  clearTimeout(minuteurCarte);
+  carteOuverte = !carteOuverte;
+  if (carteOuverte) { carteVue = etatCourant.manche; minuteurCarte = setTimeout(() => { carteOuverte = false; rafraichirPanneau(); }, duree); }
+  rafraichirPanneau();
+}
+const monMot = (m) => (m.role === 'faussaire' ? 'Tu es le Faussaire' : m.mot);
+function ligneMot(etat, m) {
+  const d = element('div', 'etape-fa');
+  const t = element('span', '', '');
+  t.append('Thème : ', element('b', '', etat.theme));
+  d.appendChild(t);
+  if (m && m.role !== 'spectateur') {
+    const b = bouton(carteOuverte ? monMot(m) : '👁 Mon mot', 'sombre petit mot-fa', () => ouvrirCarte(3000));
+    b.setAttribute('aria-label', 'Voir mon mot');
+    d.appendChild(b);
+  }
+  return d;
+}
+function ligneIndice(etat, m) {
+  if (!m || !m.indice) return null;
+  return element('div', 'indice-fa', '🔍 ' + (m.indice.lettre ? 'Le mot commence par « ' + m.indice.lettre + ' ».' : etat.joueurs[m.indice.innocent] + ' n’est pas le Faussaire.'));
+}
+const spectateur = (etat, m) => !assis(etat) || (m && m.role === 'spectateur') || !etat.ordre.includes(MOI);
+
+// --- Découvrir son rôle ---
+function panneauAnnonce(etat, m) {
+  const p = ouvrirPanneau('');
+  const d = element('div', 'etape-fa'); d.append('Thème, connu de tous : ', element('b', '', etat.theme)); p.appendChild(d);
+  if (spectateur(etat, m)) { p.append(aide(assis(etat) ? 'Tu joues dès le prochain tableau. Garde ce que tu vois pour toi !' : 'Tu regardes la partie.'), element('div', 'compte')); return; }
+  if (!m) return;
+  const carte = bouton('', 'role-fa', () => ouvrirCarte(6000));
+  if (carteOuverte) carte.append(m.role === 'faussaire' ? 'Tu es le Faussaire' : 'À dessiner : ' + m.mot,
+    element('small', '', m.role === 'faussaire' ? 'Tu ne connais que le thème. Fais semblant, et devine le mot.' : 'Montre que tu sais, sans donner le mot au Faussaire.'));
+  else carte.append('Touche pour voir ton rôle', element('small', '', 'Cache ton écran : il est pour toi seul.'));
+  p.appendChild(carte);
+  const pret = bouton(etat.fait[MOI] ? 'En attente des autres…' : 'J’ai vu, je suis prêt', '', () => agir({ type: 'fa_suivant', phase: 'annonce' }));
+  pret.disabled = etat.fait[MOI] || carteVue !== etat.manche;
+  p.append(rangee(pret), element('div', 'compte'));
+}
+
+// --- Dessiner, chacun son tour ---
+function panneauDessin(etat, m) {
+  const p = ouvrirPanneau(''), actif = aMoi(etat);
+  p.appendChild(ligneMot(etat, m));
+  const i = ligneIndice(etat, m); if (i) p.appendChild(i);
+  const t = toile(actif ? 'active' : '');
+  p.appendChild(t);
+  if (actif) {
+    const jauge = element('div', 'encre-fa'); jauge.appendChild(element('i')); p.appendChild(jauge);
+    if (!trace) {
+      if (!etat.traits.length) t.appendChild(element('div', 'consigne', 'Un seul trait, sans lever le doigt'));
+      p.appendChild(aide('À toi ! Un seul trait, sans lever le doigt.'));
+    } else {
+      const r = rangee(
+        bouton('Recommencer', 'sombre', () => { trace = null; salon.envoyer({ type: 'fa_direct', cle: etat.cle, p: '' }); rafraichirPanneau(true); }),
+        bouton('Valider', '', () => agir({ type: 'fa_trait', cle: trace.cle, p: encoder(trace.points) })));
+      r.classList.add('deux', 'collee');
+      p.appendChild(r);
+    }
+    brancherDessin(t.firstChild);
+    majEncre();
+    return;
+  }
+  const n = etat.ordre.length, rang = etat.ordre.indexOf(MOI), k = etat.nb_tours * n;
+  const passage = (etat.tour - 1) * n + etat.ordre.indexOf(etat.main);
+  let attente = null;
+  for (let q = passage + 1; q < k; q++) if (q % n === rang) { attente = q - passage; break; }
+  p.appendChild(aide((etat.partis[etat.main] ? etat.joueurs[etat.main] + ' n’est plus là, on passe.' : etat.joueurs[etat.main] + ' dessine.') + ' Tour ' + etat.tour + ' sur ' + etat.nb_tours + '. '
+    + (spectateur(etat, m) ? 'Tu joues dès le prochain tableau.' : attente === null ? 'Tu as fait tous tes traits.' : attente === 1 ? 'C’est bientôt à toi !' : 'À toi dans ' + attente + ' traits.')));
+}
+
+// --- Débattre et voter ---
+function panneauVote(etat, m) {
+  const p = ouvrirPanneau(''), regarde = spectateur(etat, m), vote = m ? m.vote : null;
+  p.appendChild(ligneMot(etat, m));
+  const i = ligneIndice(etat, m); if (i) p.appendChild(i);
+  p.appendChild(toile('petite'));
+  p.appendChild(aide(suspect !== null ? 'Les traits de ' + nomDe(etat, suspect) + '.' : 'Touche un prénom pour voir ses traits.'));
+  const g = element('div', 'suspects');
+  etat.ordre.slice().sort((a, b) => a - b).forEach((j) => {
+    const b = bouton('', 'sombre suspect' + (suspect === j ? ' choisi' : ''), () => { suspect = suspect === j ? null : j; rafraichirPanneau(); });
+    const c = element('span', 'pastille'); c.style.background = couleurCss(j);
+    b.append(c, element('span', 'nom', (j === MOI && assis(etat) ? 'Toi' : etat.joueurs[j]) + (vote === j ? ' ✓' : '')));
+    g.appendChild(b);
+  });
+  p.appendChild(g);
+  if (!regarde) {
+    const r = element('div', 'rangee collee'), possible = suspect !== null && suspect !== MOI;
+    const v = bouton(possible ? (vote === suspect ? 'Ton vote : ' + etat.joueurs[suspect] : 'Voter pour ' + etat.joueurs[suspect]) : vote !== null ? 'Ton vote : ' + etat.joueurs[vote] : 'Voter', '', () => agir({ type: 'fa_voter', manche: etat.manche, cible: suspect }));
+    v.disabled = !possible || vote === suspect;
+    r.appendChild(v);
+    if (etat.scrutin && etat.scrutin.prolongations > 0) r.appendChild(bouton('+1 min', 'sombre petit', () => agir({ type: 'fa_prolonger' })));
+    p.appendChild(r);
+  } else p.appendChild(aide('Tu regardes ce vote : tu joues dès le prochain tableau.'));
+  if (etat.scrutin && etat.scrutin.cloture) p.appendChild(aide(etat.scrutin.cloture === 'vote' ? 'Tout le monde a voté : dernières secondes pour changer d’avis.' : 'On attend un absent quelques secondes.'));
+  p.appendChild(element('div', 'compte'));
+}
+
+// --- Pris : une dernière chance ---
+function panneauDevine(etat, m) {
+  const f = etat.faussaire === MOI && assis(etat), p = ouvrirPanneau(f ? 'Quel était le mot ?' : '');
+  if (!f) p.appendChild(ligneMot(etat, m));
+  p.appendChild(toile(f ? 'mini' : 'petite'));
+  p.appendChild(aide(f ? 'Démasqué ! Trouve le mot et tu voles le tableau.' : etat.joueurs[etat.faussaire] + ' cherche le mot. Ne dites rien !'));
+  const g = element('div', 'mots-fa');
+  etat.propositions.forEach((mot, k) => g.appendChild(f ? bouton(mot, 'sombre', () => agir({ type: 'fa_deviner', choix: k })) : element('span', '', mot)));
+  p.appendChild(g);
+}
+
+// --- La révélation ---
+function panneauRevelation(etat) {
+  const r = etat.resultat, p = ouvrirPanneau(''), f = r.faussaire, moiF = f === MOI && assis(etat), qui = moiF ? 'Tu étais' : etat.joueurs[f] + ' était';
+  p.appendChild(element('div', 'verdict-fa', '« ' + r.mot + ' »'));
+  p.appendChild(aide(qui + ' le Faussaire. ' + ({
+    pris: 'Pris' + (r.choix ? ', et ' + (moiF ? 'tu as' : 'il a') + ' répondu «\u00a0' + r.choix + '\u00a0».' : ', et le mot n’est pas sorti à temps.'),
+    vole: 'Pris, mais ' + (moiF ? 'tu as' : 'il a') + ' trouvé le mot : tableau volé !',
+    echappe: r.voix[f] === 0 ? 'Pas une seule voix contre ' + (moiF ? 'toi' : 'lui') + ' !' : 'La table ne l’a pas coincé.' })[r.issue]));
+  if (assis(etat)) {
+    const boit = r.boit[MOI], pts = r.points[MOI];
+    if (etat.ordre.includes(MOI) || pts || boit) p.appendChild(element('div', 'verdict-fa bois', (pts ? '+' + pluriel(pts, 'point') : 'Aucun point') + (boit ? ' · 🍺 Tu bois ' + gorgees(boit) : '')));
+  }
+  const don = r.distribution;
+  if (don && don.pour) p.appendChild(aide('🍺 ' + (don.joueur === MOI ? 'Tu donnes' : etat.joueurs[don.joueur] + ' donne') + ' : ' + texteDistribution(don.pour, i => nomDe(etat, i)) + '.'));
+  else if (don && don.joueur === MOI && assis(etat)) {
+    p.appendChild(blocDistribution({
+      nb: don.nb, choix: choixDon, bouton, rangee,
+      joueurs: etat.joueurs.map((nom, index) => ({ index, nom, couleur: couleurCss(index) })).filter(j => j.index !== MOI && !etat.partis[j.index]),
+      donner: (pour) => agir({ type: 'fa_distribuer', pour }),
+    }));
+  } else if (don) p.appendChild(aide(etat.joueurs[don.joueur] + ' distribue ' + gorgees(don.nb) + '…'));
+  // Celui qui distribue donne d'abord ; le bouton reste au-dessus du tableau et des votes, sinon il passe sous l'écran.
+  if (assis(etat) && !(don && don.joueur === MOI && !don.pour)) {
+    const s = bouton(etat.fait[MOI] ? 'En attente des autres…' : etat.manche < etat.nb_manches ? 'Tableau suivant ▶' : 'Voir le résultat ▶', '', () => agir({ type: 'fa_suivant', phase: 'revelation' }));
+    s.disabled = etat.fait[MOI];
+    p.appendChild(rangee(s));
+  }
+  p.appendChild(element('div', 'compte'));
+  p.appendChild(toile('petite'));
+  // Qui a accusé qui, le plus accusé d'abord.
+  const v = element('div', 'votes-fa');
+  etat.ordre.filter(j => r.voix[j]).sort((a, b) => r.voix[b] - r.voix[a] || a - b).forEach((j) => {
+    const l = element('div', j === f ? 'juste' : '');
+    l.append(element('b', '', j === MOI && assis(etat) ? 'Toi' : etat.joueurs[j]), ' : ' + pluriel(r.voix[j], 'voix').replace(/voixs/, 'voix') + ' (' + noms(etat, Object.keys(etat.votes).map(Number).filter(i => etat.votes[i] === j)) + ')');
+    v.appendChild(l);
+  });
+  const oublis = [r.sans_trait.length ? 'Rien dessiné : ' + noms(etat, r.sans_trait) : '', r.sans_vote.length ? 'Pas voté : ' + noms(etat, r.sans_vote) : ''].filter(Boolean);
+  oublis.forEach(t => v.appendChild(element('div', '', t)));
+  p.appendChild(v);
+}
+
+// --- Fin de partie ---
+function panneauFin(etat) {
+  const f = etat.final, moiGagne = f.gagnants.includes(MOI) && assis(etat);
+  const p = ouvrirPanneau('🏆 ' + (moiGagne && f.gagnants.length === 1 ? 'Tu gagnes !' : noms(etat, f.gagnants).replace(/^t/, 'T') + (f.gagnants.length > 1 ? ' gagnent !' : ' gagne !')));
+  if (f.faussaires.length) p.appendChild(element('div', 'titre-soiree', '🎭 ' + (f.faussaires.length > 1 ? 'Meilleurs Faussaires' : 'Meilleur Faussaire') + ' : ' + noms(etat, f.faussaires)));
+  if (f.limiers.length) p.appendChild(element('div', 'titre-soiree', '🔍 ' + (f.limiers.length > 1 ? 'Meilleurs yeux' : 'Meilleur œil') + ' : ' + noms(etat, f.limiers) + ' (' + pluriel(f.justes[f.limiers[0]], 'bon vote').replace('bon votes', 'bons votes') + ')'));
+  f.derniers.filter(d => d.boit).forEach(d => p.appendChild(aide('🍺 ' + (d.joueur === MOI ? 'Dernier : tu bois ' : etat.joueurs[d.joueur] + ' finit en dernier et boit ') + gorgees(d.boit) + '.')));
+  const t = element('table', 'bilan'), tete = element('tr');
+  [['Joueur', ''], ['Points', 'n'], ['Bons votes', 'n'], ['Gorgées', 'n']].forEach(([x, c]) => tete.appendChild(element('th', c, x)));
+  t.appendChild(tete);
+  f.classement.forEach((i) => {
+    const tr = element('tr', i === MOI ? 'moi' : '');
+    tr.append(element('td', '', etat.joueurs[i]), element('td', 'n', String(etat.points[i])), element('td', 'n', String(f.justes[i])), element('td', 'n', String(etat.gorgees[i])));
+    t.appendChild(tr);
+  });
+  p.appendChild(t);
+  const n = joueursProchainePartie(etat);
+  p.appendChild(blocReglage(() => rafraichirPanneau(true)));
+  if (n < JOUEURS_MIN) p.appendChild(aide('Il faut au moins ' + JOUEURS_MIN + ' joueurs présents pour rejouer.'));
+  const b = bouton('Rejouer', '', () => Soiree.lancer('faussaire', (options) => agir({ ...messageDemarrer(), ...options })));
+  b.disabled = n < JOUEURS_MIN || n > JOUEURS_MAX;
+  p.appendChild(rangee(b, boutonMenuJeux()));
+}
+
+// --- Réglages : nombre de tableaux, thèmes ---
+function joueursProchainePartie(etat) {
+  return Math.max(0, (salon.joueurs.length || etat.joueurs.length) - etat.partis.filter(Boolean).length);
+}
+function messageDemarrer() { return { type: 'fa_demarrer', manches: reglage.manches, themes: reglage.themes }; }
+function blocReglage(redessiner) {
+  const d = element('div'), c = reglage.themes;
+  d.appendChild(element('div', 'reglage-titre', 'Nombre de tableaux (environ 4 min chacun)'));
+  d.appendChild(rangee(...TABLEAUX.map(n => bouton(String(n), 'sombre petit' + (n === reglage.manches ? ' choisi' : ''), () => { reglage.manches = n; redessiner(); }))));
+  d.appendChild(element('div', 'reglage-titre', 'Thèmes'));
+  d.appendChild(rangee(bouton('Tous', 'sombre petit' + (c.length ? '' : ' choisi'), () => { reglage.themes = []; redessiner(); }),
+    ...Object.entries(THEMES).map(([id, nom]) => bouton(nom, 'sombre petit' + (c.includes(id) ? ' choisi' : ''), () => {
+      reglage.themes = c.includes(id) ? c.filter(x => x !== id) : [...c, id]; redessiner();
+    }))));
+  return d;
+}
+
+// =====================================================================
+// ACCUEIL ET SALON
+// =====================================================================
+let enPartie = false;
+const JOUEURS_MIN = 4;
+const JOUEURS_MAX = 12;
+
+// Écran d'accueil, connexion, salle d'attente et QR : communs à tous les jeux.
+// Objet de Grande Soirée (commun/objets-jeu.js) : quand son bouton sert à quelque chose. Le serveur vérifie aussi.
+window.objetPossible = () => {
+  const e = etatCourant;
+  return !!e && enPartie && assis(e) && (e.phase === 'dessin' || e.phase === 'vote') && e.ordre.includes(MOI) && !!moi && !moi.indice;
+};
+
+const salon = creerSalon({
+  jeu: 'faussaire',
+  titre: 'Le Faussaire',
+  accroche: 'Un tableau, un trait chacun, et l’un de vous ne sait pas ce qu’il dessine',
+  joueursMin: JOUEURS_MIN,
+  joueursMax: JOUEURS_MAX,
+  ui: { ouvrirPanneau, cacherPanneau, bouton, aide, message: elMessage, rappel: elRappel, compteur: elCompteur },
+  enPartie: () => enPartie,
+  moi: () => MOI,
+  recevoir: clientRecevoir,
+  attente: {
+    invitation: 'De 4 à 12 joueurs, chacun sur son téléphone. Le QR de la soirée est sur l’accueil.',
+    reglages: (p, n, redessiner) => p.appendChild(blocReglage(redessiner)),
+    bouton: 'Démarrer la partie',
+    demarrer: messageDemarrer,
+    trop: (n) => 'Vous êtes ' + n + ' : Le Faussaire se joue à ' + JOUEURS_MAX + ' au plus.',
+    invite: 'En attente du créateur du salon...',
+  },
+  deconnecte: 'Ta place et tes points sont gardés. Reconnecte-toi pour reprendre.',
+  qrEnPartie: 'Partie en cours : celui qui rejoint joue dès le prochain tableau.',
+});
+
+// =====================================================================
+// BOUCLE DE RENDU
+// =====================================================================
+const clock = new THREE.Clock();
+function boucle() {
+  requestAnimationFrame(boucle);
+  const dt = Math.min(clock.getDelta(), 0.1), t = clock.elapsedTime;
+  const k = 1 - Math.exp(-dt * 6);
+  pions.forEach((p, i) => {
+    p.groupe.position.lerp(p.cible, k);
+    p.groupe.scale.setScalar(p.groupe.scale.x + (p.taille - p.groupe.scale.x) * k);
+    p.saut = Math.max(0, p.saut - dt * 1.6);
+    p.corps.userData.boire(etatCourant && etatCourant.gorgees ? etatCourant.gorgees[i] : 0);
+    p.corps.userData.verser(k);
+    p.corps.position.y = Math.abs(Math.sin(p.saut * Math.PI * 2)) * 0.2 * p.saut;
+    // Celui qui est sur l'estrade se penche vers la toile.
+    if (i === vedette) p.corps.rotation.set(0, 0.35, Math.sin(t * 3) * 0.05 + 0.05); else p.corps.rotation.set(0, 0, 0);
+  });
+  decor.animer(dt);
+  animerFetes(t);
+  camera.position.lerp(CAM_POS, 1 - Math.exp(-dt * 7));
+  camera.lookAt(CAM_CIBLE);
+  zone.appliquer(camera, { points: POINTS }, { pos: CAM_POS, cible: CAM_CIBLE });
+  renderer.render(scene, camera);
+}
+
+// Quelques visiteurs et le chef-d'œuvre d'accueil.
+placerPions(6);
+pions.forEach((p) => p.groupe.position.copy(p.cible));
+peindre();
+
+salon.demarrer();
+lisserScene(scene);
+zone.mesurer();
+boucle();
+surveillerFluidite();
+</script>
+<script>
+  // Appli installable (PWA) : voir service-worker.js
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('service-worker.js').catch(() => {});
+</script>
+</body>
+</html>
