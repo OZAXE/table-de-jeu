@@ -82,7 +82,7 @@
   #panneau .deux button { margin: 0; padding-left: 12px; padding-right: 12px; }
   .toile-fa canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
   .toile-fa.active { outline: 4px solid var(--c); }
-  .toile-fa.active canvas { touch-action: none; cursor: crosshair; }
+  .toile-fa.active, .toile-fa.active canvas { touch-action: none; cursor: crosshair; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
   .toile-fa .consigne { position: absolute; left: 8px; right: 8px; bottom: 8px; color: #6b5a48; font-size: 17px; font-weight: 700; pointer-events: none; }
   .encre-fa { max-width: min(470px, calc((62vh - 170px) * 1.333)); margin: -2px auto 8px; height: 8px; background: #38322f; }
   .encre-fa i { display: block; height: 100%; width: 100%; background: var(--c); }
@@ -180,6 +180,13 @@
     .modale { padding: 16px; }
     .modale h2 { font-size: 19px; }
     .modale p, .modale ul { font-size: 14px; }
+  }
+  /* Plus de huit à table : trois par ligne, prénoms raccourcis, sinon la liste passe par-dessus le panneau. */
+  @media (max-width: 760px), (pointer: coarse) {
+    #joueurs.nombreux { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 3px; }
+    #joueurs.nombreux .joueur { padding: 2px 5px; gap: 4px; }
+    #joueurs.nombreux .pastille { width: 9px; height: 9px; }
+    #joueurs.nombreux .nom { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   }
   @media (max-height: 460px) {
     #joueurs { top: 80px; }
@@ -555,6 +562,7 @@ let clePanneau = '';
 let reglage = { manches: 4, themes: [] };      // aucun thème choisi : tous
 let choixDon = [];
 let trace = null;             // mon trait : { cle, points, longueur, fini }
+let repris = null;            // mon trait d'avant une coupure, à retrouver si c'est encore mon tour
 let enDirect = null;          // le trait que fait un autre : { cle, j, p }
 let suspect = null;           // au vote : celui que je regarde, ses traits ressortent
 let carteOuverte = false, minuteurCarte = null, carteVue = 0;      // mon rôle est affiché ; tableau où je l'ai déjà lu
@@ -588,6 +596,8 @@ function clientRecevoir(msg) {
       break;
     case 'fa_demarree':
       enPartie = true;
+      // Une reconnexion renvoie aussi ce message : mon trait pas encore validé reste.
+      repris = etatCourant && etatCourant.phase === 'dessin' ? trace : null;
       etatCourant = moi = trace = enDirect = suspect = null;
       clePanneau = '';
       carteVue = 0;
@@ -636,7 +646,9 @@ function appliquerEtat(etat) {
     trace = null;
     enDirect = etat.brouillon ? { cle: etat.cle, j: etat.brouillon.j, p: etat.brouillon.p } : null;
     // Ma page rechargée au milieu de mon trait : je le retrouve, prêt à valider.
-    if (aMoi(etat) && enDirect) { const points = decoder(enDirect.p); trace = { cle: etat.cle, points, longueur: longueurDe(points), fini: true }; enDirect = null; }
+    if (aMoi(etat) && repris && repris.cle === etat.cle && repris.longueur >= TRAIT_MIN) { trace = { ...repris, fini: true }; enDirect = null; direDirect(true); }
+    else if (aMoi(etat) && enDirect) { const points = decoder(enDirect.p); trace = { cle: etat.cle, points, longueur: longueurDe(points), fini: true }; enDirect = null; }
+    repris = null;
     if (avant && aMoi(etat)) { sonAppel(); vibrer([90, 60, 90]); }
     else if (avant && etat.phase === 'dessin' && avant.phase === 'dessin') sonTrait();
   }
@@ -693,6 +705,8 @@ function majEncre() {
 }
 function brancherDessin(canvas) {
   let doigt = null;
+  // Safari : sans cela, un trait parti du bord fait « page précédente », et un appui long sort la loupe.
+  canvas.addEventListener('touchstart', (ev) => ev.preventDefault(), { passive: false });
   const point = (ev) => {
     const b = canvas.getBoundingClientRect(), borne = (v, m) => Math.max(0, Math.min(m, Math.round(v)));
     return [borne((ev.clientX - b.left) / b.width * 400, 400), borne((ev.clientY - b.top) / b.height * 300, 300)];
@@ -742,6 +756,7 @@ function majBandeau(etat) {
 }
 function majScores(etat) {
   elJoueurs.textContent = '';
+  elJoueurs.classList.toggle('nombreux', etat.joueurs.length > 8);
   // Pendant le dessin, dans l'ordre de passage : chacun voit quand vient son tour.
   const suite = etat.phase === 'dessin' ? [...etat.ordre, ...etat.joueurs.map((_, i) => i).filter(i => !etat.ordre.includes(i))] : etat.joueurs.map((_, i) => i);
   // À plus de huit, les points attendent la révélation : la liste cacherait le tableau.
@@ -751,7 +766,7 @@ function majScores(etat) {
     const d = element('div', 'joueur' + (attendu && !etat.fait[i] && !etat.partis[i] ? ' actif' : '') + (etat.partis[i] ? ' absent' : ''));
     const p = element('span', 'pastille');
     p.style.background = couleurCss(i);
-    d.append(p, element('span', 'nom', nom + (i === MOI ? ' (toi)' : '')),
+    d.append(p, element('span', 'nom', i !== MOI ? nom : etat.joueurs.length > 8 ? 'Toi' : nom + ' (toi)'),
       element('span', 'info', ((etat.phase === 'annonce' || etat.phase === 'vote') && etat.fait[i] && etat.ordre.includes(i) ? '✓ ' : '') + (serre ? '' : pluriel(etat.points[i], 'pt'))));
     elJoueurs.appendChild(d);
   });
@@ -905,7 +920,7 @@ function panneauVote(etat, m) {
   const p = ouvrirPanneau(''), regarde = spectateur(etat, m), vote = m ? m.vote : null;
   p.appendChild(ligneMot(etat, m));
   const i = ligneIndice(etat, m); if (i) p.appendChild(i);
-  p.appendChild(toile('petite'));
+  p.appendChild(toile(etat.ordre.length > 8 ? 'mini' : 'petite'));       // les douze prénoms doivent se voir dessous
   p.appendChild(aide(suspect !== null ? 'Les traits de ' + nomDe(etat, suspect) + '.' : 'Touche un prénom pour voir ses traits.'));
   const g = element('div', 'suspects');
   etat.ordre.slice().sort((a, b) => a - b).forEach((j) => {

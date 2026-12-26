@@ -183,6 +183,18 @@
     .modale h2 { font-size: 19px; }
     .modale p, .modale ul { font-size: 14px; }
   }
+  /* Plus de huit à table : trois par ligne, prénoms raccourcis, sinon la liste passe par-dessus le panneau. */
+  @media (max-width: 760px), (pointer: coarse) {
+    #joueurs.nombreux { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 3px; }
+    #joueurs.nombreux .joueur { padding: 2px 5px; gap: 4px; }
+    #joueurs.nombreux .pastille { width: 9px; height: 9px; }
+    #joueurs.nombreux .nom { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  }
+  /* La feuille prend presque tout un petit écran : il ne reste que la couleur et le compte de chacun. */
+  @media (max-width: 760px) and (max-height: 760px) {
+    #joueurs.ecrit { display: flex; }
+    #joueurs.ecrit .nom { display: none; }
+  }
   @media (max-height: 460px) {
     #joueurs { top: 80px; }
     #panneau { max-height: 78vh; padding: 8px 10px; }
@@ -648,12 +660,14 @@ function majBandeau(etat) {
 function majScores(etat) {
   elJoueurs.textContent = '';
   const ecrit = etat.phase === 'ecriture';
+  elJoueurs.classList.toggle('nombreux', etat.joueurs.length > 8);
+  elJoueurs.classList.toggle('ecrit', ecrit && etat.joueurs.length > 4);
   etat.joueurs.forEach((nom, i) => {
     const d = element('div', 'joueur' + (etat.partis[i] ? ' absent' : '') + (ecrit && etat.finis[i] ? ' actif' : ''));
     const p = element('span', 'pastille');
     p.style.background = couleurCss(i);
     const pret = (etat.phase === 'controle' || etat.phase === 'resultat') && etat.suivants[i] || (etat.phase === 'vote' && etat.a_vote[i]);
-    d.append(p, element('span', 'nom', nom + (i === MOI ? ' (toi)' : '')),
+    d.append(p, element('span', 'nom', i !== MOI ? nom : etat.joueurs.length > 8 ? 'Toi' : nom + ' (toi)'),
       element('span', 'info', ecrit ? '✏️ ' + etat.remplis[i] + '/' + CASES : etat.points[i] + ' pt' + (etat.points[i] > 1 ? 's' : '') + (pret ? ' ✓' : '')));
     elJoueurs.appendChild(d);
   });
@@ -970,7 +984,8 @@ function panneauResultat(etat) {
   }
   p.appendChild(tableauScores(etat, r.gains));
   const pied = element('div', 'pied-pb');
-  if (assis(etat)) {
+  // Celui qui distribue donne d'abord : collé en bas, le bouton cachait les prénoms.
+  if (assis(etat) && !(don && don.joueur === MOI && !don.pour)) {
     const s = bouton(etat.suivants[MOI] ? 'En attente des autres…' : etat.manche < etat.nb_manches ? 'Lettre suivante ▶' : 'Voir le résultat ▶', '', () => agir({ type: 'pb_suivant', phase: 'resultat' }));
     s.disabled = !!etat.suivants[MOI];
     pied.appendChild(rangee(s));

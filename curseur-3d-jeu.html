@@ -105,7 +105,7 @@
   @keyframes cu-ouvre { from { transform: scaleX(0); } to { transform: none; } }
   .barre-cu .aiguille { position: absolute; top: 0; width: 8px; height: 62px; margin-left: -4px; background: #e2382e; box-shadow: 0 0 0 2px #241c18; transition: left 0.14s linear; }
   .barre-cu .aiguille::before { content: ''; position: absolute; left: 50%; top: -3px; width: 26px; height: 26px; transform: translateX(-50%); border-radius: 50%; background: #e2382e; box-shadow: 0 0 0 2px #241c18; }
-  .barre-cu.active { touch-action: none; cursor: grab; user-select: none; -webkit-user-select: none; }
+  .barre-cu.active { touch-action: none; cursor: grab; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
   .barre-cu.active .aiguille::before { width: 34px; height: 34px; top: -7px; }
   .barre-cu.active.tenue .aiguille { transition: none; }
   .barre-cu.active::after { content: ''; position: absolute; left: -14px; right: -14px; top: -14px; bottom: -8px; }   /* plus facile à attraper */
@@ -495,6 +495,7 @@ let echeanceLocale = null;
 let clePanneau = '';
 let manchesChoisies = 4;
 let tenue = false;            // mon doigt est sur l'aiguille
+let posServeur = 50;          // où elle est pour toute la table, même quand je la tiens
 let envoi = { a: 0, minuteur: null, attend: null };      // déplacements envoyés, au plus un toutes les 150 ms
 let devoile = -1, minuteurDevoile = null;                // tour dont le verdict est affiché
 let exemples = [];
@@ -560,6 +561,7 @@ const nomEquipe = (etat, e) => (assis(etat) && etat.equipes[MOI] === e ? 'Ton é
 
 function appliquerEtat(etat) {
   const avant = etatCourant;
+  posServeur = etat.aiguille;
   // Mon doigt est sur l'aiguille : elle ne revient pas en arrière avec un état parti avant.
   if (tenue && avant && etat.phase === 'reglage' && etat.tour === avant.tour) etat.aiguille = avant.aiguille;
   enPartie = true;
@@ -623,6 +625,7 @@ function suivreAiguille(msg) {
   const etat = etatCourant;
   if (!etat || etat.phase !== 'reglage' || etat.tour !== msg.tour) return;
   etat.coup = msg.coup;
+  posServeur = msg.pos;
   etat.accords = [];
   if (msg.joueur === MOI && envoi.attend === msg.pos) envoi.attend = null;
   if (!tenue && envoi.attend === null) { if (Math.round(etat.aiguille / 5) !== Math.round(msg.pos / 5)) sonCran(); etat.aiguille = msg.pos; }
@@ -642,6 +645,13 @@ function bougerAiguille(pos) {
   majLeger(etat);
   if (!envoi.minuteur) envoi.minuteur = setTimeout(envoyerAiguille, Math.max(0, 150 - (Date.now() - envoi.a)));
 }
+// Je ne la tiens plus et rien n'est en route : j'affiche la place que la table voit. Un autre a pu
+// la bouger sous mon doigt immobile, et on ne valide que ce qu'on a vu.
+function rejoindreServeur() {
+  const etat = etatCourant;
+  if (etat && etat.phase === 'reglage' && !tenue && envoi.attend === null) { etat.aiguille = posServeur; decor.regler(posServeur); }
+  majLeger(etat);
+}
 function envoyerAiguille() {
   const etat = etatCourant;
   envoi.minuteur = null; envoi.a = Date.now();
@@ -649,7 +659,7 @@ function envoyerAiguille() {
   const pos = envoi.attend;
   salon.envoyer({ type: 'cu_bouger', tour: etat.tour, pos });
   // Pas d'écho au bout de 2 s (message perdu, ou déjà à cette place) : on redemande l'avis du serveur au prochain état.
-  setTimeout(() => { if (envoi.attend === pos && !tenue) { envoi.attend = null; majLeger(etatCourant); } }, 2000);
+  setTimeout(() => { if (envoi.attend === pos && !tenue) { envoi.attend = null; rejoindreServeur(); } }, 2000);
 }
 
 // =====================================================================
@@ -728,6 +738,8 @@ function rafraichirPanneau(forcer) {
     etat.phase === 'reglage' ? etat.equipes[MOI] : '', etat.phase === 'revelation' ? devoile + '/' + etat.suivants[MOI] : '',
     etat.phase === 'fin' ? joueursProchainePartie(etat) + '/' + manchesChoisies : ''].join('|');
   if (!forcer && cle === clePanneau) { majLeger(etat); return; }
+  // Un arrivant ou un message d'erreur : la barre ne se refait pas sous mon doigt, mais quand je la lâche.
+  if (tenue && etat.phase === 'reglage' && devine(etat) && elPanneau.querySelector('.barre-cu.tenue')) { majLeger(etat); return; }
   clePanneau = cle;
   const defile = elPanneau.scrollTop;
   ({ equipes: panneauEquipes, indice: panneauIndice, reglage: panneauReglage, contre: panneauContre, revelation: panneauRevelation, fin: panneauFin })[etat.phase](etat);
@@ -784,12 +796,15 @@ function panneauEquipes(etat) {
   const p = ouvrirPanneau('Les équipes');
   const g = element('div', 'colonnes-cu');
   g.append(listeEquipe(etat, 0), listeEquipe(etat, 1));
+  // Au-dessus des listes : à vingt, ces boutons partaient sous l'écran.
+  if (assis(etat)) {
+    const autre = 1 - etat.equipes[MOI];
+    p.appendChild(rangee(
+      bouton('Passer au ' + EQUIPES[autre].nom, 'sombre petit', () => agir({ type: 'cu_camp', equipe: autre })),
+      bouton('🔀 Mélanger', 'sombre petit', () => agir({ type: 'cu_melanger' }))));
+  }
   p.appendChild(g);
   if (!assis(etat)) { p.appendChild(aide('La table est complète : tu suis la partie en direct.')); return; }
-  const autre = 1 - etat.equipes[MOI];
-  p.appendChild(rangee(
-    bouton('Passer au ' + EQUIPES[autre].nom, 'sombre petit', () => agir({ type: 'cu_camp', equipe: autre })),
-    bouton('🔀 Mélanger', 'sombre petit', () => agir({ type: 'cu_melanger' }))));
   const assez = [0, 1].every(e => etat.equipes.filter(x => x === e).length >= 2);
   const go = bouton('C’est parti ▶', 'gros', () => agir({ type: 'cu_lancer' }));
   go.disabled = !assez;
@@ -839,14 +854,19 @@ function blocBarre({ cible = null, active = false, aiguille = true, ouvre = fals
     b.setAttribute('aria-label', 'Position de l’aiguille');
     b.setAttribute('aria-valuemin', '0'); b.setAttribute('aria-valuemax', '100');
     const lire = (ev) => { const r = b.getBoundingClientRect(); bougerAiguille((ev.clientX - r.left) / r.width * 100); };
-    const lacher = () => { if (!tenue) return; tenue = false; b.classList.remove('tenue'); majLeger(etatCourant); };
+    let doigt = null;           // un deuxième doigt posé sur la barre ne compte pas
+    const lacher = (ev) => { if (!tenue || ev.pointerId !== doigt) return; doigt = null; tenue = false; b.classList.remove('tenue'); rejoindreServeur(); rafraichirPanneau(); };
+    // Safari : sans cela, un glissé parti du bord fait « page précédente ».
+    b.addEventListener('touchstart', (ev) => ev.preventDefault(), { passive: false });
     b.addEventListener('pointerdown', (ev) => {
       ev.preventDefault();
+      if (doigt !== null) return;
+      doigt = ev.pointerId;
       tenue = true; b.classList.add('tenue');
       try { b.setPointerCapture(ev.pointerId); } catch (e) { /* doigt déjà levé */ }
       lire(ev);
     });
-    b.addEventListener('pointermove', (ev) => { if (tenue) lire(ev); });
+    b.addEventListener('pointermove', (ev) => { if (tenue && ev.pointerId === doigt) lire(ev); });
     ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(t => b.addEventListener(t, lacher));
   }
   return b;
