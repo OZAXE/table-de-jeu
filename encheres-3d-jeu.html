@@ -293,7 +293,7 @@
 import * as THREE from 'three';
 import { lisser as lisserScene } from './da/bar-moderne.js';
 import { modeLeger, optionsRendu, reglerRendu, surveillerFluidite } from './da/qualite.js';
-import { eclairer, pion, prenom as dessinerPrenom } from './da/patte.js';
+import { eclairer, chope, prenom as dessinerPrenom } from './da/patte.js';
 import { EN_FETE, animerFetes, cadeaux, guirlande, sapin } from './da/fetes3d.js';
 import { suivreZoneLibre } from './da/cadrage.js';
 import { creerSalon } from './commun/salon.js';
@@ -379,7 +379,7 @@ if (EN_FETE) {
 }
 
 // =====================================================================
-// LES JOUEURS : un pion chacun, en demi-cercle devant l'estrade.
+// LES JOUEURS : sa pinte chacun, en demi-cercle devant l'estrade.
 // Celui qui tient l'enchère lève sa palette ; celui qui doit citer monte.
 // =====================================================================
 const pions = [];       // { groupe, corps, palette, etiquette, cible, taille, saut }
@@ -401,7 +401,7 @@ function creerPions(n) {
   while (pions.length > n) scene.remove(pions.pop().groupe);
   while (pions.length < n) {
     const couleur = COULEURS[pions.length % COULEURS.length];
-    const groupe = new THREE.Group(), corps = pion(couleur), pal = palette(couleur), etiquette = creerEtiquette();
+    const groupe = new THREE.Group(), corps = chope(couleur), pal = palette(couleur), etiquette = creerEtiquette();
     pal.position.set(0.2, 0.3, 0.05); pal.visible = false;
     corps.add(pal);
     etiquette.position.y = 0.72; etiquette.scale.set(0.8, 0.2, 1); etiquette.visible = false;
@@ -927,6 +927,8 @@ function boucle() {
     p.corps.scale.setScalar(p.corps.scale.x + (p.taille - p.corps.scale.x) * k);
     p.etiquette.position.y = 0.6 * p.corps.scale.x + 0.1;
     p.saut = Math.max(0, p.saut - dt * 1.8);
+    p.corps.userData.boire(etatCourant && etatCourant.gorgees ? etatCourant.gorgees[i] : 0);
+    p.corps.userData.verser(k);
     p.corps.position.y = Math.abs(Math.sin(p.saut * Math.PI * 2)) * 0.18 * p.saut;
     if (i === joue) p.corps.rotation.set(Math.sin(t * 8) * 0.06, Math.sin(t * 1.6) * 0.4, 0);   // il parle à toute la salle
     else p.corps.rotation.set(0, 0, 0);
@@ -941,7 +943,7 @@ function boucle() {
   renderer.render(scene, camera);
 }
 
-// Quelques pions dès l'accueil : la salle est déjà pleine.
+// Quelques pintes dès l'accueil : la salle est déjà pleine.
 creerPions(6);
 pions.forEach((p, i) => { p.cible.copy(placeAssise(i, 6)); p.groupe.position.copy(p.cible); p.taille = 1.2; });
 

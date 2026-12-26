@@ -250,7 +250,7 @@
 import * as THREE from 'three';
 import { lisser as lisserScene } from './da/bar-moderne.js';
 import { modeLeger, optionsRendu, reglerRendu, surveillerFluidite } from './da/qualite.js';
-import { eclairer, pion, prenom as dessinerPrenom } from './da/patte.js';
+import { eclairer, chope, prenom as dessinerPrenom } from './da/patte.js';
 import { EN_FETE, animerFetes, cadeaux, guirlande, sapin } from './da/fetes3d.js';
 import { suivreZoneLibre } from './da/cadrage.js';
 import { creerSalon } from './commun/salon.js';
@@ -334,7 +334,7 @@ if (EN_FETE) {
 }
 
 // =====================================================================
-// LES JOUEURS : un pion chacun, debout sur sa colonne qui monte avec ses points.
+// LES JOUEURS : sa pinte chacun, debout sur sa colonne qui monte avec ses points.
 // =====================================================================
 const HAUT_MIN = 0.12, HAUT_MAX = 1.2;
 const places = [];       // { groupe, fut, corps, etiquette, x, h, but, saut, tremble }
@@ -355,9 +355,9 @@ function installer(noms) {
     });
     const pas = Math.min(1.0, (ESTRADE.demi * 2 - 0.1) / n), rayon = Math.min(0.32, pas * 0.44), deux = n > 3;
     for (let i = 0; i < n; i++) {
-      const groupe = new THREE.Group(), fut = colonne(COULEURS[i % COULEURS.length], rayon), corps = pion(COULEURS[i % COULEURS.length]);
+      const groupe = new THREE.Group(), fut = colonne(COULEURS[i % COULEURS.length], rayon), corps = chope(COULEURS[i % COULEURS.length]);
       const x = (i - (n - 1) / 2) * pas, etiquette = creerEtiquette();
-      corps.scale.setScalar(Math.min(1.45, rayon / 0.19));
+      corps.scale.setScalar(Math.min(1.45, rayon / 0.22));
       groupe.add(fut, corps);
       lisserScene(groupe);
       groupe.position.set(x, ESTRADE.y, 0.05);
@@ -810,6 +810,8 @@ function boucle() {
   places.forEach((p, i) => {
     p.h += (p.but - p.h) * k;
     p.saut = Math.max(0, p.saut - dt * 0.7);
+    if (!etatCourant || etatCourant.phase !== 'resultats') p.corps.userData.boire(etatCourant && etatCourant.gorgees ? etatCourant.gorgees[i] : 0);   // pas avant la révélation
+    p.corps.userData.verser(k);
     p.tremble = Math.max(0, p.tremble - dt * 0.8);
     p.corps.position.y = p.fut.userData.hauteur(p.h) + Math.abs(Math.sin(p.saut * Math.PI * 4)) * 0.26 * Math.min(1, p.saut * 2);
     p.corps.rotation.z = Math.sin(t * 26) * 0.16 * p.tremble + Math.sin(t * 1.3 + i * 1.7) * 0.025;
@@ -822,7 +824,7 @@ function boucle() {
   renderer.render(scene, camera);
 }
 
-// Quelques pions dès l'accueil : le stand a l'air prêt.
+// Quelques pintes dès l'accueil : le stand a l'air prêt.
 installer(['', '', '', '']);
 places.forEach((p, i) => { p.etiquette.visible = false; p.but = p.h = [0.55, 0.95, 0.3, 0.7][i]; });
 

@@ -3,7 +3,7 @@
 // leur univers (bistrot, saloon, salon de coloc...).
 //   - eclairer()    : une lampe chaude au-dessus de la table, la pièce autour
 //                     dans la couleur du jeu ;
-//   - pinte(), sousBock(), pion(), de() : les mêmes objets partout, ronds et
+//   - pinte(), sousBock(), chope(), pion(), de() : les mêmes objets partout, ronds et
 //                     épais comme des miniatures, à la couleur du joueur ;
 //   - prenom()      : la même étiquette de prénom ;
 //   - ombreContact(): l'ombre douce qui pose un objet sur la table.
@@ -121,6 +121,35 @@ export function sousBock(couleur) {
   const clic = new THREE.Mesh(GEO_CLIC, MAT_CLIC); clic.position.y = 0.3;
   g.add(disque, bord, clic);
   g.userData.materiaux = [m];
+  return g;
+}
+
+// ---------------------------------------------------------------------
+// Un joueur = sa pinte sur un sous-bock à sa couleur. Même hauteur que le
+// pion (environ 0,5) pour se poser aux mêmes endroits. La pinte se remplit
+// avec les gorgées bues : userData.boire(n), puis userData.verser(k) à chaque
+// image. userData.verre : la pinte seule, pour la pencher sans le sous-bock.
+// ---------------------------------------------------------------------
+export const VERRE_PLEIN = 12;      // gorgées bues pour une pinte pleine
+export function chope(couleur) {
+  const g = new THREE.Group(), bock = sousBock(couleur), verre = pinte();
+  bock.remove(bock.children[bock.children.length - 1]);   // pas de zone cliquable ici
+  bock.scale.setScalar(1.08);
+  verre.position.y = 0.023; verre.scale.setScalar(1.45);
+  verre.rotation.y = Math.PI;       // l'anse à gauche, la droite reste libre
+  g.add(bock, verre);
+  g.traverse(o => { if (o.isMesh && !o.material.transparent) o.castShadow = true; });
+  g.add(ombreContact(0.3, 0.45));
+  let niveau = 0, but = 0;
+  remplir(verre, 0);
+  Object.assign(g.userData, {
+    verre,
+    boire(gorgees) { but = Math.min(1, (gorgees || 0) / VERRE_PLEIN); },
+    verser(k) {
+      if (Math.abs(niveau - but) < 0.002) return;
+      niveau += (but - niveau) * Math.min(1, k); remplir(verre, niveau);
+    },
+  });
   return g;
 }
 
