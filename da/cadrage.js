@@ -41,7 +41,24 @@ export function suivreZoneLibre(apresChangement, {
   const c = { fracH: 1, fracL: 1, dx: 0, dy: 0, zoom: 1, z: null };
   const actuel = { x: 0, y: 0 };
 
+  // Table nombreuse sur un petit téléphone : la liste des joueurs descendait sur le panneau et en
+  // cachait le haut. Elle se resserre, en deux crans, seulement quand c'est le cas (da/mise-en-page.css).
+  function serrerJoueurs() {
+    const liste = document.getElementById('joueurs'), panneau = document.getElementById(panneaux[0]);
+    if (!liste || !panneau) return;
+    liste.classList.remove('serree', 'tres-serree');
+    const p = panneau.getBoundingClientRect();
+    if (!p.height || panneau.classList.contains('cache') || p.top < window.innerHeight * 0.2) return;
+    const touche = () => {
+      const l = liste.getBoundingClientRect();
+      return l.height > 0 && l.bottom > p.top - 2 && l.right > p.left && l.left < p.right;
+    };
+    if (touche()) liste.classList.add('serree');
+    if (touche()) liste.classList.add('tres-serree');
+  }
+
   function zone() {
+    serrerJoueurs();
     const L = window.innerWidth, H = window.innerHeight;
     const visible = (r) => r.width > 0 && r.height > 0;
     const milieu = (r) => r.right > L * 0.25 && r.left < L * 0.75;

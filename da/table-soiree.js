@@ -481,7 +481,7 @@ export function creerTableSoiree(conteneur, { image: demander = window.requestAn
       const e = document.createElement('span');
       e.className = 'jeu' + (n > 1 ? ' petit' : ''); e.textContent = j.titre || ''; e.hidden = !j.titre;
       conteneur.appendChild(e);
-      return { e, o, x, bas: n > 1 && i % 2 ? 1 : 0 };
+      return { e, o, x };
     });
     bouge = performance.now() + 700; sale = true;
   }
@@ -529,7 +529,9 @@ export function creerTableSoiree(conteneur, { image: demander = window.requestAn
       mesurer(n, n.e);
       const [x, y] = ecran(n.x, 0, 0.62);
       n.e.style.visibility = regard === 'table' ? 'visible' : 'hidden';
-      const px = x - n.large / 2, py = y - 4 + n.bas * (n.epais + 2);      // côte à côte, un titre sur deux descend d'une ligne
+      const px = Math.max(4, Math.min(L - n.large - 4, x - n.large / 2));
+      let py = y - 4, dessus;      // côte à côte, un titre qui en toucherait un autre descend d'une ligne
+      while (regard === 'table' && (dessus = boites.find((o) => px < o[0] + o[2] + 3 && px + n.large + 3 > o[0] && py < o[1] + o[3] && py + n.epais > o[1]))) py = dessus[1] + dessus[3] + 2;
       n.e.style.transform = `translate(${px.toFixed(1)}px,${py.toFixed(1)}px)`;
       if (regard === 'table') boites.push([px, py, n.large, n.epais]);
     });
@@ -542,7 +544,7 @@ export function creerTableSoiree(conteneur, { image: demander = window.requestAn
       p.etiquette.style.visibility = ok ? 'visible' : 'hidden';
       if (!ok) return;
       x = Math.max(4, Math.min(L - p.large - 4, x - p.large / 2)); y = devant ? y : y - p.epais;
-      y = Math.max(cadre.haut - 4, Math.min(H - p.epais - 2, y));
+      y = Math.max(cadre.haut - 4, Math.min(H - p.epais - 15, y));      // 15 : la feuille du bas mord de 12 px sur la table
       for (let essai = 0; essai < 3; essai++) {
         const b = boites.find((o) => x < o[0] + o[2] && x + p.large > o[0] && y < o[1] + o[3] && y + p.epais > o[1]);
         if (!b) break;
