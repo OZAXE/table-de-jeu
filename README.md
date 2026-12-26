@@ -100,6 +100,13 @@ son état complet (`gs_etat`) à chaque changement ; l'écran se redessine à pa
 - Un état peut arriver pendant un appui : le calque attend la fin du geste pour se redessiner. Garder ce mécanisme.
 - Objets joués en pleine partie : `commun/objets-jeu.js` (onglet cadeau à gauche, fiche, résultat secret). Une page pose `window.objetPossible = (id) => vrai` quand c'est le bon moment.
 
+## L'album de la soirée (`album.html`, style `da/album.css`)
+Le podium, le plus gros buveur, la pire trahison et les meilleurs dessins, sur une page à partager par lien (`album.html?a=<id>`).
+Le serveur compose l'album (son README, « Album de la soirée ») ; la page l'affiche et attend s'il dort. Elle redessine les traits
+comme `telephone-jeu.html` et `faussaire-3d-jeu.html` : mêmes couleurs et mêmes épaisseurs, à changer aux deux endroits.
+`Soiree.infoSoiree` garde sur le téléphone les cinq derniers albums (`shield.albums`) : l'accueil les propose le lendemain, même
+sans soirée en cours. L'écran final de la Grande Soirée y mène aussi.
+
 ## Le pari des éliminés (`commun/paris.js`)
 
 Panneau et textes communs à BeerBattle et Cal 12 ; les règles sont dans `paris.py` au serveur.

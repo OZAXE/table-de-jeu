@@ -1,0 +1,64 @@
+/* L'album de la soirée (album.html) : les feuilles déchirées du mur (da/mur.css), une couleur par page. */
+.entete-album { margin-bottom: 14px; }
+.entete-album img { display: block; width: 150px; height: auto; }
+.entete-album h1 { margin-top: 14px; font: 400 clamp(2.9rem, 14vw, 5rem)/0.9 var(--titre); text-transform: uppercase; text-wrap: balance; }
+.entete-album p { margin-top: 8px; }
+
+.feuille { background: var(--fond); color: var(--noir); padding: 22px 16px 24px; margin: 0 -4px 4px; }
+.feuille.jaune { --fond: var(--jaune); clip-path: var(--dechire-1); }
+.feuille.rouge { --fond: var(--rouge); clip-path: var(--dechire-2); }
+.feuille.rose { --fond: var(--rose); clip-path: var(--dechire-3); }
+.feuille.bleu { --fond: var(--bleu); clip-path: var(--dechire-4); }
+.feuille h2, .etiquette-album { font: 400 2.2rem/1 var(--titre); text-transform: uppercase; }
+.feuille h3 { margin-top: 16px; font-size: 1.5rem; }
+.feuille ul, .feuille ol { list-style: none; }
+.vedette { margin: 6px 0 4px; font: 400 clamp(3.4rem, 17vw, 6rem)/0.88 var(--titre); overflow-wrap: anywhere; }
+.vedette.phrase { font-size: clamp(2.5rem, 11.5vw, 4.2rem); line-height: 0.95; text-wrap: balance; }
+
+/* --- Podium : le premier au milieu, plus haut ; ex aequo : même hauteur --- */
+.marches { display: grid; grid-template-columns: 1fr 1.15fr 1fr; align-items: end; gap: 5px; margin-top: 14px; text-align: center; }
+.marches li { display: grid; min-width: 0; }
+.marches b { font: 400 1.9rem/0.95 var(--titre); overflow-wrap: anywhere; }
+.marches small { margin: 4px 0 6px; line-height: 1.15; }
+.marches .marche { display: grid; place-items: center; background: var(--noir); color: var(--jaune); font: 400 3.4rem/1 var(--titre); }
+.marches .rang1 { order: 2; }
+.marches .rang2 { order: 1; }
+.marches .rang3 { order: 3; }
+.marches .haut1 b { font-size: 2.5rem; }
+.marches b.long { font-size: 1.25rem; }
+.marches .haut1 .marche { height: 130px; font-size: 5rem; }
+.marches .haut2 .marche { height: 92px; }
+.marches .haut3 .marche { height: 66px; }
+
+.suite { margin-top: 14px; border-bottom: 3px solid var(--noir); }
+.suite li { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 8px 0; border-top: 3px solid var(--noir); }
+.suite li > span { min-width: 0; overflow-wrap: anywhere; }
+.suite .heure { display: inline-block; min-width: 3.6em; font-variant-numeric: tabular-nums; }
+.suite .gagnants { text-align: right; overflow-wrap: anywhere; }
+
+.barres { margin-top: 14px; display: grid; gap: 9px; }
+.barres li { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; }
+.barres small { font-size: 1rem; font-variant-numeric: tabular-nums; }
+.barres i { grid-column: 1 / -1; height: 9px; background: var(--noir); }
+#trahisons li { margin-top: 8px; }
+
+/* --- Dessins --- */
+.dessins { margin: 14px 0 12px; }
+.etiquette-album {
+  position: relative; z-index: 2; width: max-content; max-width: 100%; margin: 0 0 -9px -12px; padding: 9px 20px 6px 12px;
+  background: var(--rose); color: var(--noir); transform: rotate(-1.6deg);
+  clip-path: polygon(0 4%, 100% 0, 97% 14%, 100% 27%, 96.5% 42%, 99% 58%, 96% 73%, 99.5% 88%, 97% 100%, 0 96%);
+}
+.galerie { display: grid; gap: 10px; }
+.galerie figure { min-width: 0; background: var(--papier); color: var(--noir); padding: 20px 14px 18px; clip-path: var(--dechire-1); }
+.galerie figure:nth-child(even) { clip-path: var(--dechire-3); }
+.galerie canvas { display: block; width: 100%; height: auto; aspect-ratio: 4 / 3; }
+.galerie figcaption { display: grid; gap: 3px; margin-top: 10px; overflow-wrap: anywhere; }
+.galerie figcaption b { font: 400 1.7rem/1 var(--titre); }
+
+.partager {
+  display: flex; align-items: center; justify-content: center; width: 100%; min-height: 58px; margin: 12px 0; padding: 6px 14px 3px;
+  border: 0; background: var(--papier); color: var(--noir); font: 400 1.9rem/1 var(--titre); text-decoration: none; clip-path: var(--dechire-2);
+}
+.partager:active { transform: translateY(2px); }
+@media (min-width: 700px) { .galerie { grid-template-columns: 1fr 1fr; } }
