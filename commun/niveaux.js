@@ -15,7 +15,7 @@ export const NIVEAUX = {
 // Ceux dont le serveur a les quatre niveaux. Les autres ont leur propre réglage, ou pas encore.
 const JEUX = ['buckshot', 'beerbattle', 'menteur', 'justepinte', 'quidenous', 'undercover', 'mime', 'baratin', 'bombe',
   'encheres', 'petitbac', 'pacte', 'eclair', 'bourse', 'poste', 'casse', 'blackout', 'patrons', 'faussaire', 'curseur', 'coupdefeu',
-  'loupgarou', 'pichenette'];
+  'loupgarou', 'pichenette', 'telephone'];
 const CLE = 'shield.niveau';
 const DEFAUT = 'moyenne';
 

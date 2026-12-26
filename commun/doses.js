@@ -27,6 +27,7 @@ const HABITUELLES = {
   loupgarou: { mort: 2, elimine: 2, loup_demasque: 3, accusateur_innocent: 1, perdant: 2, pari: 1 },
   pichenette: { but_encaisse: 1, contre_son_camp: 2, defaite: 5, cul_sec: 2 },
   coupdefeu: { rate: 2, parfait: 3, maladroit: 1, ferme: 3 },
+  telephone: { meilleur_album: 2, meilleur_soiree: 3, mal_compris: 1, retard: 1, incompris: 0 },
 };
 
 // « 1 gorgée », « 3 gorgées », « rien ».
@@ -137,6 +138,9 @@ const PHRASES = {
   coupdefeu: (d) => ['Service raté, tout le monde : ' + gorgees(d.rate) + '. Bar fermé, tout le monde : ' + gorgees(d.ferme) + '.',
     'Service parfait, ceux que vous désignez : ' + gorgees(d.parfait) + '.',
     'Le plus maladroit du service : ' + gorgees(d.maladroit) + '.'],
+  telephone: (d) => ['Meilleur moment d’un album : ' + gorgees(d.meilleur_album) + ' à distribuer. Meilleur moment de la partie : ' + gorgees(d.meilleur_soiree) + ' à distribuer.',
+    'Dessin le plus mal compris : ' + gorgees(d.mal_compris) + '. Page vide à la fin du temps : ' + gorgees(d.retard) + '.',
+    ...(d.incompris ? ['Dessin que le suivant n’a pas compris : ' + gorgees(d.incompris) + ' pour son auteur (pas en Knock-Off).'] : [])],
 };
 
 // En tête des règles, les gorgées de cette partie quand elles ne sont pas celles du jeu.
