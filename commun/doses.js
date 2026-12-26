@@ -24,6 +24,7 @@ const HABITUELLES = {
   comptoirs: { mise: 2, egalite: 1, pari_rate: 1, fin_dernier: 2 },
   faussaire: { pris: 3, vole: 1, berne: 1, distribue: 2, sans_trait: 1, sans_vote: 1, fin_dernier: 2 },
   curseur: { rate: 2, mille: 2, pari_rate: 1, fin_perdants: 2 },
+  coupdefeu: { rate: 2, parfait: 3, maladroit: 1, ferme: 3 },
 };
 
 // « 1 gorgée », « 3 gorgées », « rien ».
@@ -122,6 +123,9 @@ const PHRASES = {
   curseur: (d) => ['À côté de la zone, toute l’équipe : ' + gorgees(d.rate) + '.',
     'En plein dedans, ceux d’en face : ' + gorgees(d.mille) + ', sauf s’ils l’avaient parié. Mauvais pari : ' + gorgees(d.pari_rate) + '.',
     'Équipe battue à la fin : ' + gorgees(d.fin_perdants) + '.'],
+  coupdefeu: (d) => ['Service raté, tout le monde : ' + gorgees(d.rate) + '. Bar fermé, tout le monde : ' + gorgees(d.ferme) + '.',
+    'Service parfait, ceux que vous désignez : ' + gorgees(d.parfait) + '.',
+    'Le plus maladroit du service : ' + gorgees(d.maladroit) + '.'],
 };
 
 // En tête des règles, les gorgées de cette partie quand elles ne sont pas celles du jeu.

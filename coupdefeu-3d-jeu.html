@@ -1,0 +1,1166 @@
+<!doctype html>
+<html lang="fr" data-famille="potes">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
+<title>Le Coup de feu 3D</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" type="image/png" sizes="96x96" href="icons/onglet-96.png?v=4">
+<link rel="apple-touch-icon" href="icons/icon-180.png?v=4">
+<meta name="theme-color" content="#35130f">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="SHIELD">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=League+Gothic&family=Archivo+Narrow:wght@400;700&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrious/4.0.2/qrious.min.js"></script>
+<style>
+  html, body { margin: 0; padding: 0; overflow: hidden; height: 100%; background: #35130f; }
+  canvas { display: block; }
+
+  #overlay { position: fixed; inset: 0; pointer-events: none; font-family: 'Outfit', system-ui, sans-serif; }
+  #vignette { position: fixed; inset: 0; pointer-events: none; }
+
+  /* --- Liste des joueurs --- */
+  #joueurs { position: absolute; top: 18px; left: 18px; display: flex; flex-direction: column; gap: 6px; max-height: 70vh; overflow: hidden; }
+  .joueur {
+    display: flex; align-items: center; gap: 8px;
+    padding: 6px 12px; font-size: 16px; min-width: 190px;
+    transition: border-color 0.2s, color 0.2s;
+  }
+  .joueur.absent { opacity: 0.45; font-style: italic; }
+  .joueur .pastille { width: 12px; height: 12px; border-radius: 50%; flex: 0 0 auto; }
+  .joueur .nom { flex: 1 1 auto; }
+  .joueur .info { font-size: 13px; color: var(--texte-doux); white-space: nowrap; }
+
+  /* --- Bandeau du haut --- */
+  #bandeau { position: absolute; top: 18px; left: 50%; transform: translateX(-50%); text-align: center; max-width: 52vw; }
+  #message { font-size: 21px; }
+  #rappel { font-size: 15px; margin-top: 4px; }
+  #compteur {
+    display: inline-block; margin-top: 6px; padding: 4px 14px;
+    color: var(--texte); font-size: 14px;
+    background: var(--verre); border: 1px solid var(--bord); border-radius: 999px;
+    backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+  }
+  #compteur:empty { display: none; }
+  #compteur b { color: var(--accent); }
+  #compteur .chrono.urgent { color: #ff8a8a; font-weight: 700; }
+
+  /* --- Panneau du bas --- */
+  #panneau {
+    position: absolute; bottom: 24px; left: 50%; transform: translateX(-50%);
+    pointer-events: auto; padding: 14px 18px;
+    min-width: 320px; max-width: min(720px, 94vw); text-align: center;
+    max-height: 62vh; overflow-y: auto;
+  }
+  #panneau.cache { display: none; }
+  #panneau h2 { margin: 0 0 8px; font-size: 20px; }
+  #panneau p { margin: 0 0 10px; font-size: 16px; }
+  .rangee { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+
+  button {
+    pointer-events: auto; font-family: 'Outfit', system-ui, sans-serif;
+    font-weight: 700; font-size: 18px; padding: 11px 22px; cursor: pointer;
+  }
+  button.petit { font-size: 14px; padding: 7px 14px; }
+  button.gros { font-size: 22px; padding: 14px 30px; letter-spacing: 0.04em; }
+  button.choisi { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+  #joueurs.nombreux { gap: 3px; }
+  #joueurs.nombreux .joueur { padding: 2px 5px !important; gap: 4px; }
+  #joueurs.nombreux .pastille { width: 9px; height: 9px; }
+  #joueurs.nombreux .nom { max-width: 52px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
+  .joueur .info b { color: #ff5f7a; font-weight: 700; }
+  .joueur.actif .info b { color: inherit; }
+
+  /* --- Le briefing --- */
+  .cartes-cf { display: grid; gap: 5px; margin: 0 0 8px; }
+  .carte-cf { display: grid; grid-template-columns: 34px minmax(0, 1fr); align-items: center; gap: 8px; background: var(--papier); color: var(--noir); padding: 6px 10px; text-align: left; font-size: 14px; line-height: 1.2; }
+  .carte-cf > i { font: 400 26px/1 var(--police-titre); text-align: center; }
+  .carte-cf b { display: block; font: 400 21px/1.05 var(--police-titre); }
+  .titre-cf { display: flex; justify-content: space-between; gap: 8px; font-size: 14px; font-weight: 700; margin: 4px 0; text-align: left; color: var(--texte); }
+  .grille-cf { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; margin: 0 0 8px; }
+  .grille-cf.trois { grid-template-columns: repeat(auto-fill, minmax(98px, 1fr)); }
+  #panneau .grille-cf button { margin: 0 !important; padding: 6px 7px !important; min-height: 46px; font-size: 20px !important; line-height: 1.05 !important; overflow-wrap: anywhere; }
+  #panneau .role-cf { width: 100%; margin: 0 0 8px !important; min-height: 44px; padding: 5px 8px !important; font-size: 20px !important; }
+  #panneau .grille-cf button small { display: block; font: 700 12px/1.2 'Archivo Narrow', Arial, sans-serif; color: var(--texte-doux); }
+  #panneau .grille-cf button.choisi small { color: var(--noir); }
+  #panneau .grille-cf button small.gens { color: var(--jaune); }
+  #panneau .grille-cf button.choisi small.gens { color: #8a1c08; }
+  .puces-cf { display: flex; flex-wrap: wrap; gap: 4px; margin: 0 0 8px; }
+  .puces-cf span { background: var(--plat); color: var(--texte); padding: 4px 8px; font-size: 15px; font-weight: 700; }
+  .carte-postes { display: grid; gap: 3px; margin: 0 0 8px; text-align: left; font-size: 13px; line-height: 1.25; }
+  .carte-postes div { background: var(--plat); padding: 4px 9px; }
+  .bas-cf { position: sticky; bottom: calc(-10px - env(safe-area-inset-bottom, 0px)); background: var(--noir); padding: 5px 0 10px; margin-bottom: -10px; z-index: 2; }
+
+  /* --- Le service : ma commande à crier, mon poste --- */
+  .service-cf, .service-cf button { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; touch-action: manipulation; }
+  .commande-cf { position: relative; background: var(--papier); color: var(--noir); padding: 7px 12px 12px; margin: 0 0 6px; text-align: left; overflow: hidden; min-height: 58px; box-sizing: border-box; }
+  .commande-cf .nom { font-size: 13px; font-weight: 700; display: flex; justify-content: space-between; gap: 8px; }
+  .commande-cf ul { list-style: none; margin: 1px 0 0; padding: 0; }
+  .commande-cf li { font: 400 27px/1.12 var(--police-titre); overflow-wrap: anywhere; }
+  .commande-cf li.long { font-size: 22px; }
+  .commande-cf ul.deux { display: grid; grid-template-columns: 1fr 1fr; column-gap: 10px; }
+  .commande-cf li.fait { opacity: 0.4; text-decoration: line-through; }
+  .commande-cf li::before { content: '○ '; } .commande-cf li.fait::before { content: '✓ '; }
+  .commande-cf li.neuf { animation: cf-neuf 1.2s ease-out 2; }
+  .commande-cf .temps { position: absolute; left: 0; bottom: 0; height: 7px; width: 100%; transform-origin: left; background: #2fae5c; }
+  .commande-cf .temps.moyen { background: #f0a01e; } .commande-cf .temps.urgent { background: #e2382e; }
+  .commande-cf.presse { animation: cf-presse 0.5s ease-in-out infinite; }
+  .commande-cf .vide { font: 400 24px/1.1 var(--police-titre); padding: 4px 0; }
+  .cris-cf { display: grid; gap: 3px; margin: 0 0 6px; text-align: left; font-size: 15px; font-weight: 700; line-height: 1.2; }
+  .cris-cf:empty { display: none; }
+  .cris-cf div { background: var(--plat); padding: 4px 9px; } .cris-cf b { color: var(--jaune); }
+  .poste-cf { position: relative; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  #panneau .poste-cf button { margin: 0 !important; min-height: 58px; padding: 6px 6px !important; font-size: 22px !important; line-height: 1.05 !important; position: relative; overflow: hidden; }
+  #panneau .poste-cf > button.seul { grid-column: 1 / -1; }
+  #panneau .poste-cf button:active { filter: brightness(1.35) !important; }
+  .dose-cf { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; background: var(--plat); padding: 4px; }
+  .dose-cf > span { grid-column: 1 / -1; font: 400 20px/1.1 var(--police-titre); text-align: center; color: var(--texte); padding-top: 2px; }
+  #panneau .dose-cf button { min-height: 46px; font-size: 20px !important; background: #55493f !important; color: var(--papier) !important; }
+  #panneau .poste-cf button.tenir small { display: block; font: 700 12px/1.2 'Archivo Narrow', Arial, sans-serif; color: var(--jaune); }
+  #panneau .poste-cf button.tenir::after { content: ''; position: absolute; left: 0; bottom: 0; height: 100%; width: 0; background: rgba(255, 207, 36, 0.45); }
+  #panneau .poste-cf button.tenir.tenu::after { width: 100%; transition: width 0.9s linear; }
+  #panneau .poste-cf button.recu { background: #2fae5c !important; }
+  .poste-cf.noir button, .poste-cf.noir .dose-cf { background: #0b0a0a !important; }
+  .casse-cf { position: absolute; inset: 0; display: none; place-items: center; background: rgba(140, 24, 12, 0.88); color: #fff; font: 400 34px/1 var(--police-titre); z-index: 3; }
+  .poste-cf.bloque .casse-cf { display: grid; }
+  #panneau .pouvoir-cf { width: 100%; margin: 6px 0 0 !important; min-height: 46px; padding: 6px 8px !important; font-size: 21px !important; }
+  #panneau .fut-cf { width: 100%; margin: 0 0 6px !important; min-height: 74px; font-size: 34px !important; background: var(--rouge) !important; color: #fff !important; animation: cf-presse 0.4s ease-in-out infinite; }
+  #panneau .fut-cf small { display: block; font: 700 15px/1.2 'Archivo Narrow', Arial, sans-serif; }
+  #panneau .fut-cf:disabled { animation: none; }
+  .jauge-cf { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 8px; font-size: 13px; font-weight: 700; margin: 0 0 6px; text-align: left; }
+  .jauge-cf div { display: flex; gap: 3px; } .jauge-cf i { flex: 1; height: 9px; background: var(--plat); } .jauge-cf i.plein { background: #ff5232; }
+  @keyframes cf-presse { 50% { transform: translateX(3px) rotate(0.4deg); } }
+  @keyframes cf-neuf { 0% { background: #ffcf24; } 100% { background: transparent; } }
+  #overlay #panneau.service-cf { max-height: 68vh; }
+  @media (max-height: 740px) {
+    #panneau .poste-cf button { min-height: 48px; font-size: 20px !important; }
+    #panneau .dose-cf button { min-height: 40px; }
+    .dose-cf > span { font-size: 17px; }
+    .commande-cf li { font-size: 23px; } .commande-cf li.long { font-size: 19px; }
+    #panneau .pouvoir-cf { min-height: 40px; }
+    .commande-cf { padding-top: 4px; min-height: 48px; }
+  }
+  @media (max-width: 760px) and (orientation: portrait) { #overlay #panneau.service-cf, #overlay #panneau.grand-cf { max-height: min(70vh, calc(100dvh - var(--haut-libre, 26vh) - 10px)); } }
+  @media (min-width: 900px) and (pointer: fine) { #overlay #panneau.service-cf, #overlay #panneau.grand-cf { left: auto; right: 24px; bottom: 24px; transform: none; width: 440px; max-height: calc(100vh - 110px); box-sizing: border-box; } }
+  @media (prefers-reduced-motion: reduce) { .commande-cf.presse, #panneau .fut-cf { animation: none; } }
+
+  /* --- Bilans --- */
+  .verdict-cf { font: 400 30px/1.1 var(--police-titre); color: var(--c, var(--texte)); margin: 0 0 6px; overflow-wrap: anywhere; }
+  .lignes-cf { display: grid; gap: 4px; margin: 6px 0 10px; text-align: left; }
+  .ligne-cf { display: grid; grid-template-columns: 28px 1fr auto; align-items: center; gap: 8px; padding: 6px 10px; background: var(--plat); color: var(--texte); font-size: 15px; line-height: 1.25; overflow-wrap: anywhere; }
+  .lignes-cf.serre .ligne-cf { padding: 3px 10px; }
+  .lignes-cf.serre .ligne-cf > b { font-size: 20px; }
+  .ligne-cf.moi { outline: 2px solid var(--accent); outline-offset: -2px; }
+  .ligne-cf > b { font: 400 24px/1 var(--police-titre); white-space: nowrap; }
+  .ligne-cf small { display: block; font-size: 13px; color: var(--texte-doux); }
+  .titre-soiree { font-size: 16px; margin: 4px 0; color: var(--texte); }
+
+  /* --- Réglages --- */
+  .reglage-titre { font-size: 13px; color: var(--texte-doux); margin: 8px 0 4px; }
+
+  input[type="text"] {
+    pointer-events: auto; font-family: 'Outfit', system-ui, sans-serif;
+    font-size: 18px; text-align: center; padding: 10px 14px; width: 210px; margin: 0 4px;
+  }
+  input#code-salon { width: 120px; letter-spacing: 6px; text-transform: uppercase; }
+  .code-salon { font-size: 38px; letter-spacing: 8px; margin: 2px 0 6px; }
+  .liste-attente { font-size: 17px; margin: 10px 0; line-height: 1.6; }
+  .qr { display: block; margin: 10px auto 4px; width: 168px; height: 168px; }
+  @media (max-width: 760px), (pointer: coarse) { .qr { width: 132px; height: 132px; } }
+
+  /* --- Règles --- */
+  #btn-regles { position: absolute; top: 18px; right: 18px; pointer-events: auto; font-size: 15px; padding: 8px 16px; cursor: pointer; }
+  #modale-regles {
+    position: fixed; inset: 0; z-index: 50; display: flex; align-items: flex-start; justify-content: center;
+    padding: 20px; overflow-y: auto; pointer-events: auto;
+  }
+  #modale-regles.cache { display: none; }
+  .modale { padding: 22px; max-width: 490px; width: 100%; margin: auto; line-height: 1.55; }
+  .modale h2 { font-size: 22px; margin: 0 0 12px; text-align: center; }
+  .modale h3 { font-size: 17px; margin: 16px 0 6px; }
+  .modale p { margin: 0 0 10px; font-size: 15px; }
+  .modale ul { margin: 0 0 10px 18px; font-size: 15px; padding: 0; }
+  .modale li { margin-bottom: 5px; }
+  .modale table { width: 100%; border-collapse: collapse; margin: 8px 0; font-size: 14px; }
+  .modale td { padding: 5px 7px; text-align: left; border-bottom: 1px solid var(--bord); vertical-align: top; }
+  .modale td:first-child { white-space: nowrap; color: var(--texte); }
+  .modale .accent { color: var(--accent); font-weight: 700; }
+
+  .cache { display: none !important; }
+  .note { font-size: 12px; margin-top: 10px; }
+  .alerte { font-size: 13px; color: #e0a05a; margin-top: 8px; }
+
+  /* ================= Téléphones ================= */
+  @media (max-width: 760px), (pointer: coarse) {
+    #joueurs { top: 88px; left: 8px; right: 8px; flex-direction: row; flex-wrap: wrap; gap: 4px; justify-content: center; }
+    .joueur { padding: 3px 9px; font-size: 13px; min-width: 0; gap: 5px; }
+    .joueur .info { font-size: 11px; }
+    #bandeau { top: 12px; left: 8px; transform: none; text-align: left; }
+    #overlay #bandeau { max-width: calc(100vw - 175px); }   /* la place de « Changer de jeu », même avec une police plus large */
+    #message { font-size: 17px; }
+    #rappel { font-size: 12px; }
+    #compteur { font-size: 11px; padding: 2px 9px; margin-top: 3px; white-space: nowrap; }
+    #btn-regles { top: 10px; right: 10px; font-size: 13px; padding: 6px 12px; }
+    #panneau {
+      bottom: 0; left: 0; right: 0; transform: none; width: 100%; max-width: none; min-width: 0; box-sizing: border-box;
+      padding: 10px 10px calc(10px + env(safe-area-inset-bottom, 0px)); max-height: 62vh;
+    }
+    #panneau h2 { font-size: 17px; margin-bottom: 6px; }
+    #panneau p { font-size: 14px; margin-bottom: 8px; }
+    button { font-size: 15px; padding: 9px 14px; }
+    button.gros { font-size: 19px; padding: 12px 24px; }
+    .rangee { gap: 7px; }
+    input[type="text"] { width: 160px; font-size: 16px; }
+    input#code-salon { width: 104px; }
+    .code-salon { font-size: 30px; letter-spacing: 6px; }
+    .modale { padding: 16px; }
+    .modale h2 { font-size: 19px; }
+    .modale p, .modale ul { font-size: 14px; }
+  }
+  @media (max-height: 460px) {
+    #joueurs { top: 80px; }
+    #panneau { max-height: 78vh; padding: 8px 10px; }
+  }
+
+  /* Grande annonce pour toute la table (manche, fin du tour) */
+  .annonce-cf { position: fixed; left: calc(var(--zone-gauche, 0px) + 8px); right: calc(var(--zone-droite, 0px) + 8px); top: calc(var(--haut-libre, 14vh) + 6px); z-index: 60; text-align: center; pointer-events: none; }
+  .annonce-cf .gros { font: 900 clamp(30px, 10vmin, 78px)/1.05 'Outfit', system-ui, sans-serif; letter-spacing: 0.02em; color: var(--c);
+    text-shadow: 0 0 26px var(--c), 0 6px 22px rgba(0, 0, 0, 0.85); animation: cf-pop 0.45s cubic-bezier(.2, 1.6, .4, 1) both; }
+  .annonce-cf .petit { display: inline-block; margin-top: 12px; padding: 7px 16px; border-radius: 999px; background: rgba(0, 0, 0, 0.6);
+    border: 1px solid var(--c); color: #fff; font: 700 clamp(16px, 5vw, 22px)/1.25 'Outfit', system-ui, sans-serif; animation: cf-monte 0.4s 0.15s both; }
+  .annonce-cf.sort { animation: cf-sort 0.35s ease-in forwards; }
+  @keyframes cf-pop { from { opacity: 0; transform: scale(2.2) rotate(-6deg); } to { opacity: 1; transform: none; } }
+  @keyframes cf-monte { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+  @keyframes cf-sort { to { opacity: 0; transform: translateY(-16px) scale(0.92); } }
+  @media (prefers-reduced-motion: reduce) { .annonce-cf .gros, .annonce-cf .petit { animation: none; } }
+</style>
+<!-- Direction artistique commune ; le décor (derrière le comptoir) est dans da/themes/rush.js. -->
+<link rel="stylesheet" href="da/bar-moderne.css">
+<link rel="stylesheet" href="da/affiche.css">
+<link rel="stylesheet" href="da/mise-en-page.css">
+</head>
+<body>
+
+<div id="overlay">
+  <button id="btn-regles">Règles &#9432;</button>
+  <div id="joueurs"></div>
+  <div id="bandeau">
+    <div id="message">Le Coup de feu</div>
+    <div id="rappel"></div>
+    <div id="compteur"></div>
+  </div>
+  <div id="panneau"></div>
+</div>
+<div id="vignette"></div>
+
+<div id="modale-regles" class="cache">
+  <div class="modale">
+    <h2>Règles du Coup de feu</h2>
+    <p><span class="accent">Vous tenez le bar ensemble : tout le monde gagne, ou tout le monde perd.</span> Cinq services de deux minutes, trois vies.</p>
+    <h3>1. On s'organise (30 secondes)</h3>
+    <ul>
+      <li>Lis ton <span class="accent">poste</span> et dis aux autres ce que tu as.</li>
+      <li>Prends un <span class="accent">rôle</span> : chacun a un pouvoir qui aide la table.</li>
+      <li>Votez une <span class="accent">amélioration</span>, payée par la caisse du bar.</li>
+      <li>Dès le deuxième service, un <span class="accent">imprévu</span> tombe. Le dernier en a deux.</li>
+    </ul>
+    <h3>2. Le service (2 minutes)</h3>
+    <ul>
+      <li>Une commande s'affiche chez toi, mais les ingrédients sont <span class="accent">chez les autres</span>. Crie-la !</li>
+      <li>Tu entends un truc que tu as : appuie dessus. Il part à la commande la plus pressée.</li>
+      <li>Tu appuies pour rien : ça casse, ton poste se bloque 3 secondes.</li>
+      <li>Trop lent : le client part fâché. Trop de clients fâchés : le service est <span class="accent">raté</span>, le bar perd une vie.</li>
+      <li>Attention aux noms qui se ressemblent, et aux dosages : « 3 glaçons », ce n'est pas 2.</li>
+    </ul>
+    <h3>3. On boit</h3>
+    <ul>
+      <li>Service raté : tout le monde boit 2 gorgées.</li>
+      <li>Service parfait, aucun client perdu : vous désignez ensemble qui en boit 3.</li>
+      <li>Entre les deux : le plus maladroit du service en boit 1.</li>
+      <li>Plus de vie : le bar ferme, 3 gorgées pour tous.</li>
+    </ul>
+    <h3>Le reste</h3>
+    <ul>
+      <li>Un point par ingrédient donné, et un par ingrédient d'une commande que tu as fait servir. Une erreur en retire un. Ça désigne l'<span class="accent">employé du mois</span>, et le classement en Grande Soirée.</li>
+      <li>Qui ne touche plus à rien ne compte plus : il lui suffit d'appuyer pour revenir.</li>
+    </ul>
+    <p>De 2 à 12 joueurs, un quart d'heure. Un retardataire prend un poste tout de suite.</p>
+    <div class="rangee"><button id="btn-son" class="sombre petit"></button></div>
+
+    <div id="bloc-qr-regles" class="cache">
+      <h3>Inviter quelqu'un</h3>
+      <p>Salon <span class="accent" id="qr-code-salon">----</span> : fais scanner ce code, le prénom suffira.</p>
+      <canvas id="qr-regles" class="qr"></canvas>
+      <div id="qr-note-regles" class="note"></div>
+      <div class="rangee" style="margin-top:8px;">
+        <button id="copier-lien-regles" class="sombre">Copier le lien</button>
+      </div>
+    </div>
+
+    <div class="rangee" style="margin-top:14px;">
+      <button id="fermer-regles">Fermer</button>
+      <button id="quitter-table" class="sombre cache">Quitter la table</button>
+      <button id="menu-jeux" class="sombre">🎲 Tous les jeux</button>
+    </div>
+    <p class="note" style="text-align:center;">À consommer avec modération.</p>
+  </div>
+</div>
+
+<script src="commun/soiree.js"></script>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.min.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+} }
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { lisser as lisserScene } from './da/bar-moderne.js';
+import { modeLeger, optionsRendu, reglerRendu, surveillerFluidite } from './da/qualite.js';
+import { chope, eclairer, prenom as dessinerPrenom } from './da/patte.js';
+import { EN_FETE, animerFetes, cadeaux, guirlande, sapin } from './da/fetes3d.js';
+import { suivreZoneLibre } from './da/cadrage.js';
+import { creerSalon } from './commun/salon.js';
+import { dosesDe, gorgees, reglesDoses } from './commun/doses.js';
+import { FOND, LUMIERE, creerDecorRush, enseigne, lampe, preparerAmbianceRush, sonnette } from './da/themes/rush.js';
+
+// Version légère (interrupteur de l'accueil) : même scène, moins de détails.
+const LEGER = modeLeger();
+
+const elModaleRegles = document.getElementById('modale-regles');
+document.getElementById('btn-regles').addEventListener('click', () => {
+  salon.majQR();
+  document.getElementById('quitter-table').classList.toggle('cache', !enPartie);
+  elModaleRegles.classList.remove('cache');
+});
+document.getElementById('fermer-regles').addEventListener('click', () => elModaleRegles.classList.add('cache'));
+document.getElementById('menu-jeux').addEventListener('click', () => { location.href = 'index.html'; });
+elModaleRegles.addEventListener('click', e => { if (e.target === elModaleRegles) elModaleRegles.classList.add('cache'); });
+document.getElementById('quitter-table').addEventListener('click', () => salon.quitter());
+
+// =====================================================================
+// CONSTANTES
+// =====================================================================
+const COULEURS = [0x2f7fe0, 0xe2483a, 0x2fae5c, 0xa45ce0, 0xf0b81e, 0x18b3b8, 0xf47c20, 0xee5fa2];
+const DIFFICULTES = [
+  { id: 'tranquille', titre: 'Tranquille', texte: 'Les clients sont patients.' },
+  { id: 'normal', titre: 'Normal', texte: 'Il faut déjà bien crier.' },
+  { id: 'enfer', titre: 'Enfer', texte: 'Pour ceux qui ont déjà tenu le bar.' },
+];
+const TENIR = 900;                             // ms d'appui pour un bouton à tenir
+const CSS_HAUT = '#7fe0a0', CSS_OR = '#ffcf24', CSS_ROUGE = '#ff5232';
+
+// =====================================================================
+// SCÈNE / CAMÉRA / RENDU
+// =====================================================================
+const scene = new THREE.Scene();
+scene.fog = new THREE.FogExp2(FOND, 0.02);
+
+// Ce que la caméra doit montrer (da/cadrage.js) : les pintes et leurs bons, les trois lampes.
+let POINTS = [[-2, 1.9, -0.5], [2, 1.9, -0.5], [-2, 0, 1.2], [2, 0, 1.2]];
+const CAM_CIBLE = new THREE.Vector3(0, 0.8, 0), regard = CAM_CIBLE.clone();
+const CAM_POS = new THREE.Vector3(0, 2.4, 7);
+const camera = new THREE.PerspectiveCamera(38, window.innerWidth / window.innerHeight, 0.1, 50);
+const zone = suivreZoneLibre(cadrer, { colonne: true, hauteurMin: 0.2 });
+let demiL = 2, demiH = 1.1;
+function cadrer() {
+  const vHalf = THREE.MathUtils.degToRad(camera.fov) / 2;
+  const hHalf = Math.atan(Math.tan(vHalf) * camera.aspect);
+  const d = Math.max(demiL / (Math.tan(hHalf) * zone.c.fracL), demiH / (Math.tan(vHalf) * zone.c.fracH), 3) * zone.c.zoom;
+  CAM_POS.copy(CAM_CIBLE).addScaledVector(new THREE.Vector3(0, 0.26, 1).normalize(), d);
+  scene.fog.density = Math.min(0.02, 0.2 / d);
+}
+function viser(largeur, haut) {
+  if (demiL === largeur && CAM_CIBLE.y === haut / 2) return;
+  demiL = largeur; demiH = haut / 2 + 0.2;
+  POINTS = [[-largeur, haut, -0.5], [largeur, haut, -0.5], [-largeur, 0, 1.2], [largeur, 0, 1.2]];
+  CAM_CIBLE.set(0, haut / 2, 0);
+  cadrer();
+}
+cadrer();
+camera.position.copy(CAM_POS);
+camera.lookAt(CAM_CIBLE);
+
+const renderer = new THREE.WebGLRenderer(optionsRendu());
+renderer.setSize(window.innerWidth, window.innerHeight);
+reglerRendu(renderer);
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.2;
+document.body.appendChild(renderer.domElement);
+
+function redimensionner() {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  zone.recalculer();
+  cadrer();
+}
+window.addEventListener('resize', redimensionner);
+window.addEventListener('orientationchange', redimensionner);
+
+preparerAmbianceRush(renderer, scene, { leger: LEGER });
+eclairer(scene, { ...LUMIERE, leger: LEGER });
+creerDecorRush(scene, { leger: LEGER });
+const lumieres = [];                           // celles de la scène, qu'une panne baisse
+scene.traverse(o => { if (o.isLight) lumieres.push({ o, force: o.intensity }); });
+const neon = enseigne(), lampes = [-1.15, 0, 1.15].map(lampe), cloche = sonnette();
+cloche.position.set(0, 0, -0.5);
+scene.add(neon, cloche, ...lampes);
+// Lumière de fête quand l'Ambianceur chauffe la salle.
+const disco = new THREE.PointLight(0xff4ac0, 0, 8);
+disco.position.set(0, 1.7, 1.4);
+scene.add(disco);
+
+// Pendant les fêtes : guirlande au-dessus des étagères, sapin et cadeaux au bout du comptoir.
+if (EN_FETE) {
+  const n = 7, bord = Array.from({ length: n * 6 + 1 }, (_, k) =>
+    new THREE.Vector3((k / (n * 6) - 0.5) * 9, 3.02 - 0.24 * Math.abs(Math.sin(k / 6 * Math.PI)), -1.5));
+  scene.add(guirlande(bord, { epaisseur: 0.05, ecart: 0.34, leger: LEGER }));
+  const arbre = sapin({ leger: LEGER }); arbre.scale.setScalar(0.62); arbre.position.set(-3.1, 0, -0.5); scene.add(arbre);
+  const paquets = cadeaux(); paquets.scale.setScalar(0.7); paquets.position.set(3.05, 0, -0.5); scene.add(paquets);
+}
+
+// =====================================================================
+// LES PINTES ET LEURS BONS
+// =====================================================================
+function sprite(l, h, largeur, hauteur) {
+  const c = document.createElement('canvas'); c.width = l; c.height = h;
+  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false, fog: false, toneMapped: false }));
+  s.renderOrder = 10; s.scale.set(largeur, hauteur, 1);
+  return s;
+}
+function jeter(o) {
+  scene.remove(o);
+  o.traverse((x) => { if (x.isSprite) { x.material.map.dispose(); x.material.dispose(); } });
+}
+// Le bon : ce qui est fait, ce qui manque, et le temps qu'il reste.
+function dessinerBon(s, total, faits, part) {
+  const crans = Math.ceil(part * 12), cle = total + '/' + faits + '/' + crans;
+  if (s.userData.cle === cle) return;
+  s.userData.cle = cle;
+  const c = s.material.map.image, x = c.getContext('2d'), L = c.width, H = c.height;
+  x.clearRect(0, 0, L, H);
+  x.fillStyle = '#fffaf0'; x.beginPath(); x.roundRect(4, 4, L - 8, H - 8, 12); x.fill();
+  x.lineWidth = 6; x.strokeStyle = '#241c18'; x.stroke();
+  const r = Math.min(17, (L - 30) / total / 2.6);
+  for (let k = 0; k < total; k++) {
+    x.beginPath(); x.arc(L / 2 + (k - (total - 1) / 2) * r * 2.5, H * 0.38, r, 0, Math.PI * 2);
+    x.fillStyle = k < faits ? '#2fae5c' : '#d9cfbd'; x.fill(); x.lineWidth = 4; x.stroke();
+  }
+  x.fillStyle = '#d9cfbd'; x.fillRect(16, H * 0.7, L - 32, 14);
+  x.fillStyle = part > 0.5 ? '#2fae5c' : part > 0.25 ? '#f0a01e' : '#e2382e'; x.fillRect(16, H * 0.7, (L - 32) * crans / 12, 14);
+  s.material.map.needsUpdate = true;
+}
+
+let pintes = [];
+function placerPintes(etat) {
+  if (pintes.length > etat.joueurs.length) { pintes.forEach(p => jeter(p.groupe)); pintes = []; }
+  const n = etat.joueurs.length, large = n > 6 ? Math.ceil(n / 2) : n, taille = n > 8 ? 0.95 : n > 4 ? 1.1 : 1.3, pas = Math.min(1.05, 4.6 / large);
+  etat.joueurs.forEach((nom, i) => {
+    let p = pintes[i];
+    if (!p) {
+      const g = new THREE.Group(), corps = chope(COULEURS[i % COULEURS.length]), tag = sprite(384, 96, 0.9, 0.225), bon = sprite(160, 110, 0.44, 0.3);
+      bon.visible = false;
+      g.add(corps, tag, bon); lisserScene(g); scene.add(g);
+      p = pintes[i] = { groupe: g, corps, verre: corps.userData.verre, y0: corps.userData.verre.position.y, tag, bon, but: new THREE.Vector3(), saut: 0, casse: 0 };
+      g.position.set(0, 0, 3);
+    }
+    const endormi = etat.endormis[i] && !etat.partis[i], cle = nom + (i === MOI) + etat.partis[i] + endormi;
+    if (p.cle !== cle) {
+      p.cle = cle;
+      dessinerPrenom(p.tag.material.map.image.getContext('2d'), (endormi ? '💤 ' : '') + nom, { couleur: COULEURS[i % COULEURS.length], actif: i === MOI, absent: etat.partis[i] });
+      p.tag.material.map.needsUpdate = true;
+    }
+    p.corps.scale.setScalar(taille);
+    p.corps.userData.boire(etat.gorgees[i]);
+    const r = Math.floor(i / large), dans = Math.min(large, n - r * large), k = i - r * large;
+    p.but.set((k - (dans - 1) / 2) * pas, 0, n > 6 ? (r ? 1.05 : 0.15) : 0.5);
+    // Le prénom se lit au pied du verre, sur le devant ; le bon au-dessus.
+    const l = Math.min(0.95, pas * 0.98);
+    p.tag.scale.set(l, l / 4, 1); p.tag.position.set(0, 0.06, 0.34);
+    p.bon.position.set(0, taille * 0.44 + 0.2, 0);
+  });
+  // De la place pour les trois lampes, même à deux.
+  viser(Math.max(1.6, large * pas / 2 + 0.1), 1.85);
+}
+function placerScene(etat) {
+  placerPintes(etat);
+  lampes.forEach((l, k) => l.userData.allumer(k < etat.vies));
+}
+
+// Grande annonce HTML, la même pour tous.
+let annonce = null, minuteurAnnonce = null;
+function annoncer(gros, petit, couleur, duree) {
+  if (annonce) annonce.remove();
+  clearTimeout(minuteurAnnonce);
+  const a = annonce = element('div', 'annonce-cf');
+  a.style.setProperty('--c', couleur);
+  a.appendChild(element('div', 'gros', gros));
+  if (petit) a.appendChild(element('div', 'petit', petit));
+  document.body.appendChild(a);
+  minuteurAnnonce = setTimeout(() => { a.classList.add('sort'); setTimeout(() => a.remove(), 350); }, duree * 1000);
+}
+
+// =====================================================================
+// SON ET VIBREUR
+// =====================================================================
+let son = null, sonActif = true;
+try { sonActif = localStorage.getItem('coupdefeu.son') !== '0'; } catch (e) { /* tant pis */ }
+// Un navigateur ne laisse sortir un son qu'après un premier appui sur la page.
+document.addEventListener('pointerdown', () => {
+  try {
+    if (!son) son = new (window.AudioContext || window.webkitAudioContext)();
+    if (son.state !== 'running') son.resume().catch(() => {});
+  } catch (e) { /* pas de son */ }
+});
+function note(frequence, duree, quand = 0, volume = 0.18, forme = 'sine') {
+  if (!sonActif || !son || son.state !== 'running') return;
+  const o = son.createOscillator(), g = son.createGain(), t = son.currentTime + quand;
+  o.type = forme; o.frequency.value = frequence;
+  g.gain.setValueAtTime(volume, t); g.gain.exponentialRampToValueAtTime(0.001, t + duree);
+  o.connect(g).connect(son.destination);
+  o.start(t); o.stop(t + duree);
+}
+const sonCommande = () => { note(1560, 0.4); note(1560, 0.5, 0.16); };
+const sonDonne = () => note(700, 0.08, 0, 0.1);
+const sonServie = () => { note(660, 0.1); note(880, 0.1, 0.08); note(1320, 0.3, 0.16); };
+const sonFache = () => { note(300, 0.25, 0, 0.16, 'sawtooth'); note(210, 0.45, 0.2, 0.16, 'sawtooth'); };
+const sonCasse = () => { note(1900, 0.06, 0, 0.12, 'square'); note(900, 0.12, 0.05, 0.12, 'square'); note(300, 0.2, 0.1, 0.1, 'square'); };
+const sonAlerte = () => [0, 0.2, 0.4].forEach(q => { note(880, 0.14, q, 0.2, 'square'); });
+const sonTic = () => note(1100, 0.05, 0, 0.08, 'square');
+function vibrer(motif) { try { if (navigator.vibrate) navigator.vibrate(motif); } catch (e) { /* pas de vibreur */ } }
+const btnSon = document.getElementById('btn-son');
+function majBoutonSon() { btnSon.textContent = sonActif ? '🔔 Sons : oui' : '🔕 Sons : non'; }
+btnSon.addEventListener('click', () => {
+  sonActif = !sonActif;
+  try { localStorage.setItem('coupdefeu.son', sonActif ? '1' : '0'); } catch (e) { /* tant pis */ }
+  majBoutonSon();
+  if (sonActif) sonCommande();
+});
+majBoutonSon();
+
+// =====================================================================
+// CLIENT : messages du serveur
+// =====================================================================
+let MOI = 0;
+const elMessage = document.getElementById('message');
+const elRappel = document.getElementById('rappel');
+const elCompteur = document.getElementById('compteur');
+const elPanneau = document.getElementById('panneau');
+const elJoueurs = document.getElementById('joueurs');
+
+let etatCourant = null;
+let mien = null;              // { poste, commande, role, pouvoir, carte } : reçu par moi seul
+let recuEtat = 0, recuMien = 0;   // quand ils sont arrivés : les chronos continuent ici
+let secousse = 0;
+let clePanneau = '';
+let difficulteChoisie = 'normal';
+let dernierTic = null;
+
+function element(balise, classe, texte) {
+  const e = document.createElement(balise);
+  if (classe) e.className = classe;
+  if (texte !== undefined) e.textContent = texte;
+  return e;
+}
+const couleurCss = (i) => '#' + COULEURS[i % COULEURS.length].toString(16).padStart(6, '0');
+const assis = (etat) => MOI < etat.joueurs.length;
+const nomDe = (etat, i) => (i === MOI ? 'toi' : etat.joueurs[i]);
+const Maj = (t) => t.charAt(0).toUpperCase() + t.slice(1);
+const roleDe = (etat, id) => etat.catalogue.find(r => r.id === id) || null;
+const presents = (etat) => etat.joueurs.map((_, i) => i).filter(i => !etat.partis[i]);
+const eveilles = (etat) => presents(etat).filter(i => !etat.endormis[i]);
+// Le temps est gelé quand il manque du monde : les chronos aussi.
+const reste = (s, recu) => (s === null || s === undefined ? 0 : Math.max(0, s - (etatCourant.phase === 'attente' ? 0 : (Date.now() - recu) / 1000)));
+const resteEtat = (s) => reste(s, recuEtat);
+const delai = () => (etatCourant.delai === null || etatCourant.delai === undefined ? null : Math.max(0, etatCourant.delai - (Date.now() - recuEtat) / 1000));
+const enService = () => enPartie && !!etatCourant && etatCourant.phase === 'service';
+
+function clientRecevoir(msg) {
+  const etat = etatCourant;
+  switch (msg.type) {
+    case 'ton_index':
+      MOI = msg.index;
+      salon.garderPlace(msg);
+      if (!enPartie) salon.panneauAttente();
+      break;
+    case 'joueur_rejoint':
+      salon.joueurs = msg.joueurs;
+      if (enPartie) elRappel.textContent = msg.nom + (msg.retour ? ' est de retour.' : ' rejoint l’équipe.');
+      else salon.panneauAttente();
+      break;
+    case 'joueur_parti':
+      salon.joueurs = msg.joueurs;
+      if (enPartie) elRappel.textContent = msg.nom + ' a quitté le bar.';
+      else salon.panneauAttente();
+      break;
+    case 'cf_demarree':
+      enPartie = true;
+      etatCourant = mien = null;
+      clePanneau = '';
+      break;
+    case 'cf_prive': {
+      const avant = mien;
+      MOI = msg.index;
+      mien = msg; recuMien = Date.now();
+      if (enService() && msg.commande && (!avant || !avant.commande || avant.commande.no !== msg.commande.no)) { sonCommande(); vibrer(80); }
+      if (etat) rafraichirPanneau();
+      break;
+    }
+    case 'cf_etat':
+      appliquerEtat(msg);
+      break;
+    case 'cf_donne':
+      if (pintes[msg.joueur]) pintes[msg.joueur].saut = 0.5;
+      if (msg.joueur === MOI) { sonDonne(); montrerRecu(); }
+      break;
+    case 'cf_servie':
+      if (pintes[msg.joueur]) pintes[msg.joueur].saut = 1;
+      sonServie();
+      elRappel.textContent = '✅ ' + msg.nom + ', +' + msg.gain + ' €';
+      break;
+    case 'cf_ratee':
+      if (pintes[msg.joueur]) pintes[msg.joueur].casse = 1;
+      sonFache(); secousse = Math.max(secousse, 0.4);
+      if (msg.joueur === MOI) vibrer([120, 60, 120]);
+      if (etat) elRappel.textContent = '😡 ' + msg.nom + ' : il manquait ' + msg.manque.map(m => m.texte + (m.chez === null ? '' : ' (' + nomDe(etat, m.chez) + ')')).join(', ');
+      break;
+    case 'cf_casse':
+      if (pintes[msg.joueur]) pintes[msg.joueur].casse = 1;
+      if (msg.joueur === MOI) { sonCasse(); vibrer(200); }
+      break;
+    case 'cf_imprevu': {
+      const x = etat && etat.imprevus.find(v => v.id === msg.id);
+      if (!x) break;
+      if (msg.id === 'fut') { sonAlerte(); vibrer([200, 80, 200]); }
+      else { if (msg.id !== 'panne') sonAlerte(); annoncer(x.icone + ' ' + x.titre, '', CSS_OR, 1.8); }
+      break;
+    }
+    case 'cf_echange':
+      sonAlerte(); vibrer([100, 60, 100]);
+      if (msg.groupes.some(g => g.includes(MOI))) annoncer('🔀 Nouveau poste !', 'Relis tes boutons', CSS_ROUGE, 1.8);
+      break;
+    case 'cf_fut':
+      if (msg.change) { sonServie(); annoncer('🛢️ Fût changé !', '', CSS_HAUT, 1.4); }
+      else { sonFache(); if (etat) annoncer('🛢️ Trop tard', msg.manquent.map(i => Maj(nomDe(etat, i))).join(', '), CSS_ROUGE, 1.8); }
+      break;
+    case 'cf_pousse':
+      if (pintes[msg.joueur]) pintes[msg.joueur].saut = 0.6;
+      break;
+    case 'cf_pouvoir': {
+      const r = etat && roleDe(etat, msg.role);
+      if (r) elRappel.textContent = r.icone + ' ' + Maj(nomDe(etat, msg.joueur)) + ' : ' + r.bouton.charAt(0).toLowerCase() + r.bouton.slice(1);
+      if (pintes[msg.joueur]) pintes[msg.joueur].saut = 1;
+      break;
+    }
+    case 'cf_avis':
+      sonAlerte(); vibrer([80, 50, 80]);
+      annoncer('🙄 Il change d’avis', msg.avant + ' : non, ' + msg.apres, CSS_ROUGE, 2.2);
+      break;
+    case 'erreur':
+      elRappel.textContent = msg.message;
+      if (enPartie && etat) rafraichirPanneau(true);
+      break;
+  }
+}
+
+// =====================================================================
+// APPLICATION DE L'ÉTAT
+// =====================================================================
+function appliquerEtat(etat) {
+  const avant = etatCourant;
+  enPartie = true;
+  etatCourant = etat; recuEtat = Date.now();
+  reglesDoses('coupdefeu', etat);
+  if (DIFFICULTES.some(d => d.id === etat.difficulte)) difficulteChoisie = etat.difficulte;
+  const nouvelle = !avant || avant.phase !== etat.phase || avant.service !== etat.service;
+  placerScene(etat);
+  if (nouvelle) { dernierTic = null; rolesOuverts = false; if (avant) animer(etat, avant); }
+  majBandeau(etat, nouvelle);
+  majListe(etat);
+  rafraichirPanneau(nouvelle);
+  battre();
+}
+
+function animer(etat, avant) {
+  if (etat.phase === 'briefing' && etat.imprevus.length) { sonAlerte(); vibrer(60); }
+  else if (etat.phase === 'service' && avant.phase === 'briefing') { annoncer('C’est parti !', 'Service ' + etat.service + ' / ' + etat.nb_services, CSS_OR, 1.4); sonAlerte(); vibrer([80, 60, 160]); }
+  else if (avant.phase === 'service' && etat.phase === 'tournee') { annoncer('Service parfait !', 'Aucun client perdu', CSS_HAUT, 2.2); sonServie(); }
+  else if (avant.phase === 'service' && (etat.phase === 'bilan' || etat.phase === 'fin')) {
+    if (etat.vies < avant.vies) { secousse = 1; annoncer(etat.vies ? 'Service raté' : 'Le bar ferme', etat.vies ? 'Le bar perd une vie' : '', CSS_ROUGE, 2.4); sonFache(); vibrer([200, 80, 300]); }
+    else { annoncer('Service terminé', '+' + etat.gain_service + ' €', CSS_OR, 1.8); sonServie(); }
+  }
+}
+
+// =====================================================================
+// BANDEAU, COMPTEUR, LISTE DES JOUEURS
+// =====================================================================
+function majBandeau(etat, nouvelle) {
+  elMessage.textContent = { fin: 'Fin de la partie', attente: 'En attente', briefing: 'On s’organise', service: 'Service ' + etat.service + '/' + etat.nb_services, tournee: 'Service parfait', bilan: 'Fin du service ' + etat.service }[etat.phase];
+  // En plein service, le bandeau raconte ce qui se passe : l'état ne doit pas l'effacer.
+  if (nouvelle || etat.phase !== 'service') elRappel.textContent = etat.phase === 'service' ? '' : etat.message || '';
+}
+function majCompteur() {
+  const etat = etatCourant;
+  if (!etat || !enPartie || etat.phase === 'fin') { elCompteur.textContent = ''; return; }
+  const s = delai(), parts = ['❤️'.repeat(etat.vies) + '🖤'.repeat(Math.max(0, etat.vies_max - etat.vies))];
+  if (etat.phase === 'service') parts.push('😡 ' + etat.faches + ' / ' + etat.limite);
+  else parts.push(etat.caisse + ' €');
+  if (s !== null) parts.push('⏱ ' + Math.ceil(s) + ' s');
+  elCompteur.textContent = parts.join(' · ');
+}
+
+function majListe(etat) {
+  elJoueurs.textContent = '';
+  const serre = etat.joueurs.length > 8;
+  elJoueurs.classList.toggle('nombreux', serre);
+  etat.joueurs.forEach((nom, i) => {
+    const d = element('div', 'joueur' + (etat.partis[i] ? ' absent' : '') + (i === MOI ? ' actif' : ''));
+    d.style.setProperty('--c', couleurCss(i));
+    const p = element('span', 'pastille'), role = roleDe(etat, etat.roles[i]);
+    p.style.background = couleurCss(i);
+    d.append(p, element('span', 'nom', serre && i === MOI ? 'Toi' : nom),
+      element('span', 'info', (etat.phase === 'fin' ? '' : etat.endormis[i] && !etat.partis[i] ? '💤 ' : role ? role.icone + ' ' : '') + etat.points[i]));
+    if (role) d.title = role.titre;
+    elJoueurs.appendChild(d);
+  });
+}
+
+// Les chronos battent ici, sans attendre le serveur et sans refaire les boutons.
+function battre() {
+  if (!enPartie || !etatCourant) return;
+  const etat = etatCourant, s = delai();
+  majCompteur();
+  if (['service', 'briefing'].includes(etat.phase) && s !== null && s <= 5 && s > 0 && Math.ceil(s) !== dernierTic) { dernierTic = Math.ceil(s); sonTic(); }
+  etat.commandes.forEach((c, i) => {
+    const p = pintes[i];
+    if (!p) return;
+    p.bon.visible = !!c && (etat.phase === 'service' || etat.phase === 'attente');
+    if (c) dessinerBon(p.bon, c.total, c.faits, Math.min(1, resteEtat(c.reste) / Math.max(1, c.duree)));
+  });
+  if (etat.phase !== 'service' || !elPanneau.classList.contains('service-cf')) return;
+  const c = etat.commandes[MOI], temps = elPanneau.querySelector('.commande-cf .temps');
+  if (temps && c) {
+    const r = resteEtat(c.reste), part = Math.min(1, r / Math.max(1, c.duree));
+    temps.style.transform = 'scaleX(' + part.toFixed(3) + ')';
+    temps.className = 'temps' + (part <= 0.25 ? ' urgent' : part <= 0.5 ? ' moyen' : '');
+    temps.parentElement.classList.toggle('presse', part <= 0.25);
+    const e = temps.parentElement.querySelector('.secondes');
+    if (e) e.textContent = Math.ceil(r) + ' s';
+  }
+  const poste = elPanneau.querySelector('.poste-cf');
+  if (poste) {
+    const b = resteEtat(etat.bloques[MOI]), noir = resteEtat(etat.noir) > 0;
+    poste.classList.toggle('bloque', b > 0);
+    if (b > 0) poste.querySelector('.casse-cf').textContent = 'Cassé ! ' + Math.ceil(b);
+    if (poste.classList.contains('noir') !== noir) { poste.classList.toggle('noir', noir); nommer(poste, noir); }
+  }
+  const f = elPanneau.querySelector('.fut-cf'), manquent = eveilles(etat).filter(i => etat.fut && !aPousse(etat, i));
+  if (f && etat.fut) f.querySelector('small').textContent = Math.ceil(resteEtat(etat.fut.reste)) + ' s, il en manque ' + manquent.length;
+  const pv = elPanneau.querySelector('.pouvoir-cf');
+  if (pv && mien && mien.pouvoir !== null) {
+    const r = reste(mien.pouvoir, recuMien), role = roleDe(etat, mien.role), utilise = r > 500;
+    pv.disabled = r > 0;
+    pv.textContent = role.icone + ' ' + role.bouton + (utilise ? ' (déjà fait)' : r > 0 ? ' (' + Math.ceil(r) + ' s)' : '');
+  }
+}
+setInterval(battre, 200);
+
+// =====================================================================
+// PANNEAUX
+// =====================================================================
+function cacherPanneau() { elPanneau.className = 'cache'; elPanneau.innerHTML = ''; clePanneau = ''; }
+function bouton(texte, classe, onClick) {
+  const b = element('button', classe || '', texte);
+  b.addEventListener('click', onClick);
+  return b;
+}
+function boutonMenuJeux() { return bouton('🎲 Tous les jeux', 'sombre', () => { location.href = 'index.html'; }); }
+function ouvrirPanneau(titre) {
+  elPanneau.className = '';
+  elPanneau.innerHTML = '';
+  if (titre) elPanneau.appendChild(element('h2', '', titre));
+  return elPanneau;
+}
+function aide(texte) { return element('p', 'aide', texte); }
+function rangee(...boutons) { const r = element('div', 'rangee'); r.append(...boutons); return r; }
+// Gèle le panneau le temps que la réponse arrive ; rendu après 3 s si le message s'est perdu.
+function agir(msg) {
+  elPanneau.querySelectorAll('button').forEach(b => { b.disabled = true; });
+  salon.envoyer(msg);
+  const cle = clePanneau;
+  setTimeout(() => { if (cle === clePanneau) rafraichirPanneau(true); }, 3000);
+}
+
+// Reconstruit seulement quand il change de forme : les boutons restent sous le doigt.
+function rafraichirPanneau(forcer) {
+  if (!enPartie || !etatCourant) return;
+  const etat = etatCourant;
+  if (etat.phase === 'service' && assis(etat) && mien) { panneauService(etat, forcer); return; }
+  const cle = JSON.stringify([etat.phase, etat.service, MOI, etat.joueurs.length,
+    etat.phase === 'briefing' ? [etat.roles, etat.votes, etat.offres, etat.caisse, etat.imprevus, rolesOuverts, etat.partis, etat.prets[MOI], etat.endormis[MOI], mien && [mien.poste, mien.carte]] : '',
+    etat.phase === 'tournee' ? [etat.votes, etat.partis] : '', etat.phase === 'bilan' ? [etat.prets[MOI], etat.bilan] : '',
+    etat.phase === 'fin' ? [joueursProchainePartie(etat), difficulteChoisie] : '']);
+  if (forcer || cle !== clePanneau) {
+    const defile = elPanneau.scrollTop, tete = (c) => c.split(',').slice(0, 4).join(), meme = tete(cle) === tete(clePanneau);
+    clePanneau = cle;
+    ({ briefing: panneauBriefing, service: panneauSpectateur, tournee: panneauTournee, bilan: panneauBilan, attente: panneauPause, fin: panneauFin })[etat.phase](etat);
+    elPanneau.scrollTop = meme ? defile : 0;
+  }
+  const c = elPanneau.querySelector('.compte');
+  if (c) c.textContent = compte(etat);
+}
+const compte = (etat) => presents(etat).filter(i => (etat.phase === 'tournee' ? etat.votes[i] !== null : etat.prets[i])).length + ' / ' + presents(etat).length + (etat.phase === 'tournee' ? ' ont voté' : ' prêts');
+
+function carte(icone, titre, texte) {
+  const d = element('div', 'carte-cf'), t = element('span', '', texte);
+  t.prepend(element('b', '', titre));
+  d.append(element('i', '', icone), t);
+  return d;
+}
+const nomBouton = (b) => b.icone + ' ' + b.nom;
+
+function panneauSpectateur(etat) {
+  const p = ouvrirPanneau('Tu regardes');
+  p.appendChild(aide('Service ' + etat.service + ' sur ' + etat.nb_services + '. Tu peux crier aussi.'));
+}
+
+// --- Le briefing : imprévus, poste, rôle, amélioration ---
+function panneauBriefing(etat) {
+  if (!assis(etat) || !mien) { panneauSpectateur(etat); return; }
+  const p = ouvrirPanneau();
+  p.classList.add('grand-cf');
+  if (etat.imprevus.length) {
+    const l = element('div', 'cartes-cf');
+    etat.imprevus.forEach(x => l.appendChild(carte(x.icone, x.titre, x.texte)));
+    p.appendChild(l);
+  } else if (etat.service === 1) p.appendChild(aide('Une commande va s’afficher chez toi. Les ingrédients sont chez les autres : crie-la, et écoute !'));
+  p.appendChild(element('div', 'titre-cf', 'Ton poste, dis-le aux autres'));
+  const puces = element('div', 'puces-cf');
+  mien.poste.forEach(b => puces.appendChild(element('span', '', nomBouton(b))));
+  p.appendChild(puces);
+
+  if (etat.offres.length) {
+    const t = element('div', 'titre-cf', 'On achète quoi ?');
+    t.appendChild(element('span', '', 'Caisse : ' + etat.caisse + ' €'));
+    p.appendChild(t);
+    const v = element('div', 'grille-cf');
+    [...etat.offres, { id: 'garder', titre: 'On garde', icone: '💰', texte: 'Pour plus tard.', prix: 0 }].forEach((o) => {
+      const voix = etat.votes.filter((x, i) => x === o.id && !etat.partis[i]).length;
+      const b = bouton(o.icone + ' ' + o.titre + (o.prix ? ' (' + o.prix + '\u00a0€)' : ''), 'sombre' + (etat.votes[MOI] === o.id ? ' choisi' : ''), () => { if (etatCourant.votes[MOI] !== o.id) agir({ type: 'cf_voter', choix: o.id }); });
+      b.append(element('small', '', o.texte));
+      if (voix) b.append(element('small', 'gens', voix + ' voix'));
+      if (o.prix > etat.caisse) b.disabled = true;
+      v.appendChild(b);
+    });
+    p.appendChild(v);
+  }
+  blocRoles(p, etat);
+  if (mien.carte) p.append(element('div', 'titre-cf', 'Qui a quoi'), blocCarte(etat));
+  if (etat.achats.length) p.appendChild(element('div', 'note', 'Déjà acheté : ' + etat.achats.map(a => a.icone + ' ' + a.titre).join(', ')));
+  boutonPret(p, etat, 'On ouvre ! ▶');
+}
+// Après le premier service, le rôle tient sur une ligne : la place va aux achats.
+let rolesOuverts = false;
+function blocRoles(p, etat) {
+  const mienRole = roleDe(etat, etat.roles[MOI]);
+  p.appendChild(element('div', 'titre-cf', 'Ton rôle'));
+  if (mienRole && etat.service > 1 && !rolesOuverts) {
+    p.appendChild(bouton(mienRole.icone + ' ' + mienRole.titre + ' (changer)', 'sombre role-cf', () => { rolesOuverts = true; rafraichirPanneau(true); }));
+    return;
+  }
+  const g = element('div', 'grille-cf');
+  etat.catalogue.forEach((r) => {
+    const la = etat.roles.map((x, i) => i).filter(i => etat.roles[i] === r.id && !etat.partis[i]), moi = etat.roles[MOI] === r.id;
+    const b = bouton(r.icone + ' ' + r.titre, 'sombre' + (moi ? ' choisi' : ''), () => {
+      rolesOuverts = false;
+      if (etatCourant.roles[MOI] === r.id) rafraichirPanneau(true); else agir({ type: 'cf_role', role: r.id });
+    });
+    b.append(element('small', '', r.texte));
+    if (la.length) b.append(element('small', 'gens', la.map(i => Maj(nomDe(etat, i))).join(', ')));
+    if (!moi && la.length >= etat.places_role) b.disabled = true;
+    g.appendChild(b);
+  });
+  p.appendChild(g);
+}
+function boutonPret(p, etat, texte) {
+  const s = bouton(etat.prets[MOI] ? 'En attente des autres…' : texte, '', () => agir({ type: 'cf_pret' }));
+  s.disabled = !!etat.prets[MOI];
+  const bas = rangee(s); bas.classList.add('bas-cf'); bas.appendChild(element('div', 'compte'));
+  p.appendChild(bas);
+}
+function blocCarte(etat) {
+  const c = element('div', 'carte-postes');
+  mien.carte.forEach(x => { const d = element('div', '', x.poste.map(nomBouton).join(', ')); d.prepend(element('b', '', etat.joueurs[x.joueur] + ' : ')); c.appendChild(d); });
+  return c;
+}
+
+// --- Le service : chaque morceau ne se refait que quand LUI change ---
+const cles = {};
+function morceau(nom, valeur, refaire) {
+  const cle = JSON.stringify(valeur), e = elPanneau.querySelector('.z-' + nom);
+  if (cles[nom] === cle) return;
+  cles[nom] = cle;
+  e.textContent = '';
+  refaire(e);
+}
+function panneauService(etat, forcer) {
+  if (forcer || !elPanneau.classList.contains('service-cf')) {
+    const p = ouvrirPanneau();
+    p.classList.add('service-cf');
+    clePanneau = 'service';
+    ['fut', 'commande', 'cris', 'poste', 'pouvoir', 'carte'].forEach(n => { cles[n] = null; p.appendChild(element('div', 'z-' + n)); });
+  }
+  const dort = etat.endormis[MOI], c = mien.commande;
+  morceau('fut', [!!etat.fut, etat.fut && etat.fut.faits, dort], (e) => {
+    if (dort) { e.append(aide('Tu ne touchais plus à rien : on joue sans toi.'), bouton('Je suis là !', 'fut-cf', () => salon.envoyer({ type: 'cf_present' }))); return; }
+    if (!etat.fut) return;
+    const fait = aPousse(etat, MOI), b = bouton(fait ? '🛢️ Tu pousses !' : '🛢️ Pousser le fût !', 'fut-cf', () => { b.disabled = true; salon.envoyer({ type: 'cf_pousser' }); });
+    b.disabled = fait; b.appendChild(element('small', '', '')); e.appendChild(b);
+  });
+  const vieux = commandeVue;
+  morceau('commande', [c, dort], (e) => {
+    const d = element('div', 'commande-cf');
+    if (!c) { d.appendChild(element('div', 'vide', dort ? 'Tu dors' : 'Pas de client : écoute les autres !')); e.appendChild(d); return; }
+    const n = element('div', 'nom', c.nom + ', crie-la !'), l = element('ul', c.etapes.length > 2 ? 'deux' : '');
+    n.appendChild(element('span', 'secondes', ''));
+    c.etapes.forEach((x, k) => {
+      const change = vieux && vieux.no === c.no && vieux.etapes[k] && vieux.etapes[k].texte !== x.texte;
+      l.appendChild(element('li', (x.fait ? 'fait' : '') + (x.texte.length > 24 ? ' long' : '') + (change ? ' neuf' : ''), x.texte));
+    });
+    d.append(n, l, element('div', 'temps')); e.appendChild(d);
+  });
+  commandeVue = c;
+  // Les robots ne parlent pas : leur commande s'écrit.
+  morceau('cris', etat.cris, (e) => {
+    const l = element('div', 'cris-cf');
+    etat.cris.forEach(x => { const d = element('div', '', x.textes.join(', ')); d.prepend(element('b', '', etat.joueurs[x.joueur] + ' : ')); l.appendChild(d); });
+    e.appendChild(l);
+  });
+  morceau('poste', mien.poste, (e) => {
+    const g = element('div', 'poste-cf'), simples = mien.poste.filter(b => b.genre !== 'dose');
+    simples.forEach((b, k) => g.appendChild(b.genre === 'tenir' ? boutonTenir(b, k === simples.length - 1 && k % 2 === 0) : boutonSimple(b, k === simples.length - 1 && k % 2 === 0)));
+    mien.poste.filter(b => b.genre === 'dose').forEach((b) => {
+      const d = element('div', 'dose-cf'), t = element('span', 'nommable', nomBouton(b));
+      t.dataset.nom = nomBouton(b); d.appendChild(t);
+      b.valeurs.forEach(v => { const x = bouton(v, 'sombre', () => appuyer(b.id, v, x)); x.dataset.bouton = b.id; x.dataset.valeur = v; d.appendChild(x); });
+      g.appendChild(d);
+    });
+    g.appendChild(element('div', 'casse-cf', 'Cassé !'));
+    if (resteEtat(etat.noir) > 0) { g.classList.add('noir'); nommer(g, true); }
+    e.appendChild(g);
+  });
+  morceau('pouvoir', [mien.role, mien.pouvoir === null], (e) => {
+    if (mien.pouvoir === null || !roleDe(etat, mien.role)) return;
+    const b = bouton('', 'pouvoir-cf sombre', () => { b.disabled = true; salon.envoyer({ type: 'cf_pouvoir' }); });
+    e.appendChild(b);
+  });
+  morceau('carte', mien.carte, (e) => { if (mien.carte) { e.append(element('div', 'titre-cf', 'Qui a quoi'), blocCarte(etat)); } });
+  battre();
+}
+let commandeVue = null, dernierBouton = null;
+const aPousse = (etat, i) => etat.fut.faits.includes(i);
+function appuyer(id, valeur, b) { dernierBouton = b; salon.envoyer({ type: 'cf_appuyer', bouton: id, valeur }); }
+function montrerRecu() {
+  const b = dernierBouton;
+  if (!b) return;
+  b.classList.add('recu'); setTimeout(() => b.classList.remove('recu'), 350);
+}
+function boutonNomme(b, classe, seul) {
+  const x = element('button', 'sombre ' + classe + (seul ? ' seul' : '')), n = element('span', 'nommable', nomBouton(b));
+  n.dataset.nom = nomBouton(b); x.dataset.bouton = b.id;
+  x.appendChild(n);
+  return x;
+}
+function boutonSimple(b, seul) { const x = boutonNomme(b, '', seul); x.addEventListener('click', () => appuyer(b.id, null, x)); return x; }
+function boutonTenir(b, seul) {
+  const x = boutonNomme(b, 'tenir', seul);
+  x.appendChild(element('small', '', 'reste appuyé'));
+  let m = null;
+  const lacher = () => { clearTimeout(m); m = null; x.classList.remove('tenu'); };
+  x.addEventListener('pointerdown', () => { lacher(); x.classList.add('tenu'); m = setTimeout(() => { lacher(); appuyer(b.id, null, x); }, TENIR); });
+  ['pointerup', 'pointercancel', 'pointerleave'].forEach(e => x.addEventListener(e, lacher));
+  x.addEventListener('contextmenu', e => e.preventDefault());
+  return x;
+}
+// Panne de lumière : les noms s'effacent, les boutons restent à leur place.
+function nommer(poste, noir) { poste.querySelectorAll('.nommable').forEach(n => { n.textContent = noir ? '???' : n.dataset.nom; }); }
+
+// --- Service parfait : la table désigne qui boit ---
+function panneauTournee(etat) {
+  const n = dosesDe('coupdefeu', etat).parfait;
+  if (!assis(etat)) { panneauSpectateur(etat); return; }
+  const p = ouvrirPanneau('Qui boit ' + gorgees(n) + ' ?');
+  p.classList.add('grand-cf');
+  p.appendChild(aide('Aucun client perdu : vous choisissez ensemble. À égalité, ils boivent tous.'));
+  const g = element('div', 'grille-cf trois');
+  presents(etat).forEach((i) => {
+    const voix = etat.votes.filter((x, j) => x === i && !etat.partis[j]).length;
+    const b = bouton(etat.joueurs[i], 'sombre' + (etat.votes[MOI] === i ? ' choisi' : ''), () => { if (etatCourant.votes[MOI] !== i) agir({ type: 'cf_voter', choix: i }); });
+    b.appendChild(element('small', voix ? 'gens' : '', voix ? voix + ' voix' : ' '));
+    g.appendChild(b);
+  });
+  p.append(g, element('div', 'compte'));
+}
+
+// --- Le bilan du service ---
+function quiBoit(etat, boit) {
+  const b = boit.map((n, i) => [i, n]).filter(([, n]) => n).sort((x, y) => (y[0] === MOI) - (x[0] === MOI));
+  if (b.length > 1 && b.length === presents(etat).length && b.every(([, n]) => n === b[0][1])) return aide('🍺 Tout le monde boit ' + gorgees(b[0][1]) + '.');
+  return aide(b.length ? '🍺 ' + b.map(([i, n]) => Maj(nomDe(etat, i)) + ' ' + gorgees(n)).join(', ') : 'Personne ne boit.');
+}
+function lignesManques(etat, manques) {
+  const l = element('div', 'lignes-cf serre');
+  manques.forEach(m => {
+    const e = element('div', 'ligne-cf'), t = element('span', '', m.nom + (m.joueur === null ? '' : ' (' + nomDe(etat, m.joueur) + ')'));
+    t.appendChild(element('small', '', 'Manquait : ' + m.manque.map(x => x.texte + (x.chez === null ? '' : ', chez ' + nomDe(etat, x.chez))).join(' ; ')));
+    e.append(element('span', '', '😡'), t); l.appendChild(e);
+  });
+  return l;
+}
+function panneauBilan(etat) {
+  const b = etat.bilan, p = ouvrirPanneau(b.rate ? 'Service raté' : b.parfait ? 'Service parfait !' : 'Service tenu');
+  p.classList.add('grand-cf');
+  p.appendChild(aide(b.servies + (b.servies > 1 ? ' clients servis, ' : ' client servi, ') + (b.rates ? b.rates + (b.rates > 1 ? ' perdus' : ' perdu') : 'aucun perdu') + ', +' + b.gain + ' €.'));
+  if (b.rate && b.rates < etat.limite) p.appendChild(aide('Trop peu de clients servis : le bar n’a pas tourné.'));
+  p.appendChild(quiBoit(etat, b.boit));
+  if (!b.rate && b.maladroits.length && !b.parfait) p.appendChild(element('div', 'titre-soiree', '🤦 Le plus maladroit : ' + b.maladroits.map(i => nomDe(etat, i)).join(', ')));
+  if (b.manques.length) p.appendChild(lignesManques(etat, b.manques));
+  if (assis(etat)) boutonPret(p, etat, etat.service < etat.nb_services && etat.vies ? 'La suite ▶' : 'Le résultat ▶');
+}
+
+function panneauPause() {
+  const p = ouvrirPanneau('Il manque du monde');
+  p.appendChild(aide('Il faut être deux pour tenir le bar. Le service reprend où il en était dès que quelqu’un revient, sinon on ferme dans une minute.'));
+}
+
+// --- Fin de partie ---
+function panneauFin(etat) {
+  const f = etat.final, p = ouvrirPanneau(f.gagne ? '🏆 Le bar a tenu !' : '💥 Le bar a fermé');
+  p.classList.add('grand-cf');
+  p.appendChild(aide((f.gagne ? etat.nb_services + ' services, ' : f.tenus + (f.tenus > 1 ? ' services tenus' : ' service tenu') + ' sur ' + etat.nb_services + ', ') + f.recette + ' € de recette.'));
+  const noms = (liste) => liste.map(i => nomDe(etat, i)).join(', ');
+  if (f.employes.length) p.appendChild(element('div', 'titre-soiree', '🏅 Employé du mois : ' + noms(f.employes)));
+  if (f.maladroits.length) p.appendChild(element('div', 'titre-soiree', '🤦 Le plus maladroit : ' + noms(f.maladroits)));
+  if (f.boit.some(Boolean)) p.appendChild(quiBoit(etat, f.boit));
+  const l = element('div', 'lignes-cf' + (etat.joueurs.length > 5 ? ' serre' : ''));
+  f.classement.forEach((i, k) => {
+    const e = element('div', 'ligne-cf' + (i === MOI ? ' moi' : '')), t = element('span', '', etat.joueurs[i]);
+    t.appendChild(element('small', '', f.donnes[i] + (f.donnes[i] > 1 ? ' ingrédients donnés, ' : ' ingrédient donné, ') + f.servies[i] + (f.servies[i] > 1 ? ' commandes servies, ' : ' commande servie, ') + f.casses[i] + (f.casses[i] > 1 ? ' erreurs' : ' erreur')));
+    e.append(element('span', '', String(k + 1)), t, element('b', '', String(etat.points[i])));
+    l.appendChild(e);
+  });
+  p.appendChild(l);
+  const n = joueursProchainePartie(etat);
+  p.appendChild(blocReglage(() => rafraichirPanneau(true)));
+  if (n < JOUEURS_MIN) p.appendChild(aide('Il faut au moins ' + JOUEURS_MIN + ' joueurs présents pour rejouer.'));
+  const b = bouton('Rejouer', '', () => Soiree.lancer('coupdefeu', (options) => agir({ ...messageDemarrer(), ...options })));
+  b.disabled = n < JOUEURS_MIN || n > JOUEURS_MAX;
+  p.appendChild(rangee(b, boutonMenuJeux()));
+}
+
+// --- Réglage : la difficulté ---
+function joueursProchainePartie(etat) {
+  return Math.max(0, (salon.joueurs.length || etat.joueurs.length) - etat.partis.filter(Boolean).length);
+}
+function messageDemarrer() { return { type: 'cf_demarrer', difficulte: difficulteChoisie }; }
+function blocReglage(redessiner) {
+  const d = element('div');
+  d.appendChild(element('div', 'reglage-titre', DIFFICULTES.find(x => x.id === difficulteChoisie).texte + ' Environ un quart d’heure.'));
+  d.appendChild(rangee(...DIFFICULTES.map(x => bouton(x.titre, 'sombre petit' + (x.id === difficulteChoisie ? ' choisi' : ''), () => { difficulteChoisie = x.id; redessiner(); }))));
+  return d;
+}
+
+// =====================================================================
+// ACCUEIL ET SALON
+// =====================================================================
+let enPartie = false;
+const JOUEURS_MIN = 2;
+const JOUEURS_MAX = 12;
+
+// Objet de Grande Soirée (commun/objets-jeu.js) : quand son bouton sert à quelque chose. Le serveur vérifie aussi.
+window.objetPossible = () => enService();
+
+const salon = creerSalon({
+  jeu: 'coupdefeu',
+  titre: 'Le Coup de feu',
+  accroche: 'Un bar bondé, tous ensemble : criez !',
+  joueursMin: JOUEURS_MIN,
+  joueursMax: JOUEURS_MAX,
+  ui: { ouvrirPanneau, cacherPanneau, bouton, aide, message: elMessage, rappel: elRappel, compteur: elCompteur },
+  enPartie: () => enPartie,
+  moi: () => MOI,
+  recevoir: clientRecevoir,
+  attente: {
+    invitation: 'De 2 à 12 joueurs, tous dans la même équipe et dans la même pièce. Le QR de la soirée est sur l’accueil.',
+    reglages: (p, n, redessiner) => p.appendChild(blocReglage(redessiner)),
+    bouton: 'Démarrer la partie',
+    demarrer: messageDemarrer,
+    trop: (n) => 'Vous êtes ' + n + ' : Le Coup de feu se joue à ' + JOUEURS_MAX + ' au plus.',
+    invite: 'En attente du créateur du salon...',
+  },
+  deconnecte: 'Ta place et tes points sont gardés. Reconnecte-toi pour reprendre ton poste.',
+  qrEnPartie: 'Partie en cours : celui qui rejoint prend un poste tout de suite.',
+});
+
+// =====================================================================
+// BOUCLE DE RENDU
+// =====================================================================
+const clock = new THREE.Clock();
+let clarte = 1;
+function boucle() {
+  requestAnimationFrame(boucle);
+  const dt = Math.min(clock.getDelta(), 0.1), t = clock.elapsedTime;
+  const k = 1 - Math.exp(-dt * 5), etat = enPartie ? etatCourant : null;
+  pintes.forEach((p) => {
+    p.groupe.position.x += (p.but.x - p.groupe.position.x) * k; p.groupe.position.z += (p.but.z - p.groupe.position.z) * k;
+    p.saut = Math.max(0, p.saut - dt * 1.7); p.casse = Math.max(0, p.casse - dt * 1.4);
+    p.verre.position.y = p.y0 + Math.abs(Math.sin(p.saut * Math.PI * 2)) * 0.2 * Math.min(1, p.saut * 2);
+    p.verre.rotation.z = Math.sin(t * 45) * 0.16 * p.casse;
+    p.corps.userData.verser(k * 0.5);
+  });
+  // Panne : la salle s'assombrit. Dernière vie : le néon tremble.
+  const noir = etat && etat.phase === 'service' && resteEtat(etat.noir) > 0, danger = etat && etat.vies === 1 && etat.phase !== 'fin';
+  clarte += ((noir ? 0.22 : 1) - clarte) * k;
+  lumieres.forEach(l => { l.o.intensity = l.force * clarte; });
+  const scintille = danger && Math.sin(t * 13) + Math.sin(t * 31) > 1.2 ? 0.45 : 1;
+  neon.userData.regler(etat && !etat.vies ? 0 : clarte * scintille);
+  lampes.forEach(l => l.userData.regler(k, clarte * (0.4 + 0.6 * scintille)));
+  const fete = etat && etat.phase === 'service' && resteEtat(etat.ambiance) > 0;
+  disco.intensity += ((fete ? 9 : 0) - disco.intensity) * k;
+  if (fete) { disco.color.setHSL((t * 0.5) % 1, 1, 0.55); disco.position.x = Math.sin(t * 2.4) * 2; }
+  cloche.rotation.z = etat && etat.fut ? Math.sin(t * 40) * 0.12 : 0;
+
+  secousse = Math.max(0, secousse - dt * 0.6);
+  animerFetes(t);
+  camera.position.lerp(CAM_POS, k);
+  regard.lerp(CAM_CIBLE, k);
+  if (secousse > 0.3) camera.position.x += Math.sin(t * 60) * 0.04 * secousse;
+  camera.lookAt(regard);
+  zone.appliquer(camera, { points: POINTS }, { pos: CAM_POS, cible: CAM_CIBLE });
+  renderer.render(scene, camera);
+}
+
+// L'enseigne s'écrit avec la police du site : on repasse dès qu'elle est là.
+if (document.fonts && document.fonts.load) document.fonts.load("400 78px 'League Gothic'").then(() => neon.userData.redessiner()).catch(() => {});
+
+salon.demarrer();
+lisserScene(scene);
+zone.mesurer();
+boucle();
+surveillerFluidite();
+</script>
+<script>
+  // Appli installable (PWA) : voir service-worker.js
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('service-worker.js').catch(() => {});
+</script>
+</body>
+</html>
