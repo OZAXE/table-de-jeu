@@ -16,6 +16,8 @@ const HABITUELLES = {
   petitbac: { refusee: 1, fausse_alerte: 1, dernier: 1, bac_distribue: 2, fin_dernier: 3 },
   pacte: { trahi: 2, double: 3, sans_signature: 2, indic_rate: 1, fin_dernier: 3 },
   eclair: { dernier: 1, manche: 2 },
+  bourse: { berne: 1, menteur: 1, krach: 2, renfloue: 1, fin_dernier: 3 },
+  poste: { innocent: 1, passe: 1, attrape: 2, repere: 2, calomnie: 1, fin_dernier: 2 },
 };
 
 // « 1 gorgée », « 3 gorgées », « rien ».
@@ -91,6 +93,12 @@ const PHRASES = {
     'Dernier de la partie : ' + gorgees(d.fin_dernier) + '.'],
   eclair: (d) => ['Dernier d’une épreuve : ' + gorgees(d.dernier) + '.',
     'Dernier d’une manche de cinq : ' + gorgees(d.manche) + ' de plus.'],
+  bourse: (d) => ['Suivre une rumeur fausse : ' + gorgees(d.berne) + '. Une fausse rumeur que personne ne suit : ' + gorgees(d.menteur) + ' pour son auteur.',
+    'Krach, avec des bouteilles en cave : ' + gorgees(d.krach) + '. Renfloué par le patron : ' + gorgees(d.renfloue) + '.',
+    'Dernier de la partie : ' + gorgees(d.fin_dernier) + '.'],
+  poste: (d) => ['Douanier : ' + gorgees(d.passe) + ' par contrebandier passé, ' + gorgees(d.innocent) + ' par innocent arrêté.',
+    'Contrebandier arrêté : ' + gorgees(d.attrape) + '. Indic démasqué : ' + gorgees(d.repere) + '.',
+    'Lettre contre un innocent : ' + gorgees(d.calomnie) + '. Dernier de la partie : ' + gorgees(d.fin_dernier) + '.'],
 };
 
 // En tête des règles, les gorgées de cette partie quand elles ne sont pas celles du jeu.

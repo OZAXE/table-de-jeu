@@ -37,11 +37,13 @@
     bombe: 'Le dossier brûlant',
     encheres: 'L\'appel d\'offres',
     pacte: 'La clause secrète',
+    poste: 'Le contrôle des notes de frais',
     enquete: 'L\'audit interne',
     bingo: 'Le bingo de la réunion',
     tirage: 'Le Secret Santa de la boîte',
     petitbac: 'Le formulaire administratif',
     eclair: 'Les objectifs trimestriels',
+    bourse: 'Le délit d\'initié',
   };
 
   function lire(cle) { try { return JSON.parse(localStorage.getItem(cle) || 'null'); } catch (e) { return null; } }

@@ -221,6 +221,32 @@ const OBJETS = {
     g.add(disque, piece3d(new THREE.TorusGeometry(0.4, 0.045, 12, 44), mat(0xfbf3e2), 0, 0.56, 0.03), cylindre(0.2, 0.27, 0.14, mat(0x1f8f99), 0, 0.07, 0));
     g.add(piece3d(new THREE.ExtrudeGeometry(forme, { depth: 0.05, bevelEnabled: true, bevelSize: 0.022, bevelThickness: 0.022, bevelSegments: 3 }), mat(0xffc91f, { emissive: 0xffa800, emissiveIntensity: 0.3 }), 0, 0.56, 0.07));
   },
+  bourse(g) {
+    // Quatre colonnes de cours qui montent, et la flèche d'or posée dessus.
+    [[0xf5b21e, 0.22], [0x18b3b8, 0.4], [0xd2304f, 0.3], [0x62c23c, 0.62]].forEach(([c, h], k) => {
+      const x = (k - 1.5) * 0.27;
+      g.add(cylindre(0.1, 0.1, h, mat(c), x, h / 2, 0), cylindre(0.125, 0.125, 0.04, mat(0xf4ead6), x, h + 0.02, 0));
+    });
+    const or = mat(0xf2a100, { roughness: 0.3, emissive: 0x6a3a00, emissiveIntensity: 0.35 });
+    const tige = piece3d(new THREE.CylinderGeometry(0.032, 0.032, 0.86, 14), or, -0.04, 0.72, 0.02), pointe = piece3d(new THREE.ConeGeometry(0.1, 0.2, 20), or, 0.4, 0.94, 0.02);
+    tige.rotation.z = pointe.rotation.z = -1.09;
+    g.add(tige, pointe);
+  },
+  poste(g) {
+    // Un bout de barrière levée et un passeport posé devant.
+    const rouge = mat(0xd8392b, { roughness: 0.45 }), ivoire = mat(0xfbf3e2, { roughness: 0.5 }), bleu = mat(0x1f4fa0, { roughness: 0.5 });
+    g.add(piece3d(new THREE.BoxGeometry(0.2, 0.42, 0.2), rouge, -0.4, 0.21, -0.12));
+    const bras = new THREE.Group();
+    for (let k = 0; k < 5; k++) bras.add(piece3d(new THREE.BoxGeometry(0.2, 0.1, 0.08), k % 2 ? ivoire : rouge, 0.1 + k * 0.2, 0, 0));
+    bras.position.set(-0.4, 0.4, -0.02); bras.rotation.z = 0.42;
+    const p = piece3d(new THREE.BoxGeometry(0.34, 0.05, 0.46), [bleu, bleu, mat(0xffffff, { map: image(192, 256, (x) => {
+      x.fillStyle = '#1f4fa0'; x.fillRect(0, 0, 192, 256); x.fillStyle = '#f0c860'; x.textAlign = 'center';
+      x.font = "400 44px 'League Gothic', Impact, sans-serif"; x.fillText('PASSEPORT', 96, 66, 168);
+      x.strokeStyle = '#f0c860'; x.lineWidth = 8; x.beginPath(); x.arc(96, 156, 44, 0, Math.PI * 2); x.stroke();
+    }) }), bleu, bleu, bleu], 0.12, 0.025, 0.3);
+    p.rotation.y = -0.3;
+    g.add(bras, p);
+  },
 };
 function objetDuJeu({ jeu, titre }) {
   const g = new THREE.Group();
