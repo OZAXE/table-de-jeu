@@ -300,8 +300,8 @@ export function creerSalon(o) {
     // Créateur parti : le premier de la liste prend la main, sinon plus personne ne pourrait lancer.
     if (!createur && !(n && o.moi() === 0)) { p.appendChild(aide(a.invite)); return; }
 
+    p.appendChild(blocNiveau(jeu));     // en premier : sur un petit téléphone, il partait sous le bouton
     if (a.reglages) a.reglages(p, n, panneauAttente);
-    p.appendChild(blocNiveau(jeu));
     const trop = !!o.joueursMax && n > o.joueursMax;
     const manque = o.joueursMin - n;
     // Avec des réglages au-dessus, la rangée reste collée en bas du panneau

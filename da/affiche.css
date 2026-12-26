@@ -153,3 +153,9 @@ button.plateau-choix .pd { font-size: 13px; }
 #panneau.a-reduire h2 { max-width: calc(100% - 184px); padding: 9px 20px 6px 16px !important; }
 #panneau.reduit h2 { margin: 0 auto !important; }
 #panneau.reduit h2::after { color: var(--noir) !important; font: 700 15px/1 var(--police) !important; }
+
+/* Niveau de gorgées (commun/niveaux.js) : quatre boutons sur une ligne, même sur un petit téléphone. */
+#panneau .titre-niveau { font-size: 13px; color: var(--texte-doux); margin: 8px 0 4px; }
+#panneau .bloc-niveau .rangee { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+#panneau .bloc-niveau button { min-width: 0; margin: 0; padding-left: 2px; padding-right: 2px; }
+#panneau .bloc-niveau { margin-bottom: 10px; }
