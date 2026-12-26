@@ -24,6 +24,7 @@ const HABITUELLES = {
   comptoirs: { mise: 1, prise: 1, egalite: 1, pari_rate: 1, fin_dernier: 2 },
   faussaire: { pris: 3, vole: 1, berne: 1, distribue: 2, sans_trait: 1, sans_vote: 1, fin_dernier: 2 },
   curseur: { rate: 2, mille: 2, pari_rate: 1, fin_perdants: 2 },
+  telephone: { meilleur_album: 2, meilleur_soiree: 3, mal_compris: 1, retard: 1, incompris: 0 },
 };
 
 // « 1 gorgée », « 3 gorgées », « rien ».
@@ -122,6 +123,9 @@ const PHRASES = {
   curseur: (d) => ['À côté de la zone, toute l’équipe : ' + gorgees(d.rate) + '.',
     'En plein dedans, ceux d’en face : ' + gorgees(d.mille) + ', sauf s’ils l’avaient parié. Mauvais pari : ' + gorgees(d.pari_rate) + '.',
     'Équipe battue à la fin : ' + gorgees(d.fin_perdants) + '.'],
+  telephone: (d) => ['Meilleur moment d’un album : ' + gorgees(d.meilleur_album) + ' à distribuer. Meilleur moment de la partie : ' + gorgees(d.meilleur_soiree) + ' à distribuer.',
+    'Dessin le plus mal compris : ' + gorgees(d.mal_compris) + '. Page vide à la fin du temps : ' + gorgees(d.retard) + '.',
+    ...(d.incompris ? ['Dessin que le suivant n’a pas compris : ' + gorgees(d.incompris) + ' pour son auteur (pas en Knock-Off).'] : [])],
 };
 
 // En tête des règles, les gorgées de cette partie quand elles ne sont pas celles du jeu.
