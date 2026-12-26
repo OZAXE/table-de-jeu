@@ -1,0 +1,1039 @@
+<!doctype html>
+<html lang="fr" data-famille="plateau">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
+<title>Black-out 3D</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" type="image/png" sizes="96x96" href="icons/onglet-96.png?v=4">
+<link rel="apple-touch-icon" href="icons/icon-180.png?v=4">
+<meta name="theme-color" content="#10283a">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="SHIELD">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=League+Gothic&family=Archivo+Narrow:wght@400;700&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrious/4.0.2/qrious.min.js"></script>
+<style>
+  html, body { margin: 0; padding: 0; overflow: hidden; height: 100%; background: #10283a; }
+  canvas { display: block; }
+
+  #overlay { position: fixed; inset: 0; pointer-events: none; font-family: 'Outfit', system-ui, sans-serif; }
+  #vignette { position: fixed; inset: 0; pointer-events: none; }
+
+  /* --- Liste des joueurs --- */
+  #joueurs { position: absolute; top: 18px; left: 18px; display: flex; flex-direction: column; gap: 6px; max-height: 70vh; overflow: hidden; }
+  .joueur {
+    display: flex; align-items: center; gap: 8px;
+    padding: 6px 12px; font-size: 16px; min-width: 190px;
+    transition: border-color 0.2s, color 0.2s;
+  }
+  .joueur.absent { opacity: 0.45; font-style: italic; }
+  .joueur .pastille { width: 12px; height: 12px; border-radius: 50%; flex: 0 0 auto; }
+  .joueur .nom { flex: 1 1 auto; }
+  .joueur .info { font-size: 13px; color: var(--texte-doux); white-space: nowrap; }
+
+  /* --- Bandeau du haut --- */
+  #bandeau { position: absolute; top: 18px; left: 50%; transform: translateX(-50%); text-align: center; max-width: 52vw; }
+  #message { font-size: 21px; }
+  #rappel { font-size: 15px; margin-top: 4px; }
+  #compteur {
+    display: inline-block; margin-top: 6px; padding: 4px 14px;
+    color: var(--texte); font-size: 14px;
+    background: var(--verre); border: 1px solid var(--bord); border-radius: 999px;
+    backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+  }
+  #compteur:empty { display: none; }
+  #compteur b { color: var(--accent); }
+  #compteur .chrono.urgent { color: #ff8a8a; font-weight: 700; }
+
+  /* --- Panneau du bas --- */
+  #panneau {
+    position: absolute; bottom: 24px; left: 50%; transform: translateX(-50%);
+    pointer-events: auto; padding: 14px 18px;
+    min-width: 320px; max-width: min(720px, 94vw); text-align: center;
+    max-height: 62vh; overflow-y: auto;
+  }
+  #panneau.cache { display: none; }
+  #panneau h2 { margin: 0 0 8px; font-size: 20px; }
+  #panneau p { margin: 0 0 10px; font-size: 16px; }
+  .rangee { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+
+  button {
+    pointer-events: auto; font-family: 'Outfit', system-ui, sans-serif;
+    font-weight: 700; font-size: 18px; padding: 11px 22px; cursor: pointer;
+  }
+  button.petit { font-size: 14px; padding: 7px 14px; }
+  button.gros { font-size: 22px; padding: 14px 30px; letter-spacing: 0.04em; }
+  button.choisi { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+  #joueurs.nombreux { gap: 3px; }
+  .joueur .info b { color: #ff5f7a; font-weight: 700; }
+  .joueur.actif .info b { color: inherit; }
+
+  /* --- Le marché --- */
+  .carte-bl { background: var(--papier); color: var(--noir); padding: 6px 12px 5px; margin: 0 0 6px; font-size: 14px; line-height: 1.25; text-align: left; }
+  .carte-bl b { font: 400 24px/1.05 var(--police-titre); }
+  .carte-bl .vraie { display: block; color: #14713a; font-weight: 700; }
+  .loi-bl { background: var(--c); color: var(--noir); padding: 5px 12px; margin: 0 0 6px; font-size: 14px; line-height: 1.25; text-align: left; }
+  .loi-bl b { font: 400 20px/1.1 var(--police-titre); margin-right: 4px; }
+  .reseau-bl { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 4px; margin: 0 0 6px; }
+  .reseau-bl > div { background: var(--plat); padding: 4px 4px 5px; font-size: 13px; font-weight: 700; line-height: 1.15; color: var(--texte-doux); }
+  .reseau-bl b { display: block; font: 400 23px/1.05 var(--police-titre); color: var(--texte); white-space: nowrap; }
+  .reseau-bl .danger b { color: #ff8a70; }
+  .chantiers-bl { display: grid; gap: 4px; margin: 0 0 6px; }
+  #panneau .chantiers-bl button { display: grid; grid-template-columns: 8px 26px minmax(0, 1fr) auto; align-items: center; gap: 7px; width: 100%; min-height: 45px; margin: 0 !important; padding: 0 10px 0 0 !important; text-align: left; background: var(--plat) !important; color: var(--texte) !important; touch-action: manipulation; }
+  #panneau .chantiers-bl button.choisi { background: var(--c) !important; color: var(--noir) !important; outline: 0; }
+  #panneau .chantiers-bl button:disabled:not(.choisi) { opacity: 0.5; }
+  .chantiers-bl i { align-self: stretch; background: var(--t); }
+  .chantiers-bl .icone-bl { font-size: 20px; line-height: 1; text-align: center; }
+  .chantiers-bl .nom-bl { font: 400 21px/1.05 var(--police-titre); }
+  .chantiers-bl .nom-bl em { font: 700 13px/1 Arial, sans-serif; color: var(--accent); margin-left: 4px; }
+  .chantiers-bl small { display: block; font: 700 12.5px/1.15 'Archivo Narrow', Arial, sans-serif; color: var(--texte-doux); }
+  .chantiers-bl .choisi small { color: var(--noir); }
+  .chantiers-bl .cout-bl { font: 400 23px/1 var(--police-titre); white-space: nowrap; }
+  .suite-bl { font-size: 14px; font-weight: 700; margin: 0 0 6px; color: var(--texte-doux); }
+  .suite-bl.danger { color: #ff8a70; }
+  .prix-bl { display: grid; grid-template-columns: 48px minmax(0, 1fr) 48px; align-items: center; gap: 6px; background: var(--plat); padding: 4px; margin: 0 0 6px; }
+  #panneau .prix-bl button { margin: 0 !important; padding: 0 !important; height: 48px; min-width: 0; font-size: 28px !important; touch-action: manipulation; }
+  .prix-bl div { font-size: 13px; font-weight: 700; line-height: 1.15; color: var(--texte-doux); }
+  .prix-bl b { font: 400 29px/1 var(--police-titre); color: #ffcf24; }
+  .prix-bl input { width: 100%; height: 22px; margin: 0; accent-color: #ffcf24; pointer-events: auto; touch-action: pan-y; }
+  .bas-panneau-bl { position: sticky; bottom: calc(-10px - env(safe-area-inset-bottom, 0px)); z-index: 2; display: grid; grid-template-columns: 1fr 1.4fr; align-items: center; gap: 6px; background: var(--noir); padding: 5px 0 10px; margin-bottom: -10px; font-size: 14px; font-weight: 700; line-height: 1.1; }
+  .bas-panneau-bl b { display: block; font: 400 25px/1 var(--police-titre); color: #ffcf24; }
+  #panneau .bas-panneau-bl button { margin: 0 !important; padding: 9px 6px !important; }
+  /* Tout doit tenir à l'écran : le panneau prend plus de place, ou passe à droite sur un grand écran. */
+  #overlay #panneau.marche-bl { max-height: 74vh; }
+  @media (max-height: 740px) { #panneau .chantiers-bl button { min-height: 39px; } .carte-bl b { font-size: 21px; } .carte-bl { padding: 4px 12px 3px; } }
+  @media (min-width: 900px) and (pointer: fine) { #overlay #panneau.marche-bl { left: auto; right: 24px; bottom: 24px; transform: none; width: 440px; max-height: calc(100vh - 110px); box-sizing: border-box; } }
+
+  /* --- L'ordre d'appel des centrales : largeur = MW, hauteur = prix demandé --- */
+  .appel-bl { position: relative; height: 128px; margin: 4px 0 2px; padding-top: 18px; box-sizing: border-box; text-align: left; }
+  .appel-bl .barres { position: relative; height: 100%; border-bottom: 2px solid var(--texte-doux); }
+  .appel-bl .barre { position: absolute; bottom: 0; background: var(--j); box-shadow: inset 0 -7px 0 var(--t), inset 1px 0 0 var(--noir); transform-origin: bottom; animation: bl-pousse 0.3s ease-out; }
+  .appel-bl .barre.fixe { animation: none; }
+  .appel-bl .barre.eteinte { opacity: 0.3; }
+  .appel-bl .barre span { position: absolute; left: 0; right: 0; top: -17px; text-align: center; white-space: nowrap; font: 400 15px/1 var(--police-titre); color: var(--texte); }
+  .appel-bl .ville { position: absolute; top: -16px; bottom: 0; border-left: 3px dashed #ffcf24; }
+  .legende-bl { font-size: 13px; font-weight: 700; color: var(--texte-doux); margin: 0 0 8px; line-height: 1.3; }
+  .legende-bl b { color: #ffcf24; }
+  @keyframes bl-pousse { from { transform: scaleY(0); } }
+  @media (prefers-reduced-motion: reduce) { .appel-bl .barre { animation: none; } }
+
+  /* --- Bilans --- */
+  .verdict-bl { font: 400 32px/1.1 var(--police-titre); color: var(--c, var(--texte)); margin: 0 0 6px; overflow-wrap: anywhere; }
+  .lignes-bl { display: grid; gap: 4px; margin: 6px 0 10px; text-align: left; }
+  .ligne-bl { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; align-items: center; gap: 8px; padding: 6px 10px; background: var(--plat); color: var(--texte); font-size: 15px; line-height: 1.3; overflow-wrap: anywhere; }
+  .lignes-bl.serre .ligne-bl { padding: 2px 10px; }
+  .lignes-bl.serre .ligne-bl b { font-size: 20px; }
+  .ligne-bl.moi { outline: 2px solid var(--accent); outline-offset: -2px; }
+  .ligne-bl b { font: 400 24px/1 var(--police-titre); white-space: nowrap; }
+  .ligne-bl small { display: block; font-size: 13px; color: var(--texte-doux); }
+  .suite-collee-bl { position: sticky; bottom: calc(-10px - env(safe-area-inset-bottom, 0px)); background: var(--noir); padding: 5px 0; z-index: 2; }
+  .titre-soiree { font-size: 16px; margin: 4px 0; color: var(--texte); }
+
+  /* --- Réglages --- */
+  .reglage-titre { font-size: 13px; color: var(--texte-doux); margin: 8px 0 4px; }
+
+  input[type="text"] {
+    pointer-events: auto; font-family: 'Outfit', system-ui, sans-serif;
+    font-size: 18px; text-align: center; padding: 10px 14px; width: 210px; margin: 0 4px;
+  }
+  input#code-salon { width: 120px; letter-spacing: 6px; text-transform: uppercase; }
+  .code-salon { font-size: 38px; letter-spacing: 8px; margin: 2px 0 6px; }
+  .liste-attente { font-size: 17px; margin: 10px 0; line-height: 1.6; }
+  .qr { display: block; margin: 10px auto 4px; width: 168px; height: 168px; }
+  @media (max-width: 760px), (pointer: coarse) { .qr { width: 132px; height: 132px; } }
+
+  /* --- Règles --- */
+  #btn-regles { position: absolute; top: 18px; right: 18px; pointer-events: auto; font-size: 15px; padding: 8px 16px; cursor: pointer; }
+  #modale-regles {
+    position: fixed; inset: 0; z-index: 50; display: flex; align-items: flex-start; justify-content: center;
+    padding: 20px; overflow-y: auto; pointer-events: auto;
+  }
+  #modale-regles.cache { display: none; }
+  .modale { padding: 22px; max-width: 490px; width: 100%; margin: auto; line-height: 1.55; }
+  .modale h2 { font-size: 22px; margin: 0 0 12px; text-align: center; }
+  .modale h3 { font-size: 17px; margin: 16px 0 6px; }
+  .modale p { margin: 0 0 10px; font-size: 15px; }
+  .modale ul { margin: 0 0 10px 18px; font-size: 15px; padding: 0; }
+  .modale li { margin-bottom: 5px; }
+  .modale table { width: 100%; border-collapse: collapse; margin: 8px 0; font-size: 14px; }
+  .modale td { padding: 5px 7px; text-align: left; border-bottom: 1px solid var(--bord); vertical-align: top; }
+  .modale td:first-child { white-space: nowrap; color: var(--texte); }
+  .modale .accent { color: var(--accent); font-weight: 700; }
+
+  .cache { display: none !important; }
+  .note { font-size: 12px; margin-top: 10px; }
+  .alerte { font-size: 13px; color: #e0a05a; margin-top: 8px; }
+
+  /* ================= Téléphones ================= */
+  @media (max-width: 760px), (pointer: coarse) {
+    #joueurs { top: 88px; left: 8px; right: 8px; flex-direction: row; flex-wrap: wrap; gap: 4px; justify-content: center; }
+    .joueur { padding: 3px 9px; font-size: 13px; min-width: 0; gap: 5px; }
+    .joueur .info { font-size: 11px; }
+    #bandeau { top: 12px; left: 8px; transform: none; text-align: left; }
+    #overlay #bandeau { max-width: calc(100vw - 175px); }   /* la place de « Changer de jeu », même avec une police plus large */
+    #message { font-size: 17px; }
+    #rappel { font-size: 12px; }
+    #compteur { font-size: 11px; padding: 2px 9px; margin-top: 3px; white-space: nowrap; }
+    #btn-regles { top: 10px; right: 10px; font-size: 13px; padding: 6px 12px; }
+    #panneau {
+      bottom: 0; left: 0; right: 0; transform: none; width: 100%; max-width: none; min-width: 0; box-sizing: border-box;
+      padding: 10px 10px calc(10px + env(safe-area-inset-bottom, 0px)); max-height: 62vh;
+    }
+    #panneau h2 { font-size: 17px; margin-bottom: 6px; }
+    #panneau p { font-size: 14px; margin-bottom: 8px; }
+    button { font-size: 15px; padding: 9px 14px; }
+    button.gros { font-size: 19px; padding: 12px 24px; }
+    .rangee { gap: 7px; }
+    input[type="text"] { width: 160px; font-size: 16px; }
+    input#code-salon { width: 104px; }
+    .code-salon { font-size: 30px; letter-spacing: 6px; }
+    .modale { padding: 16px; }
+    .modale h2 { font-size: 19px; }
+    .modale p, .modale ul { font-size: 14px; }
+  }
+  @media (max-height: 460px) {
+    #joueurs { top: 80px; }
+    #panneau { max-height: 78vh; padding: 8px 10px; }
+  }
+
+  /* Grande annonce pour toute la table (manche, fin du tour) */
+  .annonce-bl { position: fixed; left: calc(var(--zone-gauche, 0px) + 8px); right: calc(var(--zone-droite, 0px) + 8px); top: calc(var(--haut-libre, 14vh) + 6px); z-index: 60; text-align: center; pointer-events: none; }
+  .annonce-bl .gros { font: 900 clamp(30px, 10vmin, 78px)/1.05 'Outfit', system-ui, sans-serif; letter-spacing: 0.02em; color: var(--c);
+    text-shadow: 0 0 26px var(--c), 0 6px 22px rgba(0, 0, 0, 0.85); animation: bl-pop 0.45s cubic-bezier(.2, 1.6, .4, 1) both; }
+  .annonce-bl .petit { display: inline-block; margin-top: 12px; padding: 7px 16px; border-radius: 999px; background: rgba(0, 0, 0, 0.6);
+    border: 1px solid var(--c); color: #fff; font: 700 clamp(16px, 5vw, 22px)/1.25 'Outfit', system-ui, sans-serif; animation: bl-monte 0.4s 0.15s both; }
+  .annonce-bl.sort { animation: bl-sort 0.35s ease-in forwards; }
+  @keyframes bl-pop { from { opacity: 0; transform: scale(2.2) rotate(-6deg); } to { opacity: 1; transform: none; } }
+  @keyframes bl-monte { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+  @keyframes bl-sort { to { opacity: 0; transform: translateY(-16px) scale(0.92); } }
+  @media (prefers-reduced-motion: reduce) { .annonce-bl .gros, .annonce-bl .petit { animation: none; } }
+</style>
+<!-- Direction artistique commune ; le décor (la maquette de la ville) est dans da/themes/ville.js. -->
+<link rel="stylesheet" href="da/bar-moderne.css">
+<link rel="stylesheet" href="da/affiche.css">
+<link rel="stylesheet" href="da/mise-en-page.css">
+</head>
+<body>
+
+<div id="overlay">
+  <button id="btn-regles">Règles &#9432;</button>
+  <div id="joueurs"></div>
+  <div id="bandeau">
+    <div id="message">Black-out</div>
+    <div id="rappel"></div>
+    <div id="compteur"></div>
+  </div>
+  <div id="panneau"></div>
+</div>
+<div id="vignette"></div>
+
+<div id="modale-regles" class="cache">
+  <div class="modale">
+    <h2>Règles de Black-out</h2>
+    <p><span class="accent">Tu produis l'électricité de la ville. Le plus riche à la fin gagne.</span> Un tour, c'est une saison, et tout le monde joue en même temps.</p>
+    <h3>À chaque saison</h3>
+    <ul>
+      <li>Construis <span class="accent">une centrale</span>, ou garde ton argent.</li>
+      <li>Fixe <span class="accent">ton prix</span>. La ville allume les centrales de la moins chère à la plus chère, et s'arrête dès qu'elle a assez de courant.</li>
+      <li>Trop cher, tu restes éteint. Trop bas, tu travailles pour rien.</li>
+    </ul>
+    <h3>Qui est payé combien</h3>
+    <ul>
+      <li><span class="accent">Solaire et éolien</span> passent toujours en premier, et touchent le prix de la dernière centrale allumée.</li>
+      <li><span class="accent">Gaz et nucléaire</span> touchent le prix que tu as demandé, moins ce qu'ils coûtent à faire tourner.</li>
+    </ul>
+    <h3>Les centrales</h3>
+    <table>
+      <tr><td>☀️ Solaire</td><td>3 en été, 2 au printemps, 1 en automne et en hiver. Prêt la saison d'après.</td></tr>
+      <tr><td>🌬️ Éolien</td><td>2 par saison, 1 en été. S'arrête en pleine tempête. Prêt la saison d'après.</td></tr>
+      <tr><td>⚛️ Nucléaire</td><td>4 toute l'année, moitié moins pendant une canicule. Prêt dans deux saisons.</td></tr>
+      <tr><td>🔥 Gaz</td><td>3 quand tu veux, prêt tout de suite, mais le gaz se paie et son prix bouge.</td></tr>
+    </table>
+    <h3>Le black-out</h3>
+    <ul>
+      <li>Si toutes les centrales réunies ne suffisent pas, <span class="accent">la ville s'éteint : personne n'est payé, tout le monde boit 3 gorgées</span>.</li>
+      <li>La ville grandit chaque année et consomme plus en hiver. La météo annoncée se trompe quatre fois sur dix, et un pic de consommation peut tomber sans prévenir.</li>
+    </ul>
+    <h3>On boit aussi</h3>
+    <ul>
+      <li>Facture salée : la dernière centrale allumée demandait 18 € ou plus, son patron boit 1 gorgée.</li>
+      <li>Tu n'as rien vendu : 1 gorgée. Le dernier de la partie : 3 gorgées.</li>
+    </ul>
+    <h3>Bon à savoir</h3>
+    <ul>
+      <li>Vous pouvez vous mettre d'accord sur les prix. <span class="accent">Rien n'oblige à tenir parole.</span></li>
+      <li>À la fin, chaque centrale est revendue à moitié prix.</li>
+      <li>Chaque nouvelle année, une loi change une règle.</li>
+    </ul>
+    <p>De 3 à 12 joueurs. Environ un quart d'heure en 3 ans, 40 minutes en 7. Un retardataire reprend une copie de l'entreprise du dernier.</p>
+
+    <div id="bloc-qr-regles" class="cache">
+      <h3>Inviter quelqu'un</h3>
+      <p>Salon <span class="accent" id="qr-code-salon">----</span> : fais scanner ce code, le prénom suffira.</p>
+      <canvas id="qr-regles" class="qr"></canvas>
+      <div id="qr-note-regles" class="note"></div>
+      <div class="rangee" style="margin-top:8px;">
+        <button id="copier-lien-regles" class="sombre">Copier le lien</button>
+      </div>
+    </div>
+
+    <div class="rangee" style="margin-top:14px;">
+      <button id="fermer-regles">Fermer</button>
+      <button id="quitter-table" class="sombre cache">Quitter la table</button>
+      <button id="menu-jeux" class="sombre">🎲 Tous les jeux</button>
+    </div>
+    <p class="note" style="text-align:center;">À consommer avec modération.</p>
+  </div>
+</div>
+
+<script src="commun/soiree.js"></script>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.min.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+} }
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { lisser as lisserScene } from './da/bar-moderne.js';
+import { modeLeger, optionsRendu, reglerRendu, surveillerFluidite } from './da/qualite.js';
+import { eclairer, pinte, prenom as dessinerPrenom, remplir, sousBock } from './da/patte.js';
+import { EN_FETE, animerFetes, cadeaux, sapin, tourDeTable } from './da/fetes3d.js';
+import { suivreZoneLibre } from './da/cadrage.js';
+import { creerSalon } from './commun/salon.js';
+import { dosesDe, gorgees, reglesDoses } from './commun/doses.js';
+import { colonne } from './da/themes/bourse.js';
+import { BORD, FOND, LUMIERE, PAR_PARC, RAYON, TEINTES, ciel, creerDecorVille, parcs, preparerAmbianceVille, ville } from './da/themes/ville.js';
+
+// Version légère (interrupteur de l'accueil) : même scène, moins de détails.
+const LEGER = modeLeger();
+
+const elModaleRegles = document.getElementById('modale-regles');
+document.getElementById('btn-regles').addEventListener('click', () => {
+  salon.majQR();
+  document.getElementById('quitter-table').classList.toggle('cache', !enPartie);
+  elModaleRegles.classList.remove('cache');
+});
+document.getElementById('fermer-regles').addEventListener('click', () => elModaleRegles.classList.add('cache'));
+document.getElementById('menu-jeux').addEventListener('click', () => { location.href = 'index.html'; });
+elModaleRegles.addEventListener('click', e => { if (e.target === elModaleRegles) elModaleRegles.classList.add('cache'); });
+document.getElementById('quitter-table').addEventListener('click', () => salon.quitter());
+
+// =====================================================================
+// CONSTANTES
+// =====================================================================
+const COULEURS = [0x2f7fe0, 0xe2483a, 0x2fae5c, 0xa45ce0, 0xf0b81e, 0x18b3b8, 0xf47c20, 0xee5fa2];
+const ANNEES = [3, 5, 7];
+const DUREES = { 3: 16, 5: 27, 7: 38 };         // minutes, estimées
+const DEVOILE = { meteo: 500, debut: 2300, duree: 4600 };       // ms : la météo, puis les centrales une par une
+const CSS_HAUT = '#7fe0a0', CSS_BAS = '#ff6a55', CSS_OR = '#ffcf24';
+const ENERGIES = ['solaire', 'eolien', 'nucleaire', 'gaz'];
+const NUCLEAIRE = 2, GAZ = 3;
+// Ce que chaque météo montre au-dessus de la maquette : taille du soleil, nombre de nuages, ce qui tombe, vitesse des éoliennes.
+const CIELS = {
+  saison: { soleil: 0.8, nuages: 2, vent: 1.2 }, soleil: { soleil: 1.25, nuages: 0, vent: 1 }, vent: { soleil: 0.7, nuages: 3, vent: 4 },
+  tempete: { soleil: 0, nuages: 4, chute: 'pluie', vent: 0 }, grisaille: { soleil: 0, nuages: 4, vent: 0.15 },
+  froid: { soleil: 0.45, nuages: 3, chute: 'neige', vent: 1.2 }, canicule: { soleil: 1.55, nuages: 0, vent: 0.6 },
+};
+const METEOS = { saison: '🌤️', soleil: '☀️', vent: '💨', tempete: '⛈️', grisaille: '🌫️', froid: '❄️', canicule: '🥵' };
+
+// =====================================================================
+// SCÈNE / CAMÉRA / RENDU
+// =====================================================================
+const scene = new THREE.Scene();
+scene.fog = new THREE.FogExp2(FOND, 0.02);
+
+// Ce que la caméra doit montrer (da/cadrage.js) : toute la table, et le ciel au-dessus.
+const TABLE = [[-3.4, 0.3, 0], [3.4, 0.3, 0], [0, 2.3, 0], [0, 0, 3.4]];
+let POINTS = TABLE;
+const CAM_CIBLE = new THREE.Vector3(0, 0.55, 0), regard = CAM_CIBLE.clone();
+const CAM_POS = new THREE.Vector3(0, 2.4, 7);
+const camera = new THREE.PerspectiveCamera(40, window.innerWidth / window.innerHeight, 0.1, 50);
+const zone = suivreZoneLibre(cadrer);
+let demiL = 3.55, demiH = 2.05, pente = 0.62;
+function cadrer() {
+  const vHalf = THREE.MathUtils.degToRad(camera.fov) / 2;
+  const hHalf = Math.atan(Math.tan(vHalf) * camera.aspect);
+  const d = Math.max(demiL / (Math.tan(hHalf) * zone.c.fracL), demiH / (Math.tan(vHalf) * zone.c.fracH), 3) * zone.c.zoom;
+  CAM_POS.copy(CAM_CIBLE).addScaledVector(new THREE.Vector3(0, pente, 1).normalize(), d);
+  scene.fog.density = Math.min(0.015, 0.12 / d);
+}
+// La maquette vue d'en haut, ou les colonnes du classement vues de face.
+function viser(fin) {
+  if (viser.fin === fin) return;
+  viser.fin = fin;
+  demiL = fin ? 2.95 : 3.55; demiH = fin ? 1.6 : 2.05; pente = fin ? 0.25 : 0.62;
+  POINTS = fin ? [[-2.8, 2.7, 0], [2.8, 2.7, 0], [-2.8, 0, 0.5], [2.8, 0, 0.5]] : TABLE;
+  CAM_CIBLE.set(0, fin ? 1.35 : 0.55, 0);
+  cadrer();
+}
+cadrer();
+camera.position.copy(CAM_POS);
+camera.lookAt(CAM_CIBLE);
+
+const renderer = new THREE.WebGLRenderer(optionsRendu());
+renderer.setSize(window.innerWidth, window.innerHeight);
+reglerRendu(renderer);
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.2;
+document.body.appendChild(renderer.domElement);
+
+function redimensionner() {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  zone.recalculer();
+  cadrer();
+}
+window.addEventListener('resize', redimensionner);
+window.addEventListener('orientationchange', redimensionner);
+
+preparerAmbianceVille(renderer, scene, { leger: LEGER });
+const lumieres = Object.values(eclairer(scene, { ...LUMIERE, leger: LEGER })).map(l => ({ l, plein: l.intensity }));
+creerDecorVille(scene, { leger: LEGER });
+const R_PINTE = (RAYON + BORD) / 2;
+const cite = ville({ leger: LEGER }), temps = ciel({ leger: LEGER }), centrales = parcs(scene);
+scene.add(cite, temps);
+
+// Pendant les fêtes : guirlande autour de la table, sapin et cadeaux au pied.
+if (EN_FETE) {
+  scene.add(tourDeTable(BORD, { leger: LEGER }));
+  const arbre = sapin({ leger: LEGER }); arbre.position.set(-3.9, -1.2, -2.1); scene.add(arbre);
+  const paquets = cadeaux(); paquets.position.set(3.6, -1.2, -1.9); scene.add(paquets);
+}
+
+// =====================================================================
+// LA MAQUETTE PENDANT LA PARTIE, UNE COLONNE PAR JOUEUR AU CLASSEMENT FINAL
+// =====================================================================
+function sprite(l, h, largeur, hauteur) {
+  const c = document.createElement('canvas'); c.width = l; c.height = h;
+  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false, fog: false, toneMapped: false }));
+  s.renderOrder = 10; s.scale.set(largeur, hauteur, 1);
+  return s;
+}
+// Une pinte par joueur sur l'anneau de bois, la mienne devant moi. Elle se remplit avec les gorgées bues.
+const VERRE_PLEIN = 20;
+const pintes = [];      // { groupe, chope, niveau, objectif }
+let clePintes = '';
+function poserPintes(etat) {
+  const n = etat.joueurs.length, cle = etat.joueurs.join('|') + '/' + MOI + '/' + etat.partis.join();
+  if (cle !== clePintes) {
+    clePintes = cle;
+    const niveaux = pintes.splice(0).map(p => { scene.remove(p.groupe); return p.niveau; });
+    etat.joueurs.forEach((nom, i) => {
+      const a = (i - (assis(etat) ? MOI : 0)) / n * Math.PI * 2, groupe = new THREE.Group(), chope = pinte(), bock = sousBock(COULEURS[i % COULEURS.length]);
+      const nomme = sprite(384, 96, 1.05, 0.2625);
+      dessinerPrenom(nomme.material.map.image.getContext('2d'), nom, { couleur: COULEURS[i % COULEURS.length], actif: i === MOI, absent: etat.partis[i] });
+      nomme.position.y = 0.66;
+      nomme.visible = n <= 8 || i === MOI;
+      chope.scale.setScalar(1.35); chope.position.y = 0.02; chope.rotation.y = -0.5;
+      bock.scale.setScalar(1.15);
+      groupe.add(bock, chope, nomme);
+      groupe.position.set(Math.sin(a) * R_PINTE, 0.03, Math.cos(a) * R_PINTE);
+      scene.add(groupe); lisserScene(groupe);
+      pintes.push({ groupe, chope, niveau: niveaux[i] || 0, objectif: 0 });
+      remplir(chope, niveaux[i] || 0);
+    });
+  }
+  pintes.forEach((p, i) => { p.objectif = Math.min(1, (etat.gorgees[i] || 0) / VERRE_PLEIN); p.groupe.visible = etat.phase !== 'fin'; });
+}
+
+const podium = [];      // { groupe, nom, valeur, h, cible }
+function viderPodium() { podium.splice(0).forEach(p => scene.remove(p.groupe)); }
+function monterPodium(etat) {
+  viderPodium();
+  const f = etat.fortunes, haut = Math.max(...f), n = etat.joueurs.length, pas = Math.min(0.95, 5.4 / n);
+  etat.final.classement.forEach((i, k) => {
+    // Le premier au milieu, les suivants à droite et à gauche.
+    const x = (k % 2 ? 1 : -1) * Math.ceil(k / 2) * pas + (n % 2 ? 0 : -pas / 2);
+    const g = colonne(COULEURS[i % COULEURS.length]), corps = new THREE.Group(), chope = pinte(), nom = sprite(384, 96, 1.0, 0.25);
+    chope.position.y = 0.02; chope.rotation.y = -0.5; remplir(chope, (etat.gorgees[i] || 0) / VERRE_PLEIN);
+    corps.add(sousBock(COULEURS[i % COULEURS.length]), chope);
+    corps.position.y = 0.04; corps.scale.setScalar(1.5); lisserScene(corps);
+    dessinerPrenom(nom.material.map.image.getContext('2d'), etat.joueurs[i], { couleur: COULEURS[i % COULEURS.length], actif: i === MOI, absent: etat.partis[i] });
+    nom.position.y = 0.72 + (n > 6 && k % 2 ? 0.24 : 0);
+    g.userData.haut.add(corps, nom);
+    g.scale.set(Math.min(1, pas / 0.72), 1, 1);
+    g.position.set(x, 0, 0.1);
+    scene.add(g);
+    podium.push({ groupe: g, h: 0.08, cible: 0.15 + 1.5 * f[i] / Math.max(1, haut), saut: k ? 0 : 1 });
+  });
+  lisserScene(scene);
+}
+// La maquette suit l'état : les parcs de toute la table, le temps annoncé puis le vrai.
+function regarder(etat, meteo) {
+  const fin = etat.phase === 'fin', c = CIELS[meteo];
+  viser(fin);
+  cite.visible = temps.visible = !fin;
+  if (fin) { centrales.cacher(); return; }
+  centrales.montrer(Object.fromEntries(ENERGIES.map((id, k) => {
+    const n = etat.parcs.reduce((s, p) => s + p[k], 0);
+    // À beaucoup, une centrale dessinée en vaut plusieurs.
+    return [id, n ? Math.max(1, Math.min(PAR_PARC, Math.round(n / Math.max(1, etat.joueurs.length / 4)))) : 0];
+  })));
+  centrales.temps(c.vent);
+  temps.userData.regler({ chute: null, ...c });
+}
+
+// Grande annonce HTML, la même pour tous.
+let annonce = null, minuteurAnnonce = null;
+function annoncer(gros, petit, couleur, duree) {
+  if (annonce) annonce.remove();
+  clearTimeout(minuteurAnnonce);
+  const a = annonce = element('div', 'annonce-bl');
+  a.style.setProperty('--c', couleur);
+  a.appendChild(element('div', 'gros', gros));
+  if (petit) a.appendChild(element('div', 'petit', petit));
+  document.body.appendChild(a);
+  minuteurAnnonce = setTimeout(() => { a.classList.add('sort'); setTimeout(() => a.remove(), 350); }, duree * 1000);
+}
+function vibrer(motif) { try { if (navigator.vibrate) navigator.vibrate(motif); } catch (e) { /* pas de vibreur */ } }
+
+// =====================================================================
+// CLIENT : messages du serveur
+// =====================================================================
+let MOI = 0;
+const elMessage = document.getElementById('message');
+const elRappel = document.getElementById('rappel');
+const elCompteur = document.getElementById('compteur');
+const elPanneau = document.getElementById('panneau');
+const elJoueurs = document.getElementById('joueurs');
+
+let etatCourant = null;
+let mien = null;              // { saison, argent, prix, construire, meteo } : reçu par moi seul
+let voulu = null;             // { prix, construire } : ce que je compose
+let touche = false;           // j'y ai touché pendant cette saison : mes boutons font foi
+let refuse = false;           // le serveur vient de refuser : on reprend ses ordres
+let minuteurOrdres = null;
+let part = 1;                 // clôture : la part des centrales déjà appelée à l'écran
+let fini = true;              // clôture : tout est dévoilé
+let minuteursCloture = [];
+let secousse = 0;
+let echeanceLocale = null;
+let clePanneau = '';
+let anneesChoisies = 7;
+
+function element(balise, classe, texte) {
+  const e = document.createElement(balise);
+  if (classe) e.className = classe;
+  if (texte !== undefined) e.textContent = texte;
+  return e;
+}
+const couleurCss = (i) => '#' + COULEURS[i % COULEURS.length].toString(16).padStart(6, '0');
+const teinteCss = (k) => '#' + TEINTES[ENERGIES[k]].toString(16).padStart(6, '0');
+const assis = (etat) => MOI < etat.joueurs.length;
+const nomDe = (etat, i) => (i === MOI ? 'toi' : etat.joueurs[i]);
+const signe = (n) => (n > 0 ? '+' : n < 0 ? '−' : '') + Math.abs(n) + ' M€';
+const annee = (etat) => Math.ceil(etat.saison / 4);
+const saisonDe = (etat, k = etat.saison - 1) => etat.saisons[k % 4];
+
+function clientRecevoir(msg) {
+  switch (msg.type) {
+    case 'ton_index':
+      MOI = msg.index;
+      salon.garderPlace(msg);
+      if (!enPartie) salon.panneauAttente();
+      break;
+    case 'joueur_rejoint':
+      salon.joueurs = msg.joueurs;
+      if (enPartie) elRappel.textContent = msg.nom + (msg.retour ? ' est de retour.' : ' rejoint la partie.');
+      else salon.panneauAttente();
+      break;
+    case 'joueur_parti':
+      salon.joueurs = msg.joueurs;
+      if (enPartie) elRappel.textContent = msg.nom + ' a quitté la table.';
+      else salon.panneauAttente();
+      break;
+    case 'bl_demarree':
+      enPartie = true;
+      arreterCloture();
+      clearTimeout(minuteurOrdres); minuteurOrdres = null;
+      etatCourant = mien = voulu = null;
+      touche = false;
+      clePanneau = '';
+      viderPodium();
+      break;
+    case 'bl_prive':
+      recevoirPrive(msg);
+      break;
+    case 'bl_etat':
+      appliquerEtat(msg);
+      break;
+    case 'erreur':
+      elRappel.textContent = msg.message;
+      refuse = true;
+      if (enPartie && etatCourant) rafraichirPanneau(true);
+      break;
+  }
+}
+
+function recevoirPrive(msg) {
+  MOI = msg.index;
+  const neuve = !mien || mien.saison !== msg.saison || etatCourant === null;
+  if (msg.meteo && !neuve && !mien.meteo) vibrer(80);
+  mien = msg;
+  if (neuve) { touche = false; clearTimeout(minuteurOrdres); minuteurOrdres = null; }
+  if (neuve || refuse || !touche) voulu = { prix: msg.prix, construire: msg.construire };
+  refuse = false;
+  if (etatCourant && etatCourant.phase === 'marche') majMarche(etatCourant);
+}
+
+// =====================================================================
+// APPLICATION DE L'ÉTAT
+// À la clôture, la vraie météo tombe, puis les centrales sont appelées une par
+// une et les fenêtres de la ville s'allument avec elles. Les fortunes ne
+// changent à l'écran qu'au bilan.
+// =====================================================================
+function arreterCloture() { minuteursCloture.forEach(clearTimeout); minuteursCloture = []; }
+let fortunesVues = [];
+let noirceur = 0;
+function finCloture() { part = 1; fini = true; }
+
+function appliquerEtat(etat) {
+  const avant = etatCourant;
+  enPartie = true;
+  etatCourant = etat;
+  reglesDoses('blackout', etat);
+  if (ANNEES.includes(etat.nb_saisons / 4)) anneesChoisies = etat.nb_saisons / 4;
+  echeanceLocale = etat.delai === null || etat.delai === undefined ? null : Date.now() + etat.delai * 1000;
+  const nouvelle = !avant || avant.phase !== etat.phase || avant.saison !== etat.saison;
+  if (nouvelle) {
+    arreterCloture();
+    finCloture();
+    if (etat.phase === 'cloture' && avant) devoiler(etat);
+    if (etat.phase === 'fin') monterPodium(etat); else if (podium.length) viderPodium();
+  }
+  if (etat.phase !== 'cloture' || !avant || fortunesVues.length !== etat.joueurs.length) { fortunesVues = etat.fortunes; poserPintes(etat); }
+  regarder(etat, etat.cloture && fini ? etat.cloture.meteo.id : etat.annonce.id);
+  if (fini) allumer(etat);
+  if (nouvelle && avant && etat.phase === 'marche') {
+    const l = etat.loi && etat.saison % 4 === 1 ? etat.loi : null;
+    annoncer(saisonDe(etat).titre + ' de l’an ' + annee(etat), l ? 'Nouvelle loi : ' + l.titre : etat.saison === etat.nb_saisons ? 'Dernière saison' : '', l ? CSS_OR : '#7db7f5', 1.7);
+    vibrer(60);
+  }
+  majBandeau(etat);
+  majListe(etat);
+  majCompteur();
+  rafraichirPanneau(nouvelle);
+}
+// Les fenêtres : tout éteint pendant l'appel, puis selon ce que les centrales couvrent ; noir au black-out.
+function allumer(etat) {
+  const c = etat.cloture;
+  let p = 1;
+  if (c && fini) p = c.panne ? 0 : 1;
+  else if (c) p = Math.min(1, c.production * part / c.demande);
+  cite.userData.allumer(p);
+  // Il fait nuit pendant l'appel, pour voir la ville s'allumer ; et bien noir tant que dure la panne.
+  noirceur = etat.phase === 'fin' || !c ? 0 : fini && c.panne ? 0.975 : etat.phase === 'cloture' ? 0.93 : 0;
+  centrales.tourner(!(c && fini && c.panne));
+}
+
+function devoiler(etat) {
+  const c = etat.cloture, plus = (f, ms) => minuteursCloture.push(setTimeout(f, ms));
+  part = 0; fini = false;
+  plus(() => {
+    regarder(etatCourant, c.meteo.id);
+    annoncer((METEOS[c.meteo.id] || '') + ' ' + c.meteo.titre, c.pic || (c.juste ? 'Comme annoncé' : 'Pas du tout ce qui était annoncé'), c.pic ? CSS_BAS : c.juste ? '#7db7f5' : CSS_OR, 2.1);
+  }, DEVOILE.meteo);
+  const pas = 16;
+  for (let k = 1; k <= pas; k++) plus(() => { part = k / pas; allumer(etatCourant); rafraichirPanneau(true); }, DEVOILE.debut + DEVOILE.duree * k / pas);
+  plus(() => {
+    finCloture();
+    allumer(etatCourant);
+    rafraichirPanneau(true);
+    if (c.panne) {
+      secousse = 1;
+      annoncer('BLACK-OUT !', 'Il manquait ' + (c.demande - c.production) + ' MW, personne n’est payé', '#ff5232', 3.2);
+      vibrer([200, 80, 200, 80, 400]);
+    } else if (assis(etatCourant)) annoncer(signe(c.gains[MOI]) || '0', c.gains[MOI] ? '' : 'Rien gagné cette saison', c.gains[MOI] ? CSS_HAUT : CSS_BAS, 1.9);
+  }, DEVOILE.debut + DEVOILE.duree + 450);
+}
+
+// =====================================================================
+// BANDEAU, COMPTEUR, LISTE DES JOUEURS
+// =====================================================================
+function majBandeau(etat) {
+  elMessage.textContent = etat.phase === 'fin' ? 'Fin de la partie' : etat.phase === 'attente' ? 'En attente' : !assis(etat) ? 'Tu regardes la partie'
+    : saisonDe(etat).titre + ', an ' + annee(etat) + '/' + Math.ceil(etat.nb_saisons / 4);
+  // Le message de clôture dirait la fin avant que la ville ne s'allume à l'écran.
+  elRappel.textContent = etat.phase === 'cloture' ? '' : etat.message || '';
+}
+const presents = (etat) => etat.joueurs.map((_, i) => i).filter(i => !etat.partis[i]);
+function majCompteur() {
+  const etat = etatCourant;
+  if (!etat || !enPartie || etat.phase === 'fin') { elCompteur.textContent = ''; return; }
+  const parts = [], pr = presents(etat);
+  if (etat.phase === 'marche') parts.push('Prêts ' + pr.filter(i => etat.valides[i]).length + ' / ' + pr.length);
+  const s = echeanceLocale ? Math.max(0, Math.ceil((echeanceLocale - Date.now()) / 1000)) : null;
+  if (s !== null && etat.phase !== 'cloture') parts.push('⏱ ' + s + ' s');
+  elCompteur.textContent = parts.join(' · ');
+}
+setInterval(majCompteur, 500);
+
+function majListe(etat) {
+  elJoueurs.textContent = '';
+  const serre = etat.joueurs.length > 8;
+  elJoueurs.classList.toggle('nombreux', serre);
+  etat.joueurs.forEach((nom, i) => {
+    const d = element('div', 'joueur' + (etat.partis[i] ? ' absent' : '') + (i === MOI ? ' actif' : ''));
+    d.style.setProperty('--c', couleurCss(i));
+    const p = element('span', 'pastille');
+    p.style.background = couleurCss(i);
+    d.append(p, element('span', 'nom', serre && i === MOI ? 'Toi' : nom), element('span', 'info', (fortunesVues[i] ?? etat.fortunes[i]) + ' M€'));
+    elJoueurs.appendChild(d);
+  });
+}
+
+// =====================================================================
+// PANNEAUX
+// =====================================================================
+function cacherPanneau() { elPanneau.className = 'cache'; elPanneau.innerHTML = ''; clePanneau = ''; }
+function bouton(texte, classe, onClick) {
+  const b = element('button', classe || '', texte);
+  b.addEventListener('click', onClick);
+  return b;
+}
+function boutonMenuJeux() { return bouton('🎲 Tous les jeux', 'sombre', () => { location.href = 'index.html'; }); }
+function ouvrirPanneau(titre) {
+  elPanneau.className = '';
+  elPanneau.innerHTML = '';
+  if (titre) elPanneau.appendChild(element('h2', '', titre));
+  return elPanneau;
+}
+function aide(texte) { return element('p', 'aide', texte); }
+function rangee(...boutons) { const r = element('div', 'rangee'); r.append(...boutons); return r; }
+// Gèle le panneau le temps que la réponse arrive ; rendu après 3 s si le message s'est perdu.
+function agir(msg) {
+  elPanneau.querySelectorAll('button').forEach(b => { b.disabled = true; });
+  salon.envoyer(msg);
+  const cle = clePanneau;
+  setTimeout(() => { if (cle === clePanneau) rafraichirPanneau(true); }, 3000);
+}
+
+// Reconstruit seulement quand il change de forme : les boutons restent sous le doigt.
+function rafraichirPanneau(forcer) {
+  if (!enPartie || !etatCourant) return;
+  const etat = etatCourant;
+  const cle = [etat.phase, etat.saison, MOI, etat.joueurs.length, etat.nb_saisons,
+    etat.phase === 'marche' ? etat.valides[MOI] : '',
+    etat.phase === 'bilan' ? etat.suivants[MOI] : '', etat.phase === 'fin' ? joueursProchainePartie(etat) + '/' + anneesChoisies : ''].join('|');
+  if (forcer || cle !== clePanneau) {
+    const defile = elPanneau.scrollTop, meme = cle === clePanneau;
+    clePanneau = cle;
+    ({ marche: panneauMarche, cloture: panneauCloture, bilan: panneauBilan, attente: panneauPause, fin: panneauFin })[etat.phase](etat);
+    elPanneau.scrollTop = meme || etat.phase === 'marche' ? defile : 0;
+  }
+  if (etat.phase === 'marche') majMarche(etat);
+  const c = elPanneau.querySelector('.compte');
+  if (c && etat.phase === 'bilan') {
+    const pr = presents(etat);
+    c.textContent = pr.filter(i => etat.suivants[i]).length + ' / ' + pr.length + ' prêts pour la suite';
+  }
+}
+
+// --- Le marché ---
+function changer(neuf) {
+  const etat = etatCourant;
+  if (!voulu || etat.phase !== 'marche' || etat.valides[MOI]) return;
+  voulu = { ...voulu, ...neuf };
+  voulu.prix = Math.max(0, Math.min(etat.prix_max, voulu.prix));
+  touche = true;
+  clearTimeout(minuteurOrdres);
+  minuteurOrdres = setTimeout(envoyerOrdres, 180);
+  majMarche(etat);
+}
+function envoyerOrdres() {
+  if (minuteurOrdres === null) return;
+  clearTimeout(minuteurOrdres); minuteurOrdres = null;
+  salon.envoyer({ type: 'bl_ordres', ...voulu });
+}
+function valider(oui) { envoyerOrdres(); agir({ type: 'bl_valider', oui }); }
+
+const LIVRAISON = ['prêt tout de suite', 'prêt la saison prochaine', 'prêt dans deux saisons'];
+let lignes = null;      // les éléments du panneau, mis à jour sur place
+function panneauMarche(etat) {
+  if (!assis(etat) || !mien || !voulu) {
+    const p = ouvrirPanneau('Tu regardes la partie');
+    p.appendChild(aide('La table est complète : tu suis la partie en direct.'));
+    lignes = null;
+    return;
+  }
+  const p = ouvrirPanneau(), pret = etat.valides[MOI];
+  p.classList.add('marche-bl');
+  if (etat.loi) {
+    const l = element('div', 'loi-bl');
+    l.append(element('b', '', etat.loi.titre), document.createTextNode(' ' + etat.loi.texte));
+    p.appendChild(l);
+  }
+  const meteo = element('div', 'carte-bl'), reseau = element('div', 'reseau-bl');
+  const liste = element('div', 'chantiers-bl');
+  const boutons = etat.energies.map((e, k) => {
+    const b = bouton('', '', () => changer({ construire: voulu.construire === k ? null : k }));
+    b.style.setProperty('--t', teinteCss(k));
+    const nom = element('span', 'nom-bl', e.titre), possede = element('em'), detail = element('small');
+    nom.append(possede, detail);
+    b.append(element('i'), element('span', 'icone-bl', e.icone), nom, element('span', 'cout-bl', e.achat + ' M€'));
+    liste.appendChild(b);
+    return { b, possede, detail };
+  });
+  const suite = element('div', 'suite-bl');
+  const prix = element('div', 'prix-bl'), milieu = element('div'), valeur = element('b'), note = element('span'), regle = element('input');
+  Object.assign(regle, { type: 'range', min: 0, max: etat.prix_max, step: 1, disabled: pret });
+  regle.setAttribute('aria-label', 'Ton prix');
+  regle.addEventListener('input', () => changer({ prix: +regle.value }));
+  milieu.append(element('span', '', 'Ton prix '), valeur, regle, note);
+  const moins = bouton('−', 'sombre', () => changer({ prix: voulu.prix - 1 })), plus = bouton('+', '', () => changer({ prix: voulu.prix + 1 }));
+  moins.setAttribute('aria-label', 'Baisser le prix'); plus.setAttribute('aria-label', 'Monter le prix');
+  prix.append(moins, milieu, plus);
+  const poche = element('div', '', 'En caisse'), argent = element('b');
+  poche.appendChild(argent);
+  const bas = element('div', 'bas-panneau-bl');
+  bas.append(poche, pret ? bouton('Changer d’avis', 'sombre', () => valider(false)) : bouton('Valider', '', () => valider(true)));
+  p.append(meteo, reseau, liste, suite, prix, bas);
+  lignes = { meteo, reseau, boutons, suite, valeur, regle, note, moins, plus, argent };
+}
+function caseReseau(titre, valeur, danger) {
+  const d = element('div', danger ? 'danger' : '', titre);
+  d.appendChild(element('b', '', valeur));
+  return d;
+}
+function majMarche(etat) {
+  if (!lignes) { if (mien && assis(etat) && voulu) panneauMarche(etat); if (!lignes) return; }
+  const pret = etat.valides[MOI], parc = etat.parcs[MOI], chantiers = etat.chantiers[MOI];
+  const a = etat.annonce;
+  lignes.meteo.replaceChildren(element('b', '', (METEOS[a.id] || '') + ' ' + a.titre), document.createTextNode(' : annonce juste ' + Math.round(etat.fiabilite * 10) + ' fois sur 10. ' + a.texte));
+  if (mien.meteo) lignes.meteo.appendChild(element('span', 'vraie', '🐸 La grenouille est sûre d’elle : ' + mien.meteo.titre));
+  lignes.reseau.replaceChildren(caseReseau('La ville veut', etat.demande + ' MW'), caseReseau('Vous pouvez', etat.production + ' MW', etat.production < etat.demande),
+    caseReseau('Risque de panne', etat.risque + ' %', etat.risque >= 25));
+  etat.energies.forEach((e, k) => {
+    const { b, possede, detail } = lignes.boutons[k], enCours = chantiers.filter(c => c.energie === k).length, choisi = voulu.construire === k;
+    b.classList.toggle('choisi', choisi);
+    b.disabled = pret || (!choisi && e.achat > mien.argent);
+    b.setAttribute('aria-pressed', choisi);
+    possede.textContent = (parc[k] ? ' ×' + parc[k] : '') + (enCours ? ' +' + enCours + ' 🚧' : '');
+    detail.textContent = e.mw + ' MW, ' + LIVRAISON[Math.min(2, e.delai)];
+  });
+  const s = etat.suite;
+  lignes.suite.classList.toggle('cache', !s);
+  if (s) {
+    const manque = s.demande - s.production;
+    lignes.suite.textContent = (saisonDe(etat, s.saison).titre + ' prochain').replace('Été', 'L’été').replace(/^(Hiver|Automne)/, x => 'L’' + x.toLowerCase()).replace('Printemps', 'Le printemps')
+      + ' : ' + s.demande + ' MW demandés, ' + s.production + ' prévus' + (manque > 0 ? '. Il en manque ' + manque + '\u00a0!' : '');
+    lignes.suite.classList.toggle('danger', manque > 0);
+  }
+  lignes.valeur.textContent = voulu.prix + ' €';
+  if (+lignes.regle.value !== voulu.prix) lignes.regle.value = voulu.prix;
+  const cn = etat.energies[NUCLEAIRE].cout, cg = etat.energies[GAZ].cout;
+  lignes.note.textContent = 'Ton gaz te coûte ' + cg + ' €' + (parc[NUCLEAIRE] ? ', ton nucléaire ' + cn + ' €' : '') + (voulu.prix < cg ? ' : il part à ' + cg + ' €' : '');
+  lignes.moins.disabled = pret || voulu.prix <= 0;
+  lignes.plus.disabled = pret || voulu.prix >= etat.prix_max;
+  lignes.argent.textContent = (mien.argent - (voulu.construire === null ? 0 : etat.energies[voulu.construire].achat)) + ' M€';
+}
+
+// --- L'appel des centrales, de la moins chère à la plus chère ---
+function graphique(etat, jusque) {
+  const c = etat.cloture, d = element('div', 'appel-bl'), barres = element('div', 'barres'), large = Math.max(c.demande, c.production);
+  const haut = Math.max(8, ...c.offres.map(o => o.prix));
+  let x = 0, dernier = null;
+  const poser = (o, mw, vendu) => {
+    if (!mw) return;
+    // Pendant l'appel, on ne montre que les centrales déjà appelées.
+    if (x < c.production * jusque - 0.01) {
+      const b = element('div', 'barre' + (vendu ? '' : ' eteinte') + (fini || x < c.production * (jusque - 1 / 16) - 0.01 ? ' fixe' : ''));
+      b.style.left = x / large * 100 + '%'; b.style.width = mw / large * 100 + '%'; b.style.height = 8 + 92 * o.prix / haut + '%';
+      b.style.setProperty('--j', couleurCss(o.joueur)); b.style.setProperty('--t', teinteCss(o.energie));
+      if (o.prix !== dernier && mw / large > 0.03) { b.appendChild(element('span', '', o.prix + ' €')); dernier = o.prix; }
+      barres.appendChild(b);
+    }
+    x += mw;
+  };
+  // Ce qui tourne d'abord, puis ce qui reste éteint.
+  c.offres.forEach(o => poser(o, o.vendu, true));
+  c.offres.forEach(o => poser(o, o.mw - o.vendu, false));
+  const v = element('div', 'ville'); v.style.left = 'calc(' + c.demande / large * 100 + '% - 2px)';
+  barres.appendChild(v);
+  d.appendChild(barres);
+  return d;
+}
+function legende(etat) {
+  const c = etat.cloture, l = element('div', 'legende-bl');
+  l.append(element('b', '', 'Pointillé : la ville veut ' + c.demande + ' MW.'), document.createTextNode(' Couleur : le joueur. Bas de la barre : l’énergie. Hauteur : le prix.'));
+  return l;
+}
+function panneauCloture(etat) {
+  const c = etat.cloture, p = ouvrirPanneau(fini && c.panne ? 'BLACK-OUT !' : 'La ville allume les centrales');
+  p.append(graphique(etat, part), legende(etat));
+}
+
+// --- Bilan de la saison ---
+const RAISONS = { panne: 'black-out', invendu: 'rien vendu', salee: 'facture salée' };
+function ligneVerdict(texte, css) { const v = element('div', 'verdict-bl', texte); v.style.setProperty('--c', css); return v; }
+function parcDe(etat, i) {
+  return etat.energies.map((e, k) => (etat.parcs[i][k] ? e.icone + ' ' + etat.parcs[i][k] : '')).filter(Boolean).join('  ')
+    + (etat.chantiers[i].length ? '  🚧 ' + etat.chantiers[i].length : '');
+}
+function panneauBilan(etat) {
+  const c = etat.cloture, p = ouvrirPanneau(c.panne ? 'BLACK-OUT !' : 'Bilan : ' + saisonDe(etat).titre.toLowerCase() + ' de l’an ' + annee(etat));
+  if (assis(etat)) {
+    const g = c.gains[MOI];
+    p.appendChild(ligneVerdict(c.panne ? 'Il manquait ' + (c.demande - c.production) + ' MW' : g ? signe(g) : 'Tu n’as rien gagné', g > 0 ? CSS_HAUT : CSS_BAS));
+  }
+  const b = c.boit.map((n, i) => [i, n]).filter(([, n]) => n).sort((x, y) => (y[0] === MOI) - (x[0] === MOI));
+  p.appendChild(aide(c.panne && b.length ? '🍺 Tout le monde boit ' + gorgees(b[0][1]) + ', et personne n’est payé.'
+    : b.length ? '🍺 ' + b.map(([i, n]) => (i === MOI ? 'Toi' : etat.joueurs[i]) + ' ' + gorgees(n) + ' (' + [...new Set(c.raisons[i])].map(r => RAISONS[r]).join(', ') + ')').join(', ') : 'Personne ne boit.'));
+  p.append(graphique(etat, 1), legende(etat));
+  const l = element('div', 'lignes-bl' + (etat.joueurs.length > 5 ? ' serre' : ''));
+  etat.joueurs.map((_, i) => i).sort((x, y) => c.gains[y] - c.gains[x]).forEach((i) => {
+    const e = element('div', 'ligne-bl' + (i === MOI ? ' moi' : '')), t = element('span', '', etat.joueurs[i]), gaz = c.offres.find(o => o.joueur === i && o.energie === GAZ);
+    const pastille = element('span', 'pastille'); pastille.style.cssText = 'width:14px;height:14px;border-radius:50%;background:' + couleurCss(i);
+    const fait = c.lances[i] === null || c.lances[i] === undefined ? '' : ', construit : ' + etat.energies[c.lances[i]].titre.toLowerCase();
+    t.append(element('small', '', (gaz ? 'Demandait ' + gaz.prix + ' €, ' : '') + 'vendu ' + c.vendus[i] + ' MW' + fait), element('small', '', parcDe(etat, i)));
+    e.append(pastille, t, element('b', '', signe(c.gains[i]) || '0 M€'));
+    l.appendChild(e);
+  });
+  p.appendChild(l);
+  if (assis(etat)) {
+    const s = bouton(etat.suivants[MOI] ? 'En attente des autres…' : etat.saison < etat.nb_saisons ? 'Saison suivante ▶' : 'Voir le résultat ▶', '', () => agir({ type: 'bl_suivant' }));
+    s.disabled = !!etat.suivants[MOI];
+    const bas = rangee(s); bas.className = 'rangee suite-collee-bl';
+    p.appendChild(bas);
+  }
+  p.appendChild(element('div', 'compte'));
+}
+
+function panneauPause() {
+  const p = ouvrirPanneau('Il manque du monde');
+  p.appendChild(aide('Il faut être deux pour faire un marché. La partie reprend dès que quelqu’un revient, sinon on fait les comptes dans une minute.'));
+}
+
+// --- Fin de partie ---
+function panneauFin(etat) {
+  const f = etat.final, d = dosesDe('blackout', etat);
+  const p = ouvrirPanneau(f.gagnants.includes(MOI) && assis(etat) ? '🏆 Tu gagnes la partie !' : '🏆 ' + f.gagnants.map(i => etat.joueurs[i]).join(', ') + (f.gagnants.length > 1 ? ' gagnent !' : ' gagne !'));
+  const l = element('div', 'lignes-bl' + (etat.joueurs.length > 5 ? ' serre' : ''));
+  f.classement.forEach((i, k) => {
+    const e = element('div', 'ligne-bl' + (i === MOI ? ' moi' : '')), t = element('span', '', etat.joueurs[i]);
+    t.appendChild(element('small', '', parcDe(etat, i) + '  ⚡ ' + f.vendus[i] + ' MW vendus'));
+    e.append(element('span', '', String(k + 1)), t, element('b', '', etat.fortunes[i] + ' M€'));
+    l.appendChild(e);
+  });
+  p.appendChild(l);
+  const noms = (liste) => liste.map(i => nomDe(etat, i)).join(', ');
+  p.appendChild(element('div', 'titre-soiree', f.pannes ? '🕯️ Black-out : ' + f.pannes + ' sur ' + etat.historique.length + ' saisons' : '💡 Pas un seul black-out'));
+  if (f.fixeurs.length) p.appendChild(element('div', 'titre-soiree', '💶 A fixé le prix le plus souvent : ' + noms(f.fixeurs) + ' (' + f.fixes[f.fixeurs[0]] + ' fois)'));
+  if (f.derniers.length && d.fin_dernier) p.appendChild(aide('🍺 Pour finir : ' + noms(f.derniers.map(x => x.joueur)) + ', ' + gorgees(d.fin_dernier) + '.'));
+  const n = joueursProchainePartie(etat);
+  p.appendChild(blocReglage(() => rafraichirPanneau(true)));
+  if (n < JOUEURS_MIN) p.appendChild(aide('Il faut au moins ' + JOUEURS_MIN + ' joueurs présents pour rejouer.'));
+  const b = bouton('Rejouer', '', () => Soiree.lancer('blackout', (options) => agir({ ...messageDemarrer(), ...options })));
+  b.disabled = n < JOUEURS_MIN || n > JOUEURS_MAX;
+  p.appendChild(rangee(b, boutonMenuJeux()));
+}
+
+// --- Réglage : le nombre d'années ---
+function joueursProchainePartie(etat) {
+  return Math.max(0, (salon.joueurs.length || etat.joueurs.length) - etat.partis.filter(Boolean).length);
+}
+function messageDemarrer() { return { type: 'bl_demarrer', annees: anneesChoisies }; }
+function blocReglage(redessiner) {
+  const d = element('div');
+  d.appendChild(element('div', 'reglage-titre', 'Nombre d’années (environ ' + DUREES[anneesChoisies] + ' min)'));
+  d.appendChild(rangee(...ANNEES.map(m => bouton(m + ' ans', 'sombre petit' + (m === anneesChoisies ? ' choisi' : ''), () => { anneesChoisies = m; redessiner(); }))));
+  return d;
+}
+
+// =====================================================================
+// ACCUEIL ET SALON
+// =====================================================================
+let enPartie = false;
+const JOUEURS_MIN = 3;
+const JOUEURS_MAX = 12;
+
+// Objet de Grande Soirée (commun/objets-jeu.js) : quand son bouton sert à quelque chose. Le serveur vérifie aussi.
+window.objetPossible = () => !!etatCourant && enPartie && etatCourant.phase === 'marche' && !!mien && !mien.meteo;
+
+const salon = creerSalon({
+  jeu: 'blackout',
+  titre: 'Black-out',
+  accroche: 'Éclaire la ville, et fais payer le prix fort',
+  joueursMin: JOUEURS_MIN,
+  joueursMax: JOUEURS_MAX,
+  ui: { ouvrirPanneau, cacherPanneau, bouton, aide, message: elMessage, rappel: elRappel, compteur: elCompteur },
+  enPartie: () => enPartie,
+  moi: () => MOI,
+  recevoir: clientRecevoir,
+  attente: {
+    invitation: 'De 3 à 12 joueurs : tout le monde construit et fixe son prix en même temps. Le QR de la soirée est sur l’accueil.',
+    reglages: (p, n, redessiner) => p.appendChild(blocReglage(redessiner)),
+    bouton: 'Démarrer la partie',
+    demarrer: messageDemarrer,
+    trop: (n) => 'Vous êtes ' + n + ' : Black-out se joue à ' + JOUEURS_MAX + ' au plus.',
+    invite: 'En attente du créateur du salon...',
+  },
+  avantDeconnecte: arreterCloture,
+  deconnecte: 'Ta place et tes centrales sont gardées, elles tournent sans toi. Reconnecte-toi pour reprendre.',
+  qrEnPartie: 'Partie en cours : celui qui rejoint joue tout de suite, avec une copie de l’entreprise du dernier.',
+});
+
+// =====================================================================
+// BOUCLE DE RENDU
+// =====================================================================
+const clock = new THREE.Clock();
+let nuit = 0;
+function poserHauteur(c) {
+  const { fut, haut } = c.groupe.userData;
+  fut.scale.y = Math.max(0.02, c.h);
+  haut.position.y = c.h + 0.04 + Math.abs(Math.sin(c.saut * Math.PI)) * 0.16 * c.saut;
+}
+function boucle() {
+  requestAnimationFrame(boucle);
+  const dt = Math.min(clock.getDelta(), 0.1), t = clock.elapsedTime;
+  const k = 1 - Math.exp(-dt * 5);
+  podium.forEach((c) => {
+    c.h += (c.cible - c.h) * k;
+    c.saut = Math.max(0, c.saut - dt * 1.4);
+    poserHauteur(c);
+  });
+  secousse = Math.max(0, secousse - dt * 0.6);
+  nuit += (noirceur - nuit) * (1 - Math.exp(-dt * (noirceur > 0.95 ? 14 : 3)));
+  lumieres.forEach(({ l, plein }) => { l.intensity = plein * (1 - nuit); });
+  pintes.forEach((p) => { if (Math.abs(p.objectif - p.niveau) > 0.002) { p.niveau += (p.objectif - p.niveau) * k; remplir(p.chope, p.niveau); } });
+  cite.userData.animer(dt, t);
+  temps.userData.animer(dt, t);
+  centrales.animer(dt, t);
+
+  animerFetes(t);
+  const c = 1 - Math.exp(-dt * 5);
+  camera.position.lerp(CAM_POS, c);
+  regard.lerp(CAM_CIBLE, c);
+  if (secousse > 0.3) camera.position.x += Math.sin(t * 60) * 0.05 * secousse;
+  camera.lookAt(regard);
+  zone.appliquer(camera, { points: POINTS }, { pos: CAM_POS, cible: CAM_CIBLE });
+  renderer.render(scene, camera);
+}
+
+// Une ville éclairée et des centrales qui tournent dès l'accueil.
+centrales.montrer({ solaire: 6, eolien: 5, nucleaire: 3, gaz: 4 });
+temps.userData.regler({ chute: null, ...CIELS.saison });
+viser(false);
+
+salon.demarrer();
+lisserScene(scene);
+zone.mesurer();
+boucle();
+surveillerFluidite();
+</script>
+<script>
+  // Appli installable (PWA) : voir service-worker.js
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('service-worker.js').catch(() => {});
+</script>
+</body>
+</html>
