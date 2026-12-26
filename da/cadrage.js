@@ -35,6 +35,7 @@ export function suivreZoneLibre(apresChangement, {
   panneaux = ['panneau'],
   vitesse = 0.12,
   hauteurMin = 0.34,      // part de l'écran toujours gardée à la table, quitte à passer sous le panneau
+  colonne = false,        // panneau en colonne à droite sur ordinateur : il compte comme tel même s'il est court
   observer = true,
   sortie = null,
 } = {}) {
@@ -61,7 +62,8 @@ export function suivreZoneLibre(apresChangement, {
       if (!p || p.classList.contains('cache')) return;
       const r = p.getBoundingClientRect();
       if (!visible(r)) return;
-      if (r.top > H * 0.3) bas = Math.min(bas, r.top);                // panneau en bas
+      if (colonne && r.left > L * 0.5) droite = Math.min(droite, r.left);
+      else if (r.top > H * 0.3) bas = Math.min(bas, r.top);                // panneau en bas
       else if (r.left > L * 0.35) droite = Math.min(droite, r.left);  // colonne à droite
     });
     haut += 4; bas -= 4; gauche += 4; droite -= 4;

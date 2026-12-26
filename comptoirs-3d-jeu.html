@@ -85,7 +85,7 @@
   .total-gc.devant { background: var(--jaune); color: var(--noir); }
   .serre .total-gc { font-size: 20px; min-width: 28px; margin: 1px 0; padding: 1px 4px 0; }
   .serre .nom span { display: none; }
-  .serre .nom { font-size: 15px !important; } .serre .milieu-gc .effet { margin-top: 0; }
+  .serre .nom { font-size: 15px !important; } .serre .milieu-gc .effet { margin-top: 0; font-size: 11px; letter-spacing: -0.02em; }
 
   /* --- La main --- */
   .main-gc { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 76px); justify-content: center; gap: 5px; margin: 0 0 6px; }
@@ -124,6 +124,8 @@
   #panneau .cartes-gc .carte-gc.choisie { outline: 0; transform: none; }
   .cartes-gc .carte-gc .image { height: 30px; font-size: 23px; line-height: 31px; }
   .cartes-gc .carte-gc .force { font-size: 20px; }
+  /* Six cartes de front : « Bookmaker » et « Pickpocket » étaient coupés sur les petits écrans. */
+  @media (max-width: 400px) { .cartes-gc .carte-gc .nom { font-size: 11px; letter-spacing: -0.02em; } }
   .courbe-gc { display: flex; justify-content: center; gap: 9px; font-size: 13px; font-weight: 700; color: var(--texte-doux); margin: 0 0 5px; }
   .courbe-gc b { color: var(--jaune); }
   .bas-panneau-gc { position: sticky; bottom: calc(-10px - env(safe-area-inset-bottom, 0px)); z-index: 2; background: var(--noir); padding: 4px 0 10px; margin-bottom: -10px; }
@@ -367,7 +369,7 @@ let large = false;
 const CAM_CIBLE = new THREE.Vector3(0, 0, 0.1);
 const CAM_POS = new THREE.Vector3(0, 7, 4);
 const camera = new THREE.PerspectiveCamera(34, window.innerWidth / window.innerHeight, 0.1, 60);
-const zone = suivreZoneLibre(cadrer);
+const zone = suivreZoneLibre(cadrer, { colonne: true });
 function cadrer() {
   const vHalf = THREE.MathUtils.degToRad(camera.fov) / 2, hHalf = Math.atan(Math.tan(vHalf) * camera.aspect);
   large = (window.innerWidth * zone.c.fracL) / (window.innerHeight * zone.c.fracH) > 0.9;
@@ -956,7 +958,7 @@ function panneauCompo(etat) {
   const p = ouvrirPanneau(), pret = etat.prets[MOI];
   p.classList.add('compo-gc');
   const nb = paquet.length;
-  p.appendChild(element('div', 'vues-gc', 'Tes 12 cartes, au choix. Un paquet tout prêt pour commencer :'));
+  p.appendChild(element('div', 'vues-gc', 'Tes 12 cartes, au choix. Un paquet tout prêt pour commencer :'));
   const modeles = element('div', 'paquets-gc'), ici = paquet.slice().sort().join();
   regles.paquets.forEach((m) => {
     const b = bouton('', 'sombre' + (m.cartes.slice().sort().join() === ici ? ' choisi' : ''), () => { paquet = m.cartes.slice(); fiche = { titre: m.titre, texte: m.texte, quand: 'rien', paquet: true }; changerPaquet(); });
