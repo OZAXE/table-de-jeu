@@ -296,17 +296,24 @@
     </table>
     <h3>La mise</h3>
     <ul>
-      <li>Au départ, le duel vaut 2 : le perdant boit 2 gorgées, le gagnant marque 2 points.</li>
-      <li>Quand tu te sens fort, <span class="accent">double</span> : si l'autre suit, le duel vaut 4. S'il refuse, il abandonne : il boit 2 et tu marques 2, tout de suite.</li>
-      <li>Ensuite, seul l'autre peut redoubler, jusqu'à 8. Personne ne monte plus haut.</li>
+      <li>Au départ, le gagnant marque 2 points, et le perdant boit ce que dit le niveau.</li>
+      <li>Quand tu te sens fort, <span class="accent">double</span> : si l'autre suit, points et gorgées doublent. S'il refuse, il abandonne : il boit la mise d'avant et tu la marques, tout de suite.</li>
+      <li>Ensuite, seul l'autre peut redoubler. La mise s'arrête à 8 points.</li>
       <li>Mal parti ? Abandonne avec 🏳️ : tu bois la mise du moment, avant qu'elle ne grimpe.</li>
+    </ul>
+    <h3>Ce qu'on boit</h3>
+    <p>Quatre niveaux, choisis au lancement :</p>
+    <table id="niveaux-regles"></table>
+    <ul>
+      <li><span class="accent">Bar pris</span> : à la fin d'un tour, si tu passes devant dans un bar, l'autre boit. Un bar que tu gardes ne compte pas deux fois. Au sixième tour, on boit seulement la mise.</li>
+      <li>Si tu as parié sur un joueur, tu bois avec lui quand on lui prend un bar.</li>
     </ul>
     <h3>Et aussi</h3>
     <ul>
       <li>Deux bars chacun à égalité : la force totale départage.</li>
-      <li>Nombre impair : celui qui n'a pas de duel <span class="accent">parie sur un gagnant</span>. Bon pari : 3 points. Raté : 1 gorgée. Chacun son tour.</li>
+      <li>Nombre impair : celui qui n'a pas de duel <span class="accent">parie sur un gagnant</span>. Bon pari : 3 points. Raté : il boit. Chacun son tour.</li>
       <li>Ton duel est fini ? Tu regardes ceux des autres.</li>
-      <li>Le dernier du classement boit 2 gorgées.</li>
+      <li>Le dernier du classement boit aussi, sauf en Tranquille.</li>
     </ul>
     <p>De 2 à 12 joueurs. Environ 8 minutes par duel. Un retardataire joue dès le duel suivant, avec les points du dernier.</p>
 
@@ -366,6 +373,13 @@ document.getElementById('quitter-table').addEventListener('click', () => salon.q
 // =====================================================================
 const COULEURS = [0x2f7fe0, 0xe2483a, 0x2fae5c, 0xa45ce0, 0xf0b81e, 0x18b3b8, 0xf47c20, 0xee5fa2];
 const NB_DUELS = [1, 3, 5];
+// Gorgées de chaque niveau : duel perdu, bar pris (comptoirs_config.json du serveur, qui fait foi en partie).
+const NIVEAUX = { tranquille: ['Tranquille', 1, 0], facile: ['Facile', 2, 0], moyenne: ['Moyenne', 1, 1], hardcore: ['Hardcore', 2, 2] };
+{
+  const ligne = (...t) => { const tr = document.createElement('tr'); t.forEach(x => { const td = document.createElement('td'); td.textContent = x; tr.appendChild(td); }); return tr; };
+  document.getElementById('niveaux-regles').append(...Object.values(NIVEAUX).map(([titre, mise, prise]) =>
+    ligne(titre, 'Duel perdu : ' + gorgees(mise) + '. Bar pris : ' + gorgees(prise) + '.')));
+}
 const MINUTES = 8;                              // par duel, estimées
 const PETITE = 2;                               // « les cartes à 1 ou 2 pièces »
 const QUAND = { rien: 'Sans pouvoir', arrivee: 'À l’arrivée', permanent: 'Permanent', tour: 'Au fil du duel' };
@@ -520,7 +534,7 @@ let abandon = null;             // le tour où je demande à abandonner, tant qu
 let suivi = null;               // le duel que je regarde quand je n'en joue pas
 let echeanceLocale = null, echeances = [];
 let clePanneau = '';
-let duelsChoisis = 3;
+let duelsChoisis = 3, niveauChoisi = 'moyenne';
 const annonces = new Set();     // verdicts déjà annoncés
 
 function element(balise, classe, texte) {
@@ -653,7 +667,7 @@ function finirFilm(muet) {
   if (!film) return;
   clearTimeout(film.minuteur);
   film = null;
-  if (muet !== true && etatCourant) { figer(etatCourant); tout(true); verdicts(etatCourant); annoncerDernier(etatCourant); }
+  if (muet !== true && etatCourant) { figer(etatCourant); tout(true); verdicts(etatCourant); annoncerTour(etatCourant); }
 }
 function montrerPas(p) {
   const etat = etatCourant, d = etat.duels[film.duel], bas = coteBas(etat, film.duel);
@@ -671,6 +685,7 @@ function appliquerEtat(etat) {
   etatCourant = etat;
   reglesDoses('comptoirs', etat);
   if (NB_DUELS.includes(etat.nb_manches) && etat.phase !== 'fin') duelsChoisis = etat.nb_manches;
+  if (NIVEAUX[etat.niveau] && etat.phase !== 'fin') niveauChoisi = etat.niveau;
   echeanceLocale = etat.delai === null || etat.delai === undefined ? null : Date.now() + etat.delai * 1000;
   echeances = etat.duels.map(d => (d.delai === null ? null : Date.now() + d.delai * 1000));
   if (!avant || avant.phase !== etat.phase || avant.manche !== etat.manche) {
@@ -682,7 +697,7 @@ function appliquerEtat(etat) {
     }
   }
   if (film && (!etat.duels[film.duel] || etat.phase !== 'duels')) finirFilm(true);
-  if (!film) { figer(etat); tout(); verdicts(etat); annoncerDernier(etat); }
+  if (!film) { figer(etat); tout(); verdicts(etat); annoncerTour(etat); }
   majBandeau(etat);
   majCompteur();
 }
@@ -1027,6 +1042,26 @@ function barreTours(etat, d, tour) {
   return e;
 }
 // Une annonce au dernier tour, une seule fois par duel.
+// Après la révélation : les bars pris, et ce que ça fait boire ; puis le dernier tour.
+function annoncerTour(etat) {
+  if (annoncerPrise(etat)) setTimeout(() => { if (etatCourant) annoncerDernier(etatCourant); }, 2500);
+  else annoncerDernier(etat);
+}
+function annoncerPrise(etat) {
+  const mien = monDuel(etat), pari = etat.paris[MOI], k = mien !== null ? mien : pari ? pari.duel : null, d = k === null ? null : etat.duels[k], r = d && d.prise;
+  const cle = 'prise/' + etat.manche + '/' + k + '/' + (r && r.tour), dose = dosesDe('comptoirs', etat).prise;
+  if (etat.phase !== 'duels' || !assis(etat) || !r || !dose || d.fini || r.tour !== d.tour - 1 || annonces.has(cle)) return false;
+  annonces.add(cle);
+  const c = mien !== null ? d.joueurs.indexOf(MOI) : pari.cote, perdus = r.pris[1 - c], gagnes = r.pris[c], autre = etat.joueurs[d.joueurs[1 - c]];
+  const bars = (l) => l.map(b => (d.bars[b] ? BARS[d.bars[b]].titre : 'le bar mystère')).join(' et ');
+  const lui = r.boit[1 - c] ? autre + ' boit ' + gorgees(r.boit[1 - c]) : '';
+  if (perdus.length) {
+    annoncer('🍺 BOIS ' + dose * perdus.length, autre + ' prend ' + bars(perdus) + (mien === null ? ' à ' + etat.joueurs[d.joueurs[c]] : '') + (lui ? '. ' + lui : ''), CSS_BAS, 2.3);
+    vibrer([200]);
+  } else if (gagnes.length && mien !== null) annoncer('BAR PRIS !', bars(gagnes) + (lui ? ' : ' + lui : ''), CSS_HAUT, 2.3);
+  else return false;
+  return true;
+}
 function annoncerDernier(etat) {
   const k = duelRegarde(etat), d = k === null ? null : etat.duels[k], cle = 'dernier/' + etat.manche + '/' + k;
   if (etat.phase !== 'duels' || !d || d.fini || d.tour !== etat.tours || annonces.has(cle)) return;
@@ -1182,11 +1217,16 @@ function panneauFin(etat) {
 function joueursProchainePartie(etat) {
   return Math.max(0, (salon.joueurs.length || etat.joueurs.length) - etat.partis.filter(Boolean).length);
 }
-function messageDemarrer() { return { type: 'gc_demarrer', duels: duelsChoisis }; }
+function messageDemarrer() { return { type: 'gc_demarrer', duels: duelsChoisis, niveau: niveauChoisi }; }
 function blocReglage(redessiner) {
   const d = element('div');
   d.appendChild(element('div', 'reglage-titre', 'Duels par joueur, en 6 tours chacun (environ ' + MINUTES * duelsChoisis + ' min)'));
   d.appendChild(rangee(...NB_DUELS.map(m => bouton(s(m, 'duel'), 'sombre petit' + (m === duelsChoisis ? ' choisi' : ''), () => { duelsChoisis = m; redessiner(); }))));
+  const [, mise, prise] = NIVEAUX[niveauChoisi];
+  d.appendChild(element('div', 'reglage-titre', 'Duel perdu : ' + gorgees(mise) + '. ' + (prise ? 'Bar pris par l’autre : ' + gorgees(prise) + '.' : 'Rien à boire pendant le duel.')));
+  const r = rangee(...Object.entries(NIVEAUX).map(([k, [titre]]) => bouton(titre, 'sombre petit' + (k === niveauChoisi ? ' choisi' : ''), () => { niveauChoisi = k; redessiner(); })));
+  r.classList.add('niveaux-gc');
+  d.appendChild(r);
   return d;
 }
 
