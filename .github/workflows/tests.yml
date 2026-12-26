@@ -53,6 +53,7 @@ jobs:
                faussaire_navigateur,
                curseur_navigateur,
                coupdefeu_navigateur,
+               album_navigateur,
                tables_pleines_navigateur,
                signaler_navigateur]
     steps:

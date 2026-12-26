@@ -41,12 +41,12 @@ button { cursor: pointer; }
 h3 { font: 400 2.2rem/1 var(--titre); text-transform: uppercase; }
 
 /* --- Blocs : une feuille de couleur déchirée --- */
-.soiree, .grande-soiree, .nouvel-an, .installer, .note-soiree, .leger {
+.soiree, .grande-soiree, .album-accueil, .nouvel-an, .installer, .note-soiree, .leger {
   --fond: var(--rouge);
   background: var(--fond); color: var(--noir); clip-path: var(--dechire-1);
   padding: 20px 16px 22px; margin: 0 -4px 3px;
 }
-.soiree :focus-visible, .grande-soiree :focus-visible, .nouvel-an :focus-visible, .installer :focus-visible, .note-soiree :focus-visible { outline-color: var(--noir); }
+.soiree :focus-visible, .grande-soiree :focus-visible, .nouvel-an :focus-visible, .installer :focus-visible, .note-soiree :focus-visible, .album-accueil :focus-visible { outline-color: var(--noir); }
 .soiree h3 { margin-bottom: 10px; }
 .soiree .ligne { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .soiree .ligne + .ligne { margin-top: 8px; }
@@ -101,6 +101,17 @@ h3 { font: 400 2.2rem/1 var(--titre); text-transform: uppercase; }
 .grande-soiree h3 { font-size: 3.4rem; line-height: 0.9; }
 .grande-soiree p { margin: 6px 0 12px; }
 .grande-soiree button { width: 100%; min-height: 56px; font-size: 1.8rem; }
+
+/* --- L'album de la soirée (album.html) --- */
+.album-accueil { --fond: var(--bleu); clip-path: var(--dechire-3); }
+.album-accueil h3 { font-size: 2.8rem; }
+.album-accueil p { margin: 6px 0 12px; }
+.album-accueil > a {
+  display: flex; align-items: center; justify-content: center; min-height: 50px; padding: 4px 14px 2px;
+  background: var(--noir); color: var(--papier); font: 400 1.6rem/1 var(--titre); text-decoration: none;
+}
+.album-accueil .anciens { margin: 12px 0 0; }
+.album-accueil .anciens a { display: inline-block; padding: 4px 0; color: inherit; }
 
 /* --- Nouvel An (commun/fete.js pose la classe, du 20 déc. au 2 janv.) --- */
 .nouvel-an { --fond: var(--rose); display: none; clip-path: var(--dechire-2); }

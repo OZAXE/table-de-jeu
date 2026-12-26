@@ -64,6 +64,14 @@
       <button type="button" id="gs-bouton"></button>
     </section>
 
+    <!-- Affichée dès qu'une partie de la soirée est finie, et les jours suivants (voir « L'album de la soirée ») -->
+    <section class="album-accueil" id="album-accueil" aria-labelledby="titre-album" hidden>
+      <h3 id="titre-album">L'album</h3>
+      <p id="album-texte"></p>
+      <a id="album-lien" href="album.html">Ouvrir l'album</a>
+      <p class="anciens" id="album-anciens" hidden></p>
+    </section>
+
     <section class="nouvel-an" id="nouvel-an" aria-labelledby="titre-nouvel-an">
       <div class="na-surtitre">Soirée du Nouvel An, thème métiers</div>
       <h3 id="titre-nouvel-an">Avant minuit</h3>
@@ -519,6 +527,34 @@
     }
     window.addEventListener('shield-fete', ambiance);
     ambiance();
+  })();
+
+  // --- L'album de la soirée (album.html) : ce téléphone garde le lien des dernières ---
+  (function () {
+    // Une soirée qui passe minuit porte la date de la veille.
+    const soir = (vu) => new Date(vu - 8 * 3600 * 1000).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
+    function majAlbum() {
+      const [a, ...avant] = Soiree.albums();
+      document.getElementById('album-accueil').hidden = !a;
+      if (!a) return;
+      const frais = Date.now() - a.vu < 3600 * 1000;
+      document.getElementById('album-texte').textContent = frais
+        ? 'Le podium, le plus gros buveur, la pire trahison et les dessins de ce soir. Il se remplit à chaque partie finie.'
+        : 'La soirée du ' + soir(a.vu) + ' : le podium, le plus gros buveur, la pire trahison et les dessins.';
+      document.getElementById('album-lien').href = 'album.html?a=' + a.id;
+      const anciens = document.getElementById('album-anciens');
+      anciens.hidden = !avant.length;
+      anciens.textContent = avant.length ? 'Avant : ' : '';
+      avant.forEach((x, i) => {
+        const l = document.createElement('a');
+        l.href = 'album.html?a=' + x.id;
+        l.textContent = soir(x.vu);
+        anciens.append(i ? ', ' : '', l);
+      });
+    }
+    window.addEventListener('shield-album', majAlbum);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) majAlbum(); });
+    majAlbum();
   })();
 
   // --- La soirée : un prénom et un code de salon pour tous les jeux ---
