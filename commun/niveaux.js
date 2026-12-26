@@ -7,10 +7,10 @@
 // La page ajoute seulement blocNiveau(jeu) au-dessus de son bouton « Rejouer ».
 
 export const NIVEAUX = {
-  tranquille: ['Tranquille', 'environ 10 gorgées par heure'],
-  facile: ['Facile', 'environ 15 gorgées par heure'],
-  moyenne: ['Moyenne', 'environ 25 gorgées par heure'],
-  hardcore: ['Hardcore', '50 gorgées par heure ou plus'],
+  tranquille: ['Tranquille', 'environ 10'],
+  facile: ['Facile', 'environ 15'],
+  moyenne: ['Moyenne', 'environ 25'],
+  hardcore: ['Hardcore', '50 ou plus'],
 };
 // Ceux dont le serveur a les quatre niveaux. Les autres ont leur propre réglage, ou pas encore.
 const JEUX = ['buckshot', 'beerbattle', 'menteur', 'justepinte', 'quidenous', 'undercover', 'mime', 'baratin', 'bombe',
@@ -41,7 +41,7 @@ export function blocNiveau(jeu) {
   rangee.className = 'rangee';
   const montrer = () => {
     const n = niveauChoisi();
-    titre.textContent = '🍺 Gorgées : ' + NIVEAUX[n][1] + ' et par personne';
+    titre.textContent = '🍺 Gorgées par personne et par heure : ' + NIVEAUX[n][1];
     for (const b of rangee.children) {
       b.classList.toggle('choisi', b.dataset.niveau === n);
       b.setAttribute('aria-pressed', b.dataset.niveau === n);
