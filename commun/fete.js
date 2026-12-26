@@ -46,6 +46,7 @@
     bourse: 'Le délit d\'initié',
     casse: 'Le détournement de fonds',
     blackout: 'Le stagiaire a débranché la prise',
+    comptoirs: 'La guerre des services',
   };
 
   function lire(cle) { try { return JSON.parse(localStorage.getItem(cle) || 'null'); } catch (e) { return null; } }

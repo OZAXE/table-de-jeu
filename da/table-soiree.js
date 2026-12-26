@@ -266,6 +266,14 @@ const OBJETS = {
     const forme = new THREE.Shape([[0.05, 0.24], [-0.13, -0.03], [-0.01, -0.03], [-0.06, -0.25], [0.14, 0.05], [0.02, 0.05]].map(([a, b]) => new THREE.Vector2(a, b)));
     g.add(piece3d(new THREE.ExtrudeGeometry(forme, { depth: 0.05, bevelEnabled: true, bevelSize: 0.018, bevelThickness: 0.018, bevelSegments: 3 }), mat(0xffc91f, { emissive: 0xffa800, emissiveIntensity: 0.35 }), 0.02, 0.93, 0));
   },
+  comptoirs(g) {
+    // Deux cartes face à face, chacune son sous-bock.
+    [[-0.27, 0.35, 0x2f7fe0], [0.27, -0.35, 0xe2483a]].forEach(([x, r, c], k) => {
+      const f = carte(k ? '5' : '6', k ? '#c8322a' : '#1f5fae');
+      f.position.set(x, 0.36, 0); f.rotation.set(-0.12, r, k ? -0.14 : 0.14); g.add(f);
+      g.add(piece3d(new THREE.CylinderGeometry(0.17, 0.17, 0.03, 24), mat(c), x * 1.1, 0.015, 0.3));
+    });
+  },
 };
 function objetDuJeu({ jeu, titre }) {
   const g = new THREE.Group();
