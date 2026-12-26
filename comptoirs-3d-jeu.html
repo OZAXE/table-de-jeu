@@ -87,6 +87,14 @@
   .serre .nom span { display: none; }
   .serre .nom { font-size: 15px !important; } .serre .milieu-gc .effet { margin-top: 0; font-size: 11px; letter-spacing: -0.02em; }
 
+  /* --- Où on en est : le duel, et une case par tour --- */
+  .tours-gc { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 8px; margin: 0 0 11px; font: 700 14px/1 var(--police); color: var(--texte); white-space: nowrap; }
+  .tours-gc ol { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 3px; margin: 0; padding: 0; list-style: none; }
+  .tours-gc li { background: var(--plat); color: var(--texte-doux); font: 400 17px/20px var(--police-titre); text-align: center; padding-top: 1px; }
+  .tours-gc li.passe { background: #6d5f2a; color: var(--papier); }
+  .tours-gc li.ici { background: var(--jaune); color: var(--noir); }
+  .tours-gc.dernier b { color: #ff8a70; }
+
   /* --- La main --- */
   .main-gc { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 76px); justify-content: center; gap: 5px; margin: 0 0 6px; }
   #panneau .carte-gc { position: relative; display: block; min-width: 0; width: 100%; margin: 0 !important; padding: 0 0 2px !important; text-align: center; background: #fffaf0 !important; color: var(--noir) !important;
@@ -261,6 +269,13 @@
   <div class="modale">
     <h2>Règles de La Guerre des comptoirs</h2>
     <p><span class="accent">Un duel de cartes, un contre un : tiens deux bars sur trois à la fin du sixième tour.</span> À plusieurs, tous les duels se jouent en même temps, et tu changes d'adversaire à chaque fois.</p>
+    <h3>Combien de temps, et qui gagne</h3>
+    <ul>
+      <li><span class="accent">Un duel dure 6 tours.</span> Les cases numérotées, au-dessus de tes cartes, montrent où tu en es.</li>
+      <li><span class="accent">Une partie compte 3 duels</span>, ou 1 ou 5 : c'est choisi au lancement.</li>
+      <li>Tu gagnes le duel si, à la fin du tour 6, ta force totale est la plus grande dans deux bars sur trois. Le gagnant marque la mise, le perdant la boit.</li>
+      <li>Celui qui a le plus de points après le dernier duel gagne la partie.</li>
+    </ul>
     <h3>Avant le duel</h3>
     <ul>
       <li>Choisis <span class="accent">12 cartes sur 26</span>. Cinq paquets tout prêts t'attendent si tu débutes.</li>
@@ -281,9 +296,10 @@
     </table>
     <h3>La mise</h3>
     <ul>
-      <li>Le perdant boit la mise, le gagnant la marque en points : 2 au départ.</li>
-      <li>À tout moment, tu peux <span class="accent">doubler</span>. L'autre suit, ou il abandonne et boit la mise d'avant. Ensuite, c'est à lui de pouvoir relancer. Maximum : 8.</li>
-      <li>Mal parti ? Abandonne avant que la mise ne grimpe.</li>
+      <li>Au départ, le duel vaut 2 : le perdant boit 2 gorgées, le gagnant marque 2 points.</li>
+      <li>Quand tu te sens fort, <span class="accent">double</span> : si l'autre suit, le duel vaut 4. S'il refuse, il abandonne : il boit 2 et tu marques 2, tout de suite.</li>
+      <li>Ensuite, seul l'autre peut redoubler, jusqu'à 8. Personne ne monte plus haut.</li>
+      <li>Mal parti ? Abandonne avec 🏳️ : tu bois la mise du moment, avant qu'elle ne grimpe.</li>
     </ul>
     <h3>Et aussi</h3>
     <ul>
@@ -637,7 +653,7 @@ function finirFilm(muet) {
   if (!film) return;
   clearTimeout(film.minuteur);
   film = null;
-  if (muet !== true && etatCourant) { figer(etatCourant); tout(true); verdicts(etatCourant); }
+  if (muet !== true && etatCourant) { figer(etatCourant); tout(true); verdicts(etatCourant); annoncerDernier(etatCourant); }
 }
 function montrerPas(p) {
   const etat = etatCourant, d = etat.duels[film.duel], bas = coteBas(etat, film.duel);
@@ -662,11 +678,11 @@ function appliquerEtat(etat) {
     suivi = null; choisie = null; abandon = null; fermerDetail();
     if (etat.phase === 'duels' && avant) {
       const k = monDuel(etat);
-      if (k !== null) { annoncer('EN GARDE !', 'Contre ' + etat.joueurs[etat.duels[k].joueurs[1 - coteBas(etat, k)]], CSS_OR, 1.8); vibrer(80); }
+      if (k !== null) { annoncer('EN GARDE !', 'Contre ' + etat.joueurs[etat.duels[k].joueurs[1 - coteBas(etat, k)]] + ', en ' + etat.tours + ' tours', CSS_OR, 1.8); vibrer(80); }
     }
   }
   if (film && (!etat.duels[film.duel] || etat.phase !== 'duels')) finirFilm(true);
-  if (!film) { figer(etat); tout(); verdicts(etat); }
+  if (!film) { figer(etat); tout(); verdicts(etat); annoncerDernier(etat); }
   majBandeau(etat);
   majCompteur();
 }
@@ -958,7 +974,7 @@ function panneauCompo(etat) {
   const p = ouvrirPanneau(), pret = etat.prets[MOI];
   p.classList.add('compo-gc');
   const nb = paquet.length;
-  p.appendChild(element('div', 'vues-gc', 'Tes 12 cartes, au choix. Un paquet tout prêt pour commencer :'));
+  p.appendChild(element('div', 'vues-gc', 'Tes 12 cartes pour un duel en ' + etat.tours + ' tours. Un paquet tout prêt :'));
   const modeles = element('div', 'paquets-gc'), ici = paquet.slice().sort().join();
   regles.paquets.forEach((m) => {
     const b = bouton('', 'sombre' + (m.cartes.slice().sort().join() === ici ? ' choisi' : ''), () => { paquet = m.cartes.slice(); fiche = { titre: m.titre, texte: m.texte, quand: 'rien', paquet: true }; changerPaquet(); });
@@ -1001,6 +1017,23 @@ function changerPaquet() {
   rafraichirPanneau(true);
 }
 
+// --- Le duel en cours et une case par tour : on voit d'un coup d'œil combien il en reste ---
+function barreTours(etat, d, tour) {
+  const reste = etat.tours - tour, e = element('div', 'tours-gc' + (reste ? '' : ' dernier')), l = element('ol');
+  for (let t = 1; t <= etat.tours; t++) l.appendChild(element('li', t < tour || d.fini ? 'passe' : t === tour ? 'ici' : '', String(t)));
+  e.setAttribute('aria-label', 'Duel ' + etat.manche + ' sur ' + etat.nb_manches + ', tour ' + tour + ' sur ' + etat.tours);
+  e.append(element('span', '', etat.nb_manches > 1 ? 'Duel ' + etat.manche + ' sur ' + etat.nb_manches : 'Tours'), l,
+    element('b', '', d.fini ? 'Fini' : reste ? 'encore ' + s(reste, 'tour') : 'Dernier tour'));
+  return e;
+}
+// Une annonce au dernier tour, une seule fois par duel.
+function annoncerDernier(etat) {
+  const k = duelRegarde(etat), d = k === null ? null : etat.duels[k], cle = 'dernier/' + etat.manche + '/' + k;
+  if (etat.phase !== 'duels' || !d || d.fini || d.tour !== etat.tours || annonces.has(cle)) return;
+  annonces.add(cle);
+  annoncer('DERNIER TOUR !', 'Ensuite, deux bars sur trois gagnent', CSS_OR, 2);
+}
+
 // --- Le duel ---
 function panneauDuel(etat) {
   if (film) { panneauFilm(etat); return; }
@@ -1017,6 +1050,7 @@ function panneauDuel(etat) {
   if (abandon === d.tour) { confirmerAbandon(d, dose); return; }
   const p = ouvrirPanneau(), j = prive.jeu, pret = voulu.pret, reste = j.pieces - depense(d);
   p.classList.add('jeu-gc');
+  p.appendChild(barreTours(etat, d, d.tour));
   const tenue = choisie !== null && j.main.find(x => x.u === choisie);
   if (j.vues.length) p.appendChild(element('div', 'vues-gc', '🤫 Dans la main de ' + autre + ' : ' + j.vues.map(x => FICHES[x.id].icone + ' ' + FICHES[x.id].titre).join(', ')));
   const main = element('div', 'main-gc');
@@ -1054,6 +1088,7 @@ function confirmerAbandon(d, dose) {
 function panneauFilm(etat) {
   const p = ouvrirPanneau(), pas = film.pas[film.k], d = etat.duels[film.duel], bas = coteBas(etat, film.duel), e = element('div', 'film-gc');
   p.classList.add('jeu-gc');
+  p.appendChild(barreTours(etat, d, film.tour));
   const qui = pas && pas.cote !== null ? (d.joueurs[pas.cote] === MOI ? 'Toi' : etat.joueurs[d.joueurs[pas.cote]]) : '';
   const f = pas && pas.genre === 'carte' && Object.values(FICHES).find(x => x.titre === pas.texte);
   if (qui) { const n = element('span', 'vues-gc', qui); n.style.color = couleurCss(d.joueurs[pas.cote]); n.style.margin = '0'; e.appendChild(n); }
@@ -1065,6 +1100,7 @@ function panneauFilm(etat) {
 function panneauPublic(etat) {
   const k = duelRegarde(etat), d = etat.duels[k], mien = monDuel(etat), pari = etat.paris[MOI], p = ouvrirPanneau();
   p.classList.add('jeu-gc');
+  p.appendChild(barreTours(etat, d, d.tour));
   const nom = (i) => (i === MOI ? 'toi' : etat.joueurs[i]);
   if (mien !== null && etat.duels[mien].fini) {
     const m = etat.duels[mien], c = m.joueurs.indexOf(MOI);
@@ -1107,7 +1143,7 @@ function lignes(etat, ordre) {
   return l;
 }
 function panneauBilan(etat) {
-  const p = ouvrirPanneau('Après ' + s(etat.manche, 'duel'));
+  const p = ouvrirPanneau('Duel ' + etat.manche + ' sur ' + etat.nb_manches + ' fini');
   p.classList.add('jeu-gc');
   etat.duels.forEach((d) => {
     const g = d.fini.gagnant, n = (c) => (d.joueurs[c] === MOI ? 'Toi' : etat.joueurs[d.joueurs[c]]);
@@ -1149,7 +1185,7 @@ function joueursProchainePartie(etat) {
 function messageDemarrer() { return { type: 'gc_demarrer', duels: duelsChoisis }; }
 function blocReglage(redessiner) {
   const d = element('div');
-  d.appendChild(element('div', 'reglage-titre', 'Duels par joueur (environ ' + MINUTES * duelsChoisis + ' min)'));
+  d.appendChild(element('div', 'reglage-titre', 'Duels par joueur, en 6 tours chacun (environ ' + MINUTES * duelsChoisis + ' min)'));
   d.appendChild(rangee(...NB_DUELS.map(m => bouton(s(m, 'duel'), 'sombre petit' + (m === duelsChoisis ? ' choisi' : ''), () => { duelsChoisis = m; redessiner(); }))));
   return d;
 }
