@@ -70,6 +70,12 @@
   button.choisi { outline: 3px solid var(--accent); outline-offset: 2px; }
 
   #joueurs.nombreux { gap: 3px; }
+  /* Sur téléphone, à plus de 8, la liste passait par-dessus le panneau : prénoms raccourcis, elle tient en quatre lignes. */
+  @media (max-width: 760px), (pointer: coarse) {
+    #joueurs.nombreux .joueur { padding: 2px 5px !important; gap: 4px; }
+    #joueurs.nombreux .pastille { width: 9px; height: 9px; }
+    #joueurs.nombreux .nom { max-width: 52px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  }
   .joueur .info b { color: #ff5f7a; font-weight: 700; }
   .joueur.actif .info b { color: inherit; }
 
@@ -106,6 +112,8 @@
   #panneau .bas-panneau-bl button { margin: 0 !important; padding: 9px 6px !important; }
   /* Tout doit tenir à l'écran : le panneau prend plus de place, ou passe à droite sur un grand écran. */
   #overlay #panneau.marche-bl { max-height: 74vh; }
+  /* Table pleine sur un petit téléphone : le panneau s'arrête sous la liste des joueurs (--haut-libre, da/cadrage.js). */
+  @media (max-width: 760px) and (orientation: portrait) { #overlay #panneau.marche-bl { max-height: min(74vh, calc(100dvh - var(--haut-libre, 26vh) - 10px)); } }
   @media (max-height: 740px) { #panneau .chantiers-bl button { min-height: 39px; } .carte-bl b { font-size: 21px; } .carte-bl { padding: 4px 12px 3px; } }
   @media (min-width: 900px) and (pointer: fine) { #overlay #panneau.marche-bl { left: auto; right: 24px; bottom: 24px; transform: none; width: 440px; max-height: calc(100vh - 110px); box-sizing: border-box; } }
 
@@ -354,7 +362,7 @@ let POINTS = TABLE;
 const CAM_CIBLE = new THREE.Vector3(0, 0.55, 0), regard = CAM_CIBLE.clone();
 const CAM_POS = new THREE.Vector3(0, 2.4, 7);
 const camera = new THREE.PerspectiveCamera(40, window.innerWidth / window.innerHeight, 0.1, 50);
-const zone = suivreZoneLibre(cadrer);
+const zone = suivreZoneLibre(cadrer, { colonne: true });
 let demiL = 3.55, demiH = 2.05, pente = 0.62;
 function cadrer() {
   const vHalf = THREE.MathUtils.degToRad(camera.fov) / 2;

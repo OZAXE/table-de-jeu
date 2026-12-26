@@ -51,7 +51,8 @@ jobs:
                patrons_navigateur,
                comptoirs_navigateur,
                faussaire_navigateur,
-               curseur_navigateur]
+               curseur_navigateur,
+               tables_pleines_navigateur]
     steps:
       - uses: actions/checkout@v5
         with:
