@@ -1,0 +1,1231 @@
+<!doctype html>
+<html lang="fr" data-famille="duels">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
+<title>La Guerre des comptoirs 3D</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" type="image/png" sizes="96x96" href="icons/onglet-96.png?v=4">
+<link rel="apple-touch-icon" href="icons/icon-180.png?v=4">
+<meta name="theme-color" content="#1c1230">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="SHIELD">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=League+Gothic&family=Archivo+Narrow:wght@400;700&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrious/4.0.2/qrious.min.js"></script>
+<style>
+  html, body { margin: 0; padding: 0; overflow: hidden; height: 100%; background: #1c1230; }
+  canvas { display: block; }
+
+  #overlay { position: fixed; inset: 0; pointer-events: none; font-family: 'Outfit', system-ui, sans-serif; }
+  #vignette { position: fixed; inset: 0; pointer-events: none; }
+
+  /* --- Liste des joueurs --- */
+  #joueurs { position: absolute; top: 18px; left: 18px; display: flex; flex-direction: column; gap: 6px; max-height: 70vh; overflow: hidden; }
+  .joueur {
+    display: flex; align-items: center; gap: 8px;
+    padding: 6px 12px; font-size: 16px; min-width: 190px;
+    transition: border-color 0.2s, color 0.2s;
+  }
+  .joueur.absent { opacity: 0.45; font-style: italic; }
+  .joueur .pastille { width: 12px; height: 12px; border-radius: 50%; flex: 0 0 auto; }
+  .joueur .nom { flex: 1 1 auto; }
+  .joueur .info { font-size: 13px; color: var(--texte-doux); white-space: nowrap; }
+
+  /* --- Bandeau du haut --- */
+  #bandeau { position: absolute; top: 18px; left: 50%; transform: translateX(-50%); text-align: center; max-width: 52vw; }
+  #message { font-size: 21px; }
+  #rappel { font-size: 15px; margin-top: 4px; }
+  #compteur {
+    display: inline-block; margin-top: 6px; padding: 4px 14px;
+    color: var(--texte); font-size: 14px;
+    background: var(--verre); border: 1px solid var(--bord); border-radius: 999px;
+    backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+  }
+  #compteur:empty { display: none; }
+  #compteur b { color: var(--accent); }
+  #compteur.urgent { color: #ff8a8a !important; font-weight: 700; }
+
+  /* --- Panneau du bas --- */
+  #panneau {
+    position: absolute; bottom: 24px; left: 50%; transform: translateX(-50%);
+    pointer-events: auto; padding: 14px 18px;
+    min-width: 320px; max-width: min(720px, 94vw); text-align: center;
+    max-height: 62vh; overflow-y: auto;
+  }
+  #panneau.cache { display: none; }
+  #panneau h2 { margin: 0 0 8px; font-size: 20px; }
+  #panneau p { margin: 0 0 10px; font-size: 16px; }
+  .rangee { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+
+  button {
+    pointer-events: auto; font-family: 'Outfit', system-ui, sans-serif;
+    font-weight: 700; font-size: 18px; padding: 11px 22px; cursor: pointer;
+  }
+  button.petit { font-size: 14px; padding: 7px 14px; }
+  button.gros { font-size: 22px; padding: 14px 30px; letter-spacing: 0.04em; }
+  button.choisi { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+
+  /* --- Le plateau : une zone par bar, posée sur son comptoir (positions calculées par la page) --- */
+  #bars-gc { position: fixed; inset: 0; pointer-events: none; }
+  #bars-gc.cache { display: none; }
+  .bar-gc { position: absolute; box-sizing: border-box; padding: 0 !important; margin: 0; background: transparent !important; border: 0 !important; border-radius: 8px !important; box-shadow: none !important;
+    pointer-events: auto; touch-action: manipulation; color: var(--papier) !important; }
+  .bar-gc.permis { outline: 3px solid var(--jaune); outline-offset: 1px; background: rgba(255, 207, 36, 0.14) !important; animation: gc-appel 1s infinite alternate; }
+  .bar-gc.refuse { background: rgba(10, 6, 14, 0.5) !important; }
+  @keyframes gc-appel { to { outline-color: rgba(255, 207, 36, 0.35); } }
+  .milieu-gc { position: absolute; left: 1px; right: 1px; top: 50%; transform: translateY(-50%); display: block; text-align: center; background: var(--noir); padding: 0 2px; }
+  .milieu-gc .nom { display: block; font: 400 18px/1 var(--police-titre); color: var(--papier); white-space: nowrap; overflow: hidden; }
+  .milieu-gc .effet { display: block; font: 700 12px/1.08 var(--police); color: #ffd86a; margin-top: 2px; }
+  .total-gc { display: inline-block; min-width: 34px; padding: 2px 5px 0; margin: 2px 0; background: #4a4340; color: var(--papier); font: 400 25px/1 var(--police-titre); text-align: center; }
+  .total-gc.devant { background: var(--jaune); color: var(--noir); }
+  .serre .total-gc { font-size: 20px; min-width: 28px; margin: 1px 0; padding: 1px 4px 0; }
+  .serre .nom span { display: none; }
+  .serre .nom { font-size: 15px !important; } .serre .milieu-gc .effet { margin-top: 0; }
+
+  /* --- La main --- */
+  .main-gc { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 76px); justify-content: center; gap: 5px; margin: 0 0 6px; }
+  #panneau .carte-gc { position: relative; display: block; min-width: 0; width: 100%; margin: 0 !important; padding: 0 0 2px !important; text-align: center; background: #fffaf0 !important; color: var(--noir) !important;
+    border: 0 !important; border-radius: 7px !important; box-shadow: inset 0 0 0 2px #fffaf0, inset 0 -200px 0 0 #fffaf0; overflow: hidden; touch-action: manipulation; }
+  .carte-gc .image { display: block; background: var(--g); margin: 3px 3px 0; border-radius: 5px; font: 29px/44px "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif; height: 44px; overflow: hidden; }
+  .carte-gc .prix { position: absolute; left: 0; top: 0; width: 20px; height: 20px; border-radius: 0 0 9px 0; background: var(--noir); color: var(--jaune); font: 400 19px/21px var(--police-titre); }
+  .carte-gc .force { display: block; font: 400 27px/1.05 var(--police-titre); }
+  .carte-gc .force.plus { color: #0f7a3c; } .carte-gc .force.moins { color: #c8281a; }
+  .carte-gc .nom { display: block; font: 700 12px/1.1 var(--police); white-space: nowrap; overflow: hidden; }
+  #panneau .carte-gc.choisie { outline: 4px solid var(--jaune); outline-offset: 0; transform: translateY(-5px); }
+  #panneau .carte-gc.chere { filter: brightness(0.55); }
+  #panneau .carte-gc.posee { opacity: 0.42; }
+  .fiche-gc { min-height: 54px; display: flex; flex-direction: column; justify-content: center; background: var(--plat); padding: 5px 10px; margin: 0 0 6px; text-align: left; font-size: 15px; line-height: 1.2; box-sizing: border-box; }
+  .fiche-gc b { font: 400 20px/1.05 var(--police-titre); color: var(--jaune); }
+  .fiche-gc .genre { font-weight: 700; color: var(--g); }
+  .bas-gc { display: grid; grid-template-columns: auto minmax(0, 1.2fr) minmax(0, 1fr) auto; gap: 6px; align-items: stretch; }
+  .bas-gc .sous { display: flex; flex-direction: column; justify-content: center; background: var(--plat); padding: 2px 10px; font: 700 12px/1 var(--police); color: var(--texte-doux); text-align: center; }
+  .bas-gc .sous b { font: 400 26px/1 var(--police-titre); color: var(--jaune); white-space: nowrap; }
+  #panneau .bas-gc button { margin: 0 !important; padding: 7px 6px !important; min-height: 48px; line-height: 1.05; }
+  #panneau .bas-gc button small { display: block; font: 700 12px/1.1 var(--police); }
+  .vues-gc { font-size: 14px; margin: 0 0 6px; color: var(--texte-doux); font-weight: 700; }
+  .film-gc { min-height: 96px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; }
+  .film-gc b { font: 400 27px/1.1 var(--police-titre); }
+  .pari-gc { display: grid; gap: 5px; margin: 0 0 8px; }
+  .duel-gc { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 5px; align-items: center; }
+  .duel-gc span { font-size: 13px; font-weight: 700; color: var(--texte-doux); }
+  #panneau .duel-gc button { margin: 0 !important; padding: 9px 6px !important; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+
+  /* --- Le paquet --- */
+  .paquets-gc { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; margin: 0 0 5px; }
+  #panneau .paquets-gc button { margin: 0 !important; padding: 4px 1px !important; font-size: 15px !important; line-height: 1.05; min-width: 0; }
+  .paquets-gc span { display: block; font-size: 20px; }
+  .cartes-gc { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 5px 4px; margin: 0 0 6px; }
+  #panneau .cartes-gc .carte-gc:not(.choisie) { filter: brightness(0.5) saturate(0.7); }
+  #panneau .cartes-gc .carte-gc.choisie { outline: 0; transform: none; }
+  .cartes-gc .carte-gc .image { height: 30px; font-size: 23px; line-height: 31px; }
+  .cartes-gc .carte-gc .force { font-size: 20px; }
+  .courbe-gc { display: flex; justify-content: center; gap: 9px; font-size: 13px; font-weight: 700; color: var(--texte-doux); margin: 0 0 5px; }
+  .courbe-gc b { color: var(--jaune); }
+  .bas-panneau-gc { position: sticky; bottom: calc(-10px - env(safe-area-inset-bottom, 0px)); z-index: 2; background: var(--noir); padding: 4px 0 10px; margin-bottom: -10px; }
+  .bas-panneau-gc .fiche-gc { min-height: 60px; }
+  #overlay #panneau.compo-gc { max-height: 80vh; }
+  @media (min-width: 900px) and (pointer: fine) {
+    #overlay #panneau.compo-gc { width: 620px; max-height: calc(100vh - 120px); }
+    #overlay #panneau.jeu-gc { left: auto; right: 24px; transform: none; width: 440px; box-sizing: border-box; }
+  }
+  @media (max-height: 740px) { .fiche-gc { min-height: 46px; font-size: 14px; } .carte-gc .image { height: 36px; line-height: 37px; font-size: 25px; } }
+
+  /* --- Le détail d'un bar --- */
+  #detail-gc { position: fixed; inset: 0; z-index: 40; display: flex; align-items: center; justify-content: center; padding: 14px; background: rgba(8, 5, 12, 0.72); pointer-events: auto; }
+  #detail-gc.cache { display: none; }
+  #detail-gc > div { width: 100%; max-width: 430px; max-height: 88vh; overflow-y: auto; box-sizing: border-box; background: var(--noir); color: var(--papier); border-top: 8px solid var(--c); padding: 14px; font-family: var(--police); }
+  #detail-gc h2 { font: 400 32px/1 var(--police-titre); margin: 0 0 4px; }
+  #detail-gc h3 { font: 400 22px/1 var(--police-titre); margin: 12px 0 5px; color: var(--jaune); }
+  #detail-gc p { margin: 0; font-size: 16px; line-height: 1.25; }
+  .ligne-carte-gc { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; gap: 8px; align-items: center; background: var(--plat); padding: 6px 9px; margin: 0 0 4px; font-size: 14px; line-height: 1.2; }
+  .ligne-carte-gc > span { font-size: 25px; } .ligne-carte-gc b { font: 400 21px/1.05 var(--police-titre); } .ligne-carte-gc > b { font-size: 28px; color: var(--jaune); }
+
+  /* --- Bilans --- */
+  .lignes-gc { display: grid; gap: 4px; margin: 6px 0 10px; text-align: left; }
+  .ligne-gc { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; align-items: center; gap: 8px; padding: 6px 10px; background: var(--plat); color: var(--texte); font-size: 16px; line-height: 1.25; overflow-wrap: anywhere; }
+  .lignes-gc.serre .ligne-gc { padding: 2px 10px; }
+  .ligne-gc.moi { outline: 2px solid var(--accent); outline-offset: -2px; }
+  .ligne-gc b { font: 400 24px/1 var(--police-titre); white-space: nowrap; }
+  .ligne-gc small { display: block; font-size: 13px; color: var(--texte-doux); }
+  .suite-collee-gc { position: sticky; bottom: calc(-10px - env(safe-area-inset-bottom, 0px)); background: var(--noir); padding: 5px 0; z-index: 2; }
+  .titre-soiree { font-size: 16px; margin: 4px 0; color: var(--texte); }
+
+  /* --- Réglages --- */
+  .reglage-titre { font-size: 13px; color: var(--texte-doux); margin: 8px 0 4px; }
+
+  input[type="text"] {
+    pointer-events: auto; font-family: 'Outfit', system-ui, sans-serif;
+    font-size: 18px; text-align: center; padding: 10px 14px; width: 210px; margin: 0 4px;
+  }
+  input#code-salon { width: 120px; letter-spacing: 6px; text-transform: uppercase; }
+  .code-salon { font-size: 38px; letter-spacing: 8px; margin: 2px 0 6px; }
+  .liste-attente { font-size: 17px; margin: 10px 0; line-height: 1.6; }
+  .qr { display: block; margin: 10px auto 4px; width: 168px; height: 168px; }
+  @media (max-width: 760px), (pointer: coarse) { .qr { width: 132px; height: 132px; } }
+
+  /* --- Règles --- */
+  #btn-regles { position: absolute; top: 18px; right: 18px; pointer-events: auto; font-size: 15px; padding: 8px 16px; cursor: pointer; }
+  #modale-regles {
+    position: fixed; inset: 0; z-index: 50; display: flex; align-items: flex-start; justify-content: center;
+    padding: 20px; overflow-y: auto; pointer-events: auto;
+  }
+  #modale-regles.cache { display: none; }
+  .modale { padding: 22px; max-width: 490px; width: 100%; margin: auto; line-height: 1.55; }
+  .modale h2 { font-size: 22px; margin: 0 0 12px; text-align: center; }
+  .modale h3 { font-size: 17px; margin: 16px 0 6px; }
+  .modale p { margin: 0 0 10px; font-size: 15px; }
+  .modale ul { margin: 0 0 10px 18px; font-size: 15px; padding: 0; }
+  .modale li { margin-bottom: 5px; }
+  .modale table { width: 100%; border-collapse: collapse; margin: 8px 0; font-size: 14px; }
+  .modale td { padding: 5px 7px; text-align: left; border-bottom: 1px solid var(--bord); vertical-align: top; }
+  .modale td:first-child { white-space: nowrap; color: var(--texte); }
+  .modale .accent { color: var(--accent); font-weight: 700; }
+
+  .cache { display: none !important; }
+  .note { font-size: 12px; margin-top: 10px; }
+  .alerte { font-size: 13px; color: #e0a05a; margin-top: 8px; }
+
+  /* ================= Téléphones ================= */
+  @media (max-width: 760px), (pointer: coarse) {
+    #joueurs { top: 88px; left: 8px; right: 8px; flex-direction: row; flex-wrap: wrap; gap: 4px; justify-content: center; }
+    .joueur { padding: 3px 9px; font-size: 13px; min-width: 0; gap: 5px; }
+    .joueur .info { font-size: 11px; }
+    #bandeau { top: 12px; left: 8px; transform: none; text-align: left; }
+    #overlay #bandeau { max-width: calc(100vw - 175px); }   /* la place de « Changer de jeu », même avec une police plus large */
+    #message { font-size: 17px; }
+    #rappel { font-size: 12px; }
+    #compteur { font-size: 11px; padding: 2px 9px; margin-top: 3px; white-space: nowrap; }
+    #btn-regles { top: 10px; right: 10px; font-size: 13px; padding: 6px 12px; }
+    #panneau {
+      bottom: 0; left: 0; right: 0; transform: none; width: 100%; max-width: none; min-width: 0; box-sizing: border-box;
+      padding: 10px 10px calc(10px + env(safe-area-inset-bottom, 0px)); max-height: 62vh;
+    }
+    #panneau h2 { font-size: 17px; margin-bottom: 6px; }
+    #panneau p { font-size: 14px; margin-bottom: 8px; }
+    button { font-size: 15px; padding: 9px 14px; }
+    button.gros { font-size: 19px; padding: 12px 24px; }
+    .rangee { gap: 7px; }
+    input[type="text"] { width: 160px; font-size: 16px; }
+    input#code-salon { width: 104px; }
+    .code-salon { font-size: 30px; letter-spacing: 6px; }
+    .modale { padding: 16px; }
+    .modale h2 { font-size: 19px; }
+    .modale p, .modale ul { font-size: 14px; }
+  }
+  @media (max-height: 460px) {
+    #joueurs { top: 80px; }
+    #panneau { max-height: 78vh; padding: 8px 10px; }
+  }
+
+  /* Grande annonce pour toute la table (manche, fin du tour) */
+  .annonce-gc { position: fixed; left: calc(var(--zone-gauche, 0px) + 8px); right: calc(var(--zone-droite, 0px) + 8px); top: calc(var(--haut-libre, 14vh) + 6px); z-index: 60; text-align: center; pointer-events: none; }
+  .annonce-gc .gros { font: 900 clamp(30px, 10vmin, 78px)/1.05 'Outfit', system-ui, sans-serif; letter-spacing: 0.02em; color: var(--c);
+    text-shadow: 0 0 26px var(--c), 0 6px 22px rgba(0, 0, 0, 0.85); animation: gc-pop 0.45s cubic-bezier(.2, 1.6, .4, 1) both; }
+  .annonce-gc .petit { display: inline-block; margin-top: 12px; padding: 7px 16px; border-radius: 999px; background: rgba(0, 0, 0, 0.6);
+    border: 1px solid var(--c); color: #fff; font: 700 clamp(16px, 5vw, 22px)/1.25 'Outfit', system-ui, sans-serif; animation: gc-monte 0.4s 0.15s both; }
+  .annonce-gc.sort { animation: gc-sort 0.35s ease-in forwards; }
+  @keyframes gc-pop { from { opacity: 0; transform: scale(2.2) rotate(-6deg); } to { opacity: 1; transform: none; } }
+  @keyframes gc-monte { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+  @keyframes gc-sort { to { opacity: 0; transform: translateY(-16px) scale(0.92); } }
+  @media (prefers-reduced-motion: reduce) { .annonce-gc .gros, .annonce-gc .petit { animation: none; } }
+</style>
+<!-- Direction artistique commune ; le décor (les trois comptoirs) est dans da/themes/comptoirs.js. -->
+<link rel="stylesheet" href="da/bar-moderne.css">
+<link rel="stylesheet" href="da/affiche.css">
+<link rel="stylesheet" href="da/mise-en-page.css">
+</head>
+<body>
+
+<div id="bars-gc" class="cache"></div>
+<div id="overlay">
+  <button id="btn-regles">Règles &#9432;</button>
+  <div id="joueurs"></div>
+  <div id="bandeau">
+    <div id="message">La Guerre des comptoirs</div>
+    <div id="rappel"></div>
+    <div id="compteur"></div>
+  </div>
+  <div id="panneau"></div>
+</div>
+<div id="vignette"></div>
+<div id="detail-gc" class="cache"></div>
+
+<div id="modale-regles" class="cache">
+  <div class="modale">
+    <h2>Règles de La Guerre des comptoirs</h2>
+    <p><span class="accent">Un duel de cartes, un contre un : tiens deux bars sur trois à la fin du sixième tour.</span> À plusieurs, tous les duels se jouent en même temps, et tu changes d'adversaire à chaque fois.</p>
+    <h3>Avant le duel</h3>
+    <ul>
+      <li>Choisis <span class="accent">12 cartes sur 26</span>. Cinq paquets tout prêts t'attendent si tu débutes.</li>
+    </ul>
+    <h3>À chaque tour</h3>
+    <ul>
+      <li>Au tour 1 tu as 1 pièce, au tour 2 tu en as 2, et ainsi de suite. Ce que tu ne dépenses pas est perdu.</li>
+      <li>Pose tes cartes dans les bars, <span class="accent">en secret et en même temps que l'autre</span>. Quatre places chacun par bar.</li>
+      <li>Tout se retourne, une carte à la fois. <span class="accent">Celui qui mène se révèle en premier</span> : c'est parfois un avantage, parfois un piège.</li>
+      <li>Dans un bar, la plus grosse force totale l'emporte. Un bar se dévoile à chacun des trois premiers tours, et chacun a sa règle.</li>
+    </ul>
+    <h3>Les couleurs des cartes</h3>
+    <table>
+      <tr><td>🟧 À l'arrivée</td><td>Le pouvoir joue une fois, quand la carte se retourne.</td></tr>
+      <tr><td>🟩 Permanent</td><td>Il marche tant que la carte est là.</td></tr>
+      <tr><td>🟪 Au fil du duel</td><td>Il se déclenche plus tard, tour après tour.</td></tr>
+      <tr><td>⬜ Sans pouvoir</td><td>Juste de la force.</td></tr>
+    </table>
+    <h3>La mise</h3>
+    <ul>
+      <li>Le perdant boit la mise, le gagnant la marque en points : 2 au départ.</li>
+      <li>À tout moment, tu peux <span class="accent">doubler</span>. L'autre suit, ou il abandonne et boit la mise d'avant. Ensuite, c'est à lui de pouvoir relancer. Maximum : 8.</li>
+      <li>Mal parti ? Abandonne avant que la mise ne grimpe.</li>
+    </ul>
+    <h3>Et aussi</h3>
+    <ul>
+      <li>Deux bars chacun à égalité : la force totale départage.</li>
+      <li>Nombre impair : celui qui n'a pas de duel <span class="accent">parie sur un gagnant</span>. Bon pari : 3 points. Raté : 1 gorgée. Chacun son tour.</li>
+      <li>Ton duel est fini ? Tu regardes ceux des autres.</li>
+      <li>Le dernier du classement boit 2 gorgées.</li>
+    </ul>
+    <p>De 2 à 12 joueurs. Environ 8 minutes par duel. Un retardataire joue dès le duel suivant, avec les points du dernier.</p>
+
+    <div id="bloc-qr-regles" class="cache">
+      <h3>Inviter quelqu'un</h3>
+      <p>Salon <span class="accent" id="qr-code-salon">----</span> : fais scanner ce code, le prénom suffira.</p>
+      <canvas id="qr-regles" class="qr"></canvas>
+      <div id="qr-note-regles" class="note"></div>
+      <div class="rangee" style="margin-top:8px;">
+        <button id="copier-lien-regles" class="sombre">Copier le lien</button>
+      </div>
+    </div>
+
+    <div class="rangee" style="margin-top:14px;">
+      <button id="fermer-regles">Fermer</button>
+      <button id="quitter-table" class="sombre cache">Quitter la table</button>
+      <button id="menu-jeux" class="sombre">🎲 Tous les jeux</button>
+    </div>
+    <p class="note" style="text-align:center;">À consommer avec modération.</p>
+  </div>
+</div>
+
+<script src="commun/soiree.js"></script>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.min.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+} }
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { lisser as lisserScene } from './da/bar-moderne.js';
+import { modeLeger, optionsRendu, reglerRendu, surveillerFluidite } from './da/qualite.js';
+import { eclairer, pinte, prenom as dessinerPrenom, remplir, sousBock } from './da/patte.js';
+import { EN_FETE, animerFetes, cadeaux, sapin } from './da/fetes3d.js';
+import { suivreZoneLibre } from './da/cadrage.js';
+import { creerSalon } from './commun/salon.js';
+import { dosesDe, gorgees, reglesDoses } from './commun/doses.js';
+import { COLONNES, COMPTOIR, FOND, GENRES, LUMIERE, carte, creerDecorComptoirs, place, preparerAmbianceComptoirs } from './da/themes/comptoirs.js';
+
+// Version légère (interrupteur de l'accueil) : même scène, moins de détails.
+const LEGER = modeLeger();
+
+const elModaleRegles = document.getElementById('modale-regles');
+document.getElementById('btn-regles').addEventListener('click', () => {
+  salon.majQR();
+  document.getElementById('quitter-table').classList.toggle('cache', !enPartie);
+  elModaleRegles.classList.remove('cache');
+});
+document.getElementById('fermer-regles').addEventListener('click', () => elModaleRegles.classList.add('cache'));
+document.getElementById('menu-jeux').addEventListener('click', () => { location.href = 'index.html'; });
+elModaleRegles.addEventListener('click', e => { if (e.target === elModaleRegles) elModaleRegles.classList.add('cache'); });
+document.getElementById('quitter-table').addEventListener('click', () => salon.quitter());
+
+// =====================================================================
+// CONSTANTES
+// =====================================================================
+const COULEURS = [0x2f7fe0, 0xe2483a, 0x2fae5c, 0xa45ce0, 0xf0b81e, 0x18b3b8, 0xf47c20, 0xee5fa2];
+const NB_DUELS = [1, 3, 5];
+const MINUTES = 8;                              // par duel, estimées
+const PETITE = 2;                               // « les cartes à 1 ou 2 pièces »
+const QUAND = { rien: 'Sans pouvoir', arrivee: 'À l’arrivée', permanent: 'Permanent', tour: 'Au fil du duel' };
+const CSS_HAUT = '#7fe0a0', CSS_BAS = '#ff6a55', CSS_OR = '#ffcf24';
+
+// =====================================================================
+// SCÈNE / CAMÉRA / RENDU
+// =====================================================================
+const scene = new THREE.Scene();
+scene.fog = new THREE.FogExp2(FOND, 0.02);
+
+// Ce que la caméra doit montrer (da/cadrage.js) : les trois comptoirs et les deux pintes.
+// Écran étroit : les pintes sont au bout des comptoirs. Place large ou basse (petit téléphone, ordinateur) : sur les côtés.
+const POINTS_HAUT = [[-1.84, 0, 2.8], [1.84, 0, 2.8], [-1.84, 0, -2.5], [1.84, 0, -2.5], [0, 0.3, -2.75]];
+const POINTS_LARGE = [[-2.5, 0, 2.2], [2.5, 0, 2.2], [-2.5, 0, -2.15], [2.5, 0, -2.15]];
+let large = false;
+const CAM_CIBLE = new THREE.Vector3(0, 0, 0.1);
+const CAM_POS = new THREE.Vector3(0, 7, 4);
+const camera = new THREE.PerspectiveCamera(34, window.innerWidth / window.innerHeight, 0.1, 60);
+const zone = suivreZoneLibre(cadrer);
+function cadrer() {
+  const vHalf = THREE.MathUtils.degToRad(camera.fov) / 2, hHalf = Math.atan(Math.tan(vHalf) * camera.aspect);
+  large = (window.innerWidth * zone.c.fracL) / (window.innerHeight * zone.c.fracH) > 0.9;
+  const d = Math.max((large ? 2.5 : 1.9) / (Math.tan(hHalf) * zone.c.fracL), (large ? 2.15 : 2.6) / (Math.tan(vHalf) * zone.c.fracH), 4) * zone.c.zoom;
+  // Presque à la verticale : les cartes se lisent d'un coup d'œil.
+  CAM_POS.copy(CAM_CIBLE).addScaledVector(new THREE.Vector3(0, 2.3, 1).normalize(), d);
+  scene.fog.density = Math.min(0.015, 0.1 / d);
+}
+cadrer();
+camera.position.copy(CAM_POS);
+camera.lookAt(CAM_CIBLE);
+
+const renderer = new THREE.WebGLRenderer(optionsRendu());
+renderer.setSize(window.innerWidth, window.innerHeight);
+reglerRendu(renderer);
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.2;
+document.body.appendChild(renderer.domElement);
+
+function redimensionner() {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  zone.recalculer();
+  cadrer();
+}
+window.addEventListener('resize', redimensionner);
+window.addEventListener('orientationchange', redimensionner);
+
+preparerAmbianceComptoirs(renderer, scene, { leger: LEGER });
+eclairer(scene, { ...LUMIERE, leger: LEGER });
+creerDecorComptoirs(scene, { leger: LEGER });
+if (EN_FETE) {
+  const arbre = sapin({ leger: LEGER }); arbre.position.set(-3.3, -1, -2.6); scene.add(arbre);
+  const paquets = cadeaux(); paquets.position.set(3.1, -1, -2.4); scene.add(paquets);
+}
+
+function sprite(l, h, largeur, hauteur) {
+  const c = document.createElement('canvas'); c.width = l; c.height = h;
+  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false, fog: false, toneMapped: false }));
+  s.renderOrder = 10; s.scale.set(largeur, hauteur, 1);
+  return s;
+}
+
+// --- Les deux pintes du duel : la mienne devant, celle d'en face au bout. Elles se remplissent avec les gorgées bues. ---
+const VERRE_PLEIN = 16, VERRE = { fond: 0.55 };
+const pintes = [];
+let clePintes = '';
+function poserPintes(etat, d, bas) {
+  const cle = d ? [etat.joueurs.join('|'), d.joueurs.join(), bas, MOI, etat.partis.join()].join('/') : '';
+  if (cle !== clePintes) {
+    clePintes = cle;
+    pintes.splice(0).forEach(p => scene.remove(p.groupe));
+    if (d) d.joueurs.forEach((i, c) => {
+      const groupe = new THREE.Group(), chope = pinte(), nomme = sprite(384, 96, 1.15, 0.2875), devant = c === bas;
+      dessinerPrenom(nomme.material.map.image.getContext('2d'), etat.joueurs[i], { couleur: COULEURS[i % COULEURS.length], actif: i === MOI, absent: etat.partis[i] });
+      chope.scale.setScalar(1.3); chope.position.y = 0.05; chope.rotation.set(-0.75, -0.35, 0);     // penchée : vue de haut, on voit le verre et pas seulement la mousse
+      groupe.add(sousBock(COULEURS[i % COULEURS.length]), chope, nomme);
+      scene.add(groupe); lisserScene(groupe);
+      const niveau = Math.min(1, (etat.gorgees[i] || 0) / VERRE_PLEIN);
+      remplir(chope, niveau, VERRE);
+      pintes.push({ groupe, chope, nomme, devant, i, niveau, objectif: niveau });
+    });
+  }
+  pintes.forEach(p => { p.objectif = Math.min(1, (etat.gorgees[p.i] || 0) / VERRE_PLEIN); });
+}
+
+// --- Les cartes sur les comptoirs. Clé : le numéro de la carte. ---
+const jeux = new Map();         // u -> { g, cible: Vector3, dos: 0 ou π, tour, saut }
+const TAS = { 1: [2.3, 0.4, 2.6], [-1]: [2.3, 0.4, -2.6] };
+function poserCartes(liste) {
+  const vues = new Set();
+  liste.forEach(({ u, bar, k, cote, fiche, force, bonus, attente }) => {
+    vues.add(u);
+    let c = jeux.get(u);
+    if (!c) {
+      c = { g: carte(), cible: new THREE.Vector3(), saut: 0, vu: '' };
+      c.g.position.set(...TAS[cote]);
+      scene.add(c.g);
+      jeux.set(u, c);
+    }
+    const [x, y, z] = place(bar, k, cote);
+    if (c.cible.x !== x || c.cible.z !== z) { c.cible.set(x, y, z); c.saut = 1; }
+    c.tour = fiche ? 0 : Math.PI;
+    const vu = fiche ? fiche.id + force + '/' + bonus : '';
+    if (fiche && vu !== c.vu) { c.g.userData.montrer(fiche, force, bonus); if (c.vu) c.saut = Math.max(c.saut, 0.7); }
+    c.vu = vu;
+    c.leve = attente ? 0.1 : 0;
+  });
+  jeux.forEach((c, u) => { if (!vues.has(u)) { scene.remove(c.g); jeux.delete(u); } });
+}
+
+// Grande annonce HTML, la même pour tous.
+let annonce = null, minuteurAnnonce = null;
+function annoncer(gros, petit, couleur, duree) {
+  if (annonce) annonce.remove();
+  clearTimeout(minuteurAnnonce);
+  const a = annonce = element('div', 'annonce-gc');
+  a.style.setProperty('--c', couleur);
+  a.appendChild(element('div', 'gros', gros));
+  if (petit) a.appendChild(element('div', 'petit', petit));
+  document.body.appendChild(a);
+  minuteurAnnonce = setTimeout(() => { a.classList.add('sort'); setTimeout(() => a.remove(), 350); }, duree * 1000);
+}
+function vibrer(motif) { try { if (navigator.vibrate) navigator.vibrate(motif); } catch (e) { /* pas de vibreur */ } }
+
+// =====================================================================
+// CLIENT : messages du serveur
+// =====================================================================
+const elMessage = document.getElementById('message');
+const elRappel = document.getElementById('rappel');
+const elCompteur = document.getElementById('compteur');
+const elJoueurs = document.getElementById('joueurs');
+const elPanneau = document.getElementById('panneau');
+const elBars = document.getElementById('bars-gc');
+const elDetail = document.getElementById('detail-gc');
+
+let MOI = 0;
+let etatCourant = null;
+let prive = null;               // ma main, mon paquet : à moi seul
+let regles = null;              // les fiches des cartes et des bars, envoyées par le serveur
+let FICHES = {}, BARS = {};
+let voulu = null;               // mes poses du tour, avant la réponse du serveur : { duel, tour, poses, pret }
+let choisie = null;             // la carte de ma main que je tiens (son numéro)
+let paquet = null, fiche = null;        // le paquet en préparation, et la dernière carte touchée
+let film = null;                // la révélation en cours : { duel, tour, pas, k, minuteur }
+let vus = null;                 // points et gorgées déjà montrés (figés pendant une révélation)
+let abandon = null;             // le tour où je demande à abandonner, tant que je n'ai pas confirmé
+let suivi = null;               // le duel que je regarde quand je n'en joue pas
+let echeanceLocale = null, echeances = [];
+let clePanneau = '';
+let duelsChoisis = 3;
+const annonces = new Set();     // verdicts déjà annoncés
+
+function element(balise, classe, texte) {
+  const e = document.createElement(balise);
+  if (classe) e.className = classe;
+  if (texte !== undefined) e.textContent = texte;
+  return e;
+}
+const couleurCss = (i) => '#' + COULEURS[i % COULEURS.length].toString(16).padStart(6, '0');
+const assis = (etat) => MOI < etat.joueurs.length;
+const s = (n, mot) => n + ' ' + mot + (n > 1 ? 's' : '');
+
+const CLE_PAQUET = 'shield.comptoirs.paquet';
+function paquetGarde() {
+  try { const p = JSON.parse(localStorage.getItem(CLE_PAQUET) || 'null'); return Array.isArray(p) && p.length === regles.paquet && p.every(id => FICHES[id]) ? p : null; } catch (e) { return null; }
+}
+function garderPaquet(p) { try { localStorage.setItem(CLE_PAQUET, JSON.stringify(p)); } catch (e) { /* tant pis */ } }
+
+function lireRegles(r) {
+  regles = r;
+  FICHES = Object.fromEntries([...r.cartes, r.pote].map(c => [c.id, { ...c, texte: c.texte.replace('{x}', c.x).replace('{x}', c.x) }]));
+  BARS = Object.fromEntries(r.bars.map(b => [b.id, b]));
+}
+
+function clientRecevoir(msg) {
+  switch (msg.type) {
+    case 'ton_index':
+      MOI = msg.index;
+      salon.garderPlace(msg);
+      if (!enPartie) salon.panneauAttente();
+      break;
+    case 'joueur_rejoint':
+      salon.joueurs = msg.joueurs;
+      if (enPartie) elRappel.textContent = msg.nom + (msg.retour ? ' est de retour.' : ' rejoint la partie.');
+      else salon.panneauAttente();
+      break;
+    case 'joueur_parti':
+      salon.joueurs = msg.joueurs;
+      if (enPartie) elRappel.textContent = msg.nom + ' a quitté la table.';
+      else salon.panneauAttente();
+      break;
+    case 'gc_demarree':
+      enPartie = true;
+      lireRegles(msg.regles);
+      finirFilm(true);
+      etatCourant = prive = voulu = paquet = fiche = vus = null;
+      choisie = suivi = null;
+      annonces.clear();
+      clePanneau = '';
+      break;
+    case 'gc_prive':
+      recevoirPrive(msg);
+      break;
+    case 'gc_film':
+      if (etatCourant && msg.duel === duelRegarde(etatCourant) && msg.pas.length && !document.hidden) lancerFilm(msg);
+      break;
+    case 'gc_double':
+      finirFilm(true);
+      if (etatCourant && msg.duel === duelRegarde(etatCourant)) {
+        annoncer('ON DOUBLE !', (msg.de === MOI ? 'Tu proposes' : etatCourant.joueurs[msg.de] + ' propose') + ' de doubler la mise', CSS_OR, 1.8);
+        vibrer(msg.a === MOI ? [120, 60, 120] : 60);
+      }
+      break;
+    case 'gc_reponse':
+      if (etatCourant && msg.duel === duelRegarde(etatCourant) && msg.suivre) annoncer('SUIVI !', (msg.de === MOI ? 'Tu suis' : etatCourant.joueurs[msg.de] + ' suit') + ' : la mise a doublé', CSS_OR, 1.6);
+      break;
+    case 'gc_etat':
+      appliquerEtat(msg);
+      break;
+    case 'erreur':
+      elRappel.textContent = msg.message;
+      if (enPartie && etatCourant) { reprendrePoses(); tout(true); }
+      break;
+  }
+}
+function reprendrePoses() {
+  voulu = prive && prive.jeu ? { duel: prive.duel, tour: prive.jeu.tour, poses: prive.jeu.poses.slice(), pret: prive.jeu.pret } : null;
+  choisie = null;
+}
+function recevoirPrive(msg) {
+  MOI = msg.index;
+  const neuve = !prive || prive.manche !== msg.manche;
+  prive = msg;
+  if (neuve || !paquet) {
+    // Le paquet de la dernière partie, gardé sur ce téléphone, remplace celui tiré au hasard.
+    const garde = msg.manche === 1 && !paquet && etatCourant === null ? paquetGarde() : null;
+    paquet = (garde || msg.paquet).slice();
+    if (garde && garde.join() !== msg.paquet.join()) salon.envoyer({ type: 'gc_paquet', cartes: garde, pret: false });
+  }
+  const j = msg.jeu;
+  if (!j || !voulu || voulu.duel !== msg.duel || voulu.tour !== j.tour) reprendrePoses();
+  // Sans main : mon duel vient de finir, l'état qui suit le dira.
+  if (j && etatCourant && !film && etatCourant.phase === 'duels') tout(true);
+}
+
+// =====================================================================
+// APPLICATION DE L'ÉTAT
+// À chaque tour, le serveur envoie d'abord le film de la révélation, puis
+// l'état d'après. La page joue le film et ne montre la suite qu'à la fin.
+// =====================================================================
+function monDuel(etat) {
+  const k = etat.duels.findIndex(d => d.joueurs.includes(MOI));
+  return assis(etat) && k >= 0 ? k : null;
+}
+// Le duel affiché : le mien tant qu'il dure, sinon celui que je regarde.
+function duelRegarde(etat) {
+  if (!etat.duels.length) return null;
+  const k = monDuel(etat);
+  if (k !== null && suivi === null) return k;
+  if (suivi !== null && etat.duels[suivi]) return suivi;
+  const vivant = etat.duels.findIndex(d => !d.fini);
+  return vivant >= 0 ? vivant : 0;
+}
+const enJeu = (etat) => { const k = monDuel(etat); return etat.phase === 'duels' && k !== null && !etat.duels[k].fini; };
+
+function lancerFilm(msg) {
+  finirFilm(true);
+  film = { ...msg, k: 0 };
+  const pas = Math.max(250, (msg.duree * 1000 - 700) / msg.pas.length);
+  const avancer = () => {
+    if (!film) return;
+    if (film.k >= film.pas.length) { finirFilm(); return; }
+    montrerPas(film.pas[film.k]);
+    film.k++;
+    film.minuteur = setTimeout(avancer, pas);
+  };
+  avancer();
+}
+function finirFilm(muet) {
+  if (!film) return;
+  clearTimeout(film.minuteur);
+  film = null;
+  if (muet !== true && etatCourant) { figer(etatCourant); tout(true); verdicts(etatCourant); }
+}
+function montrerPas(p) {
+  const etat = etatCourant, d = etat.duels[film.duel], bas = coteBas(etat, film.duel);
+  plateau(d, p, bas, []);
+  majBars({ ...d, bars: film.bars || (film.bars = d.bars), totaux: p.totaux }, bas, null);
+  if (p.genre === 'dehors' || p.genre === 'vol') vibrer(40);
+  rafraichirPanneau(true);
+}
+const coteBas = (etat, k) => { const c = etat.duels[k].joueurs.indexOf(MOI); return c < 0 || !assis(etat) ? 0 : c; };
+
+function figer(etat) { vus = { points: etat.points, gorgees: etat.gorgees }; }
+function appliquerEtat(etat) {
+  const avant = etatCourant;
+  enPartie = true;
+  etatCourant = etat;
+  reglesDoses('comptoirs', etat);
+  if (NB_DUELS.includes(etat.nb_manches) && etat.phase !== 'fin') duelsChoisis = etat.nb_manches;
+  echeanceLocale = etat.delai === null || etat.delai === undefined ? null : Date.now() + etat.delai * 1000;
+  echeances = etat.duels.map(d => (d.delai === null ? null : Date.now() + d.delai * 1000));
+  if (!avant || avant.phase !== etat.phase || avant.manche !== etat.manche) {
+    if (etat.phase !== 'duels') finirFilm(true);
+    suivi = null; choisie = null; abandon = null; fermerDetail();
+    if (etat.phase === 'duels' && avant) {
+      const k = monDuel(etat);
+      if (k !== null) { annoncer('EN GARDE !', 'Contre ' + etat.joueurs[etat.duels[k].joueurs[1 - coteBas(etat, k)]], CSS_OR, 1.8); vibrer(80); }
+    }
+  }
+  if (film && (!etat.duels[film.duel] || etat.phase !== 'duels')) finirFilm(true);
+  if (!film) { figer(etat); tout(); verdicts(etat); }
+  majBandeau(etat);
+  majCompteur();
+}
+// Tout redessiner : le plateau du duel affiché, la liste, le panneau.
+function tout(forcer) {
+  const etat = etatCourant;
+  if (!etat || film) return;
+  const k = duelRegarde(etat), montrer = k !== null && ['duels', 'bilan'].includes(etat.phase);
+  elBars.classList.toggle('cache', !montrer);
+  if (montrer) {
+    const d = etat.duels[k], bas = coteBas(etat, k), mien = voulu && prive && prive.jeu && k === prive.duel && !d.fini;
+    poserPintes(etat, d, bas);
+    plateau(d, d, bas, mien ? voulu.poses : []);
+    majBars(d, bas, mien ? voulu : null);
+  } else { poserPintes(etat, null); poserCartes([]); }
+  majBandeau(etat);
+  majListe(etat);
+  rafraichirPanneau(forcer);
+}
+// Les cartes d'un duel : celles de la table (d ou un pas du film), puis mes poses en attente.
+function plateau(d, photo, bas, poses) {
+  const liste = [], j = prive && prive.jeu;
+  photo.places.forEach((lots, c) => lots.forEach((lot, bar) => {
+    const cote = c === bas ? 1 : -1;
+    let k = 0;
+    lot.forEach((x) => {
+      // Mes cartes cachées au Clandestin : moi, je les connais.
+      const id = x.id || (j && c === prive.cote && d === etatCourant.duels[prive.duel] && j.cachees[x.u]) || null;
+      liste.push({ u: x.u, bar, k: k++, cote, fiche: id ? FICHES[id] : null, force: x.cachee ? '?' : x.force, bonus: x.cachee ? 0 : x.b });
+    });
+    if (cote === 1) poses.filter(p => p.bar === bar).forEach((p) => {
+      const x = j.main.find(y => y.u === p.u);
+      if (x) liste.push({ u: p.u, bar, k: k++, cote, fiche: FICHES[x.id], force: FICHES[x.id].force + x.b, bonus: x.b, attente: true });
+    });
+  }));
+  poserCartes(liste);
+}
+function verdicts(etat) {
+  etat.duels.forEach((d, k) => {
+    const cle = etat.manche + '/' + k;
+    if (!d.fini || annonces.has(cle)) return;
+    annonces.add(cle);
+    if (etat.phase !== 'duels') return;
+    const c = d.joueurs.indexOf(MOI), pari = etat.paris[MOI];
+    if (c >= 0 && assis(etat)) {
+      const g = d.fini.gagnant;
+      if (g === null) annoncer('ÉGALITÉ', 'Chacun boit ' + gorgees(d.boit[c]), CSS_OR, 3);
+      else if (g === c) { annoncer('GAGNÉ !', '+' + s(d.gains[c], 'point') + (d.fini.comment === 'bars' ? '' : d.fini.comment === 'forfait' ? ', par forfait' : ', il abandonne'), CSS_HAUT, 3); vibrer([80, 60, 200]); }
+      else { annoncer('PERDU', d.boit[c] ? '🍺 Bois ' + gorgees(d.boit[c]) : 'Rien à boire', CSS_BAS, 3); vibrer([300]); }
+    } else if (pari && pari.duel === k && pari.bon !== null) {
+      annoncer(pari.bon ? 'BIEN VU !' : 'RATÉ', pari.bon ? '+' + s(etat.bareme.pari, 'point') : '🍺 Bois ' + gorgees(etat.doses.pari_rate), pari.bon ? CSS_HAUT : CSS_BAS, 2.6);
+    }
+  });
+}
+
+// =====================================================================
+// LES TROIS BARS : une zone à toucher par comptoir
+// =====================================================================
+const zones = COLONNES.map((x, b) => {
+  const e = element('button', 'bar-gc'), lui = element('span', 'total-gc lui'), moi = element('span', 'total-gc moi'), milieu = element('span', 'milieu-gc');
+  const nom = element('span', 'nom'), effet = element('span', 'effet');
+  milieu.append(lui, nom, effet, moi);
+  e.appendChild(milieu);
+  e.addEventListener('click', () => toucherBar(b));
+  elBars.appendChild(e);
+  return { e, lui, moi, nom, effet, cadre: '' };
+});
+const v3 = new THREE.Vector3();
+function placerZones() {
+  if (elBars.classList.contains('cache')) return;
+  const L = window.innerWidth, H = window.innerHeight;
+  zones.forEach((zo, b) => {
+    let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
+    for (const [dx, z] of [[-1, 1], [1, 1], [-1, -1], [1, -1]]) {
+      v3.set(COLONNES[b] + dx * COMPTOIR.l / 2, 0, z * COMPTOIR.p / 2).project(camera);
+      const px = (v3.x + 1) / 2 * L, py = (1 - v3.y) / 2 * H;
+      x0 = Math.min(x0, px); x1 = Math.max(x1, px); y0 = Math.min(y0, py); y1 = Math.max(y1, py);
+    }
+    // Le milieu du comptoir n'est pas au milieu de l'image : la perspective l'éloigne.
+    v3.set(COLONNES[b], 0, 0).project(camera);
+    const m = (1 - v3.y) / 2 * H, large = v3.x;
+    const cadre = [x0, y0, x1 - x0, y1 - y0, m - y0].map(Math.round).join();
+    if (cadre === zo.cadre) return;
+    zo.cadre = cadre;
+    Object.assign(zo.e.style, { left: Math.round(x0) + 'px', top: Math.round(y0) + 'px', width: Math.round(x1 - x0) + 'px', height: Math.round(y1 - y0) + 'px' });
+    zo.e.classList.toggle('serre', y1 - y0 < 330);
+    zo.e.firstChild.style.top = Math.round(m - y0) + 'px';
+  });
+}
+function majBars(d, bas, jeu) {
+  zones.forEach((zo, b) => {
+    const f = d.bars[b] && BARS[d.bars[b]];
+    zo.nom.replaceChildren(element('span', '', f ? f.icone + ' ' : ''), f ? f.titre : 'Bar mystère');
+    zo.nom.style.fontSize = f && f.titre.length > 11 ? '15px' : '';
+    zo.effet.textContent = f ? (f.id === 'travaux' && d.ouverts[b] ? 'Ouvert !' : d.ouverts[b] || (f.id === 'travaux' && d.tour < f.x) ? f.court : 'Fermé !') : 'Ouvre au tour ' + (b + 1);
+    const t = d.totaux[b], moi = t[bas], lui = t[1 - bas];
+    zo.moi.textContent = moi; zo.lui.textContent = lui;
+    zo.moi.classList.toggle('devant', moi > lui); zo.lui.classList.toggle('devant', lui > moi);
+    const refus = jeu && choisie !== null && !jeu.pret ? refusPose(d, choisie, b) : null;
+    zo.e.classList.toggle('permis', !!jeu && choisie !== null && !jeu.pret && !refus);
+    zo.e.classList.toggle('refuse', !!refus);
+    zo.e.setAttribute('aria-label', (f ? f.titre + '. ' + f.texte : 'Bar mystère') + ' Toi ' + moi + ', en face ' + lui);
+  });
+}
+
+// --- Les mêmes contrôles que le serveur, pour éclairer les bars où la carte peut aller ---
+const coutDans = (d, b, id) => (d.bars[b] === 'happy' ? Math.max(1, FICHES[id].cout - 1) : FICHES[id].cout);
+function depense(d) { return voulu.poses.reduce((n, p) => { const x = prive.jeu.main.find(y => y.u === p.u); return n + (x ? coutDans(d, p.bar, x.id) : 0); }, 0); }
+function refusPose(d, u, b) {
+  const x = prive.jeu.main.find(y => y.u === u);
+  if (!x) return 'Cette carte n’est plus dans ta main.';
+  if (!d.ouverts[b]) return 'Ce bar est fermé.';
+  if (d.bars[b] === 'club' && FICHES[x.id].cout <= PETITE) return 'Pas de carte à 1 ou 2 pièces au Club privé.';
+  if (d.places[prive.cote][b].length + voulu.poses.filter(p => p.bar === b).length >= (d.bars[b] === 'cave' ? BARS.cave.x : regles.places)) return 'Il n’y a plus de place dans ce bar.';
+  if (depense(d) + coutDans(d, b, x.id) > prive.jeu.pieces) return 'Tu n’as pas assez de pièces.';
+  return null;
+}
+function toucherBar(b) {
+  const etat = etatCourant;
+  if (!etat || film) return;
+  const k = duelRegarde(etat), d = etat.duels[k];
+  if (choisie !== null && enJeu(etat) && voulu && !voulu.pret && k === prive.duel) {
+    const refus = refusPose(d, choisie, b);
+    if (refus) { elRappel.textContent = refus; vibrer(30); return; }
+    voulu.poses.push({ u: choisie, bar: b });
+    choisie = null;
+    envoyerPoses();
+    return;
+  }
+  ouvrirDetail(k, b);
+}
+function envoyerPoses(pret = false) {
+  voulu.pret = pret;
+  salon.envoyer({ type: 'gc_jouer', tour: voulu.tour, poses: voulu.poses, pret });
+  tout(true);
+}
+
+// --- Le détail d'un bar : sa règle, et ce que fait chaque carte posée ---
+function fermerDetail() { elDetail.classList.add('cache'); }
+elDetail.addEventListener('click', (e) => { if (e.target === elDetail || e.target.closest('.fermer')) fermerDetail(); });
+function ligneCarte(id, force) {
+  const f = FICHES[id], l = element('div', 'ligne-carte-gc'), t = element('div');
+  t.append(element('b', '', f.titre), element('div', '', f.texte));
+  l.append(element('span', '', f.icone), t, element('b', '', String(force)));
+  return l;
+}
+function ouvrirDetail(k, b) {
+  const etat = etatCourant, d = etat.duels[k], bas = coteBas(etat, k), f = d.bars[b] && BARS[d.bars[b]], boite = element('div');
+  boite.append(element('h2', '', f ? f.icone + ' ' + f.titre : 'Bar mystère'), element('p', '', f ? f.texte : 'Sa règle se dévoile au tour ' + (b + 1) + '. Tu peux déjà y poser des cartes.'));
+  if (f && !d.ouverts[b] && f.id !== 'travaux') boite.appendChild(element('p', '', '🚧 Fermeture administrative : plus personne n’entre.'));
+  [bas, 1 - bas].forEach((c) => {
+    boite.appendChild(element('h3', '', (d.joueurs[c] === MOI ? 'Toi' : etat.joueurs[d.joueurs[c]]) + ' : ' + d.totaux[b][c]));
+    const lot = d.places[c][b];
+    lot.forEach((x) => {
+      const id = x.id || (prive && prive.jeu && k === prive.duel && c === prive.cote && prive.jeu.cachees[x.u]);
+      boite.appendChild(id ? ligneCarte(id, x.cachee ? 'cachée' : x.force) : element('div', 'ligne-carte-gc', 'Une carte face cachée'));
+    });
+    if (!lot.length) boite.appendChild(element('p', '', 'Personne.'));
+  });
+  const r = rangee(bouton('Fermer', 'fermer', fermerDetail)); r.style.marginTop = '10px';
+  boite.appendChild(r);
+  elDetail.replaceChildren(boite);
+  elDetail.classList.remove('cache');
+}
+
+// =====================================================================
+// BANDEAU, COMPTEUR, LISTE DES JOUEURS
+// =====================================================================
+function majBandeau(etat) {
+  const k = duelRegarde(etat), d = k === null ? null : etat.duels[k];
+  if (etat.phase === 'fin') elMessage.textContent = 'Fin de la partie';
+  else if (etat.phase === 'attente') elMessage.textContent = 'En attente';
+  else if (etat.phase === 'compo') elMessage.textContent = 'Duel ' + etat.manche + '/' + etat.nb_manches;
+  else if (etat.phase === 'bilan') elMessage.textContent = 'Bilan';
+  else elMessage.textContent = 'Tour ' + (film ? film.tour : d.tour) + '/' + etat.tours;
+  if (etat.phase !== 'duels' || !d) { elRappel.textContent = etat.message || ''; return; }
+  if (film) { elRappel.textContent = 'Les cartes se retournent'; return; }
+  const bas = coteBas(etat, k), c = d.joueurs.indexOf(MOI);
+  if (d.fini) elRappel.textContent = 'Duel terminé';
+  else if (c < 0 || !assis(etat)) elRappel.textContent = etat.joueurs[d.joueurs[0]] + ' contre ' + etat.joueurs[d.joueurs[1]];
+  else elRappel.textContent = d.mene === bas ? 'Tes cartes se retournent en premier' : 'Celles d’en face se retournent en premier';
+}
+const presents = (etat) => etat.joueurs.map((_, i) => i).filter(i => !etat.partis[i]);
+function majCompteur() {
+  const etat = etatCourant;
+  if (!etat || !enPartie || etat.phase === 'fin') { elCompteur.textContent = ''; return; }
+  const parts = [], pr = presents(etat), k = duelRegarde(etat);
+  let fin = echeanceLocale;
+  if (etat.phase === 'compo') parts.push('Prêts ' + pr.filter(i => etat.prets[i]).length + ' / ' + pr.length);
+  if (etat.phase === 'duels' && k !== null) {
+    fin = etat.duels[k].fini ? null : echeances[k];
+    parts.push('Mise ' + etat.bareme.mise * etat.duels[k].multiple);
+  }
+  const reste = fin ? Math.max(0, Math.ceil((fin - Date.now()) / 1000)) : null;
+  if (reste !== null && !film) parts.push('⏱ ' + reste + ' s');
+  elCompteur.textContent = parts.join(' · ');
+  elCompteur.classList.toggle('urgent', reste !== null && reste <= 10 && enJeu(etat) && !(voulu && voulu.pret));
+}
+setInterval(majCompteur, 500);
+
+function majListe(etat) {
+  elJoueurs.textContent = '';
+  // Pendant un duel, seulement les deux joueurs : la place est pour les cartes. Ailleurs, à plus de quatre, le panneau a déjà la liste.
+  const k = duelRegarde(etat), seuls = etat.joueurs.length <= 4 || etat.phase === 'fin' ? null : etat.phase === 'duels' && k !== null ? etat.duels[k].joueurs : [];
+  etat.joueurs.forEach((nom, i) => {
+    if (seuls && !seuls.includes(i)) return;
+    const d = element('div', 'joueur' + (etat.partis[i] ? ' absent' : '') + (i === MOI ? ' actif' : ''));
+    d.style.setProperty('--c', couleurCss(i));
+    const p = element('span', 'pastille');
+    p.style.background = couleurCss(i);
+    d.append(p, element('span', 'nom', nom), element('span', 'info', s((vus || etat).points[i] ?? 0, 'pt')));
+    elJoueurs.appendChild(d);
+  });
+}
+
+// =====================================================================
+// PANNEAUX
+// =====================================================================
+function cacherPanneau() { elPanneau.className = 'cache'; elPanneau.innerHTML = ''; clePanneau = ''; }
+function bouton(texte, classe, onClick) {
+  const b = element('button', classe || '', texte);
+  b.addEventListener('click', onClick);
+  return b;
+}
+function boutonMenuJeux() { return bouton('🎲 Tous les jeux', 'sombre', () => { location.href = 'index.html'; }); }
+function ouvrirPanneau(titre) {
+  elPanneau.className = '';
+  elPanneau.innerHTML = '';
+  if (titre) elPanneau.appendChild(element('h2', '', titre));
+  return elPanneau;
+}
+function aide(texte) { return element('p', 'aide', texte); }
+function rangee(...boutons) { const r = element('div', 'rangee'); r.append(...boutons); return r; }
+// Gèle le panneau le temps que la réponse arrive ; rendu après 3 s si le message s'est perdu.
+function agir(msg) {
+  elPanneau.querySelectorAll('button').forEach(b => { b.disabled = true; });
+  salon.envoyer(msg);
+  const cle = clePanneau;
+  setTimeout(() => { if (cle === clePanneau) rafraichirPanneau(true); }, 3000);
+}
+
+function rafraichirPanneau(forcer) {
+  if (!enPartie || !etatCourant) return;
+  const etat = etatCourant, k = duelRegarde(etat), d = k === null ? null : etat.duels[k];
+  const cle = [etat.phase, etat.manche, MOI, etat.joueurs.length, !!film,
+    etat.phase === 'compo' ? etat.prets[MOI] : '',
+    etat.phase === 'duels' ? [k, d.tour, d.double, d.multiple, d.prets.join(), d.peut_doubler.join(), !!d.fini, etat.duels.map(x => (x.fini ? 'f' : x.tour)).join(), JSON.stringify(etat.paris)].join('/') : '',
+    etat.phase === 'bilan' ? etat.suivants[MOI] : '', etat.phase === 'fin' ? joueursProchainePartie(etat) + '/' + duelsChoisis : ''].join('|');
+  if (forcer || cle !== clePanneau) {
+    const defile = elPanneau.scrollTop, meme = clePanneau.split('|').slice(0, 2).join() === cle.split('|').slice(0, 2).join();
+    clePanneau = cle;
+    ({ compo: panneauCompo, duels: panneauDuel, bilan: panneauBilan, attente: panneauPause, fin: panneauFin })[etat.phase](etat);
+    elPanneau.scrollTop = meme ? defile : 0;
+  }
+  const c = elPanneau.querySelector('.compte');
+  if (c && etat.phase === 'bilan') {
+    const pr = presents(etat);
+    c.textContent = pr.filter(i => etat.suivants[i]).length + ' / ' + pr.length + ' prêts pour la suite';
+  }
+}
+
+// --- Une carte à toucher ---
+function carteHtml(f, force, bonus, classe, nom, onClick) {
+  const b = element('button', 'carte-gc ' + (classe || ''));
+  b.style.setProperty('--g', GENRES[f.quand]);
+  b.append(element('span', 'image', f.icone), element('span', 'prix', String(f.cout)), element('span', 'force' + (bonus > 0 ? ' plus' : bonus < 0 ? ' moins' : ''), String(force)));
+  if (nom) b.appendChild(element('span', 'nom', f.titre.replace(/^(Le |La |L'|Un )/, '').replace(' générale', '').replace('Anniversaire', 'Anniv’')));
+  b.setAttribute('aria-label', f.titre + ', ' + s(f.cout, 'pièce') + ', force ' + force);
+  b.dataset.id = f.id;
+  b.addEventListener('click', onClick);
+  return b;
+}
+function ficheHtml(f, defaut) {
+  const e = element('div', 'fiche-gc');
+  if (!f) { e.appendChild(element('span', '', defaut)); return e; }
+  e.style.setProperty('--g', GENRES[f.quand]);
+  const t = element('div', '', '');
+  t.append(element('b', '', f.titre), document.createTextNode('  '), element('span', 'genre', QUAND[f.quand]));
+  e.append(t, element('span', '', f.texte));
+  return e;
+}
+
+// --- Le paquet de douze cartes ---
+function panneauCompo(etat) {
+  if (!assis(etat) || !prive || !paquet) {
+    ouvrirPanneau('Tu regardes la partie').appendChild(aide('La table est complète : tu suis les duels en direct.'));
+    return;
+  }
+  const p = ouvrirPanneau(), pret = etat.prets[MOI];
+  p.classList.add('compo-gc');
+  const nb = paquet.length;
+  p.appendChild(element('div', 'vues-gc', 'Tes 12 cartes, au choix. Un paquet tout prêt pour commencer :'));
+  const modeles = element('div', 'paquets-gc'), ici = paquet.slice().sort().join();
+  regles.paquets.forEach((m) => {
+    const b = bouton('', 'sombre' + (m.cartes.slice().sort().join() === ici ? ' choisi' : ''), () => { paquet = m.cartes.slice(); fiche = { titre: m.titre, texte: m.texte, quand: 'rien', paquet: true }; changerPaquet(); });
+    b.append(element('span', '', m.icone), document.createTextNode(m.titre.replace(/^(Les |La )/, '')));
+    b.disabled = pret;
+    modeles.appendChild(b);
+  });
+  p.appendChild(modeles);
+  const grille = element('div', 'cartes-gc');
+  regles.cartes.forEach((c) => {
+    const pris = paquet.includes(c.id);
+    const b = carteHtml(FICHES[c.id], c.force, 0, pris ? 'choisie' : '', true, () => {
+      fiche = FICHES[c.id];
+      if (pris) paquet = paquet.filter(x => x !== c.id);
+      else if (paquet.length < regles.paquet) paquet = [...paquet, c.id];
+      else elRappel.textContent = 'Déjà 12 cartes : retires-en une d’abord.';
+      changerPaquet();
+    });
+    b.setAttribute('aria-pressed', pris);
+    b.disabled = pret;
+    grille.appendChild(b);
+  });
+  p.appendChild(grille);
+  const courbe = element('div', 'courbe-gc');
+  courbe.appendChild(element('span', '', 'Cartes par coût :'));
+  for (let c = 1; c <= 6; c++) { const e = element('span', '', 'à ' + c + ' : '); e.appendChild(element('b', '', String(paquet.filter(id => FICHES[id].cout === c).length))); courbe.appendChild(e); }
+  p.appendChild(courbe);
+  const bas = element('div', 'bas-panneau-gc');
+  const f = ficheHtml(fiche, 'Touche une carte pour lire son pouvoir, et la prendre ou la rendre.');
+  if (fiche && fiche.paquet) f.querySelector('.genre').remove();
+  const b = pret ? bouton('Changer d’avis', 'sombre', () => agir({ type: 'gc_paquet', pret: false }))
+    : bouton(nb === regles.paquet ? 'Prêt pour le duel' : nb + ' / ' + regles.paquet + ' cartes', '', () => { garderPaquet(paquet); agir({ type: 'gc_paquet', cartes: paquet, pret: true }); });
+  b.disabled = !pret && nb !== regles.paquet;
+  bas.append(f, rangee(b));
+  p.appendChild(bas);
+}
+function changerPaquet() {
+  // Enregistré dès qu'il est complet : si le temps finit, c'est lui qui joue.
+  if (paquet.length === regles.paquet) { garderPaquet(paquet); salon.envoyer({ type: 'gc_paquet', cartes: paquet, pret: false }); }
+  rafraichirPanneau(true);
+}
+
+// --- Le duel ---
+function panneauDuel(etat) {
+  if (film) { panneauFilm(etat); return; }
+  if (!enJeu(etat) || !prive || !prive.jeu || !voulu) { panneauPublic(etat); return; }
+  const k = prive.duel, d = etat.duels[k], c = prive.cote, autre = etat.joueurs[d.joueurs[1 - c]], mise = etat.bareme.mise * d.multiple, dose = dosesDe('comptoirs', etat).mise * d.multiple;
+  if (d.double === 1 - c) {
+    const p = ouvrirPanneau(autre + ' veut doubler');
+    p.classList.add('jeu-gc');
+    p.appendChild(element('p', '', 'Si tu suis, le duel vaut ' + s(mise * 2, 'point') + ' et le perdant boit ' + gorgees(dose * 2) + '.'));
+    p.appendChild(rangee(bouton('Je suis', 'gros', () => agir({ type: 'gc_repondre', suivre: true })),
+      bouton('J’abandonne : ' + gorgees(dose), 'sombre', () => agir({ type: 'gc_repondre', suivre: false }))));
+    return;
+  }
+  if (abandon === d.tour) { confirmerAbandon(d, dose); return; }
+  const p = ouvrirPanneau(), j = prive.jeu, pret = voulu.pret, reste = j.pieces - depense(d);
+  p.classList.add('jeu-gc');
+  const tenue = choisie !== null && j.main.find(x => x.u === choisie);
+  if (j.vues.length) p.appendChild(element('div', 'vues-gc', '🤫 Dans la main de ' + autre + ' : ' + j.vues.map(x => FICHES[x.id].icone + ' ' + FICHES[x.id].titre).join(', ')));
+  const main = element('div', 'main-gc');
+  j.main.forEach((x) => {
+    const f = FICHES[x.id], posee = voulu.poses.some(q => q.u === x.u), moinsCher = Math.min(...[0, 1, 2].map(b => coutDans(d, b, x.id)));
+    const b = carteHtml(f, f.force + x.b, x.b, (posee ? 'posee' : '') + (choisie === x.u ? ' choisie' : '') + (!posee && moinsCher > reste ? ' chere' : ''), j.main.length < 7, () => {
+      if (posee) { voulu.poses = voulu.poses.filter(q => q.u !== x.u); choisie = null; envoyerPoses(); return; }
+      choisie = choisie === x.u ? null : x.u;
+      tout(true);
+    });
+    b.disabled = pret;
+    main.appendChild(b);
+  });
+  p.appendChild(main);
+  p.appendChild(ficheHtml(tenue ? FICHES[tenue.id] : null, pret ? (d.double === c ? autre + ' réfléchit à ton double…' : autre + (d.prets[1 - c] ? ' est prêt aussi.' : ' joue encore…'))
+    : d.double === c ? autre + ' réfléchit à ton double…'
+      : voulu.poses.length ? 'Touche une carte grisée pour la reprendre.' : d.tour === 1 ? 'Touche une carte, puis un bar. Touche un bar pour lire sa règle.' : 'Touche une carte, puis un bar.'));
+  const bas = element('div', 'bas-gc'), sous = element('div', 'sous', 'pièces');
+  sous.prepend(element('b', '', reste + '/' + j.pieces));
+  const fini = pret ? bouton('Changer d’avis', 'sombre', () => envoyerPoses(false)) : bouton('Fin du tour', '', () => { choisie = null; envoyerPoses(true); });
+  const dbl = bouton('Doubler', 'sombre', () => agir({ type: 'gc_doubler', tour: d.tour }));
+  dbl.appendChild(element('small', '', d.multiple >= Math.max(...regles.multiples) ? 'mise au maximum' : d.peut_doubler[c] ? 'de ' + mise + ' à ' + mise * 2 : 'pas maintenant'));
+  dbl.disabled = !d.peut_doubler[c];
+  const fuir = bouton('🏳️', 'sombre', () => { abandon = d.tour; rafraichirPanneau(true); });
+  fuir.setAttribute('aria-label', 'Abandonner le duel');
+  bas.append(sous, fini, dbl, fuir);
+  p.appendChild(bas);
+}
+function confirmerAbandon(d, dose) {
+  const p = ouvrirPanneau('Abandonner ce duel ?');
+  p.classList.add('jeu-gc');
+  p.append(element('p', '', 'Tu bois ' + gorgees(dose) + ' tout de suite, et la mise ne peut plus monter.'),
+    rangee(bouton('Abandonner', '', () => agir({ type: 'gc_abandonner', tour: d.tour })), bouton('Continuer', 'sombre', () => { abandon = null; rafraichirPanneau(true); })));
+}
+function panneauFilm(etat) {
+  const p = ouvrirPanneau(), pas = film.pas[film.k], d = etat.duels[film.duel], bas = coteBas(etat, film.duel), e = element('div', 'film-gc');
+  p.classList.add('jeu-gc');
+  const qui = pas && pas.cote !== null ? (d.joueurs[pas.cote] === MOI ? 'Toi' : etat.joueurs[d.joueurs[pas.cote]]) : '';
+  const f = pas && pas.genre === 'carte' && Object.values(FICHES).find(x => x.titre === pas.texte);
+  if (qui) { const n = element('span', 'vues-gc', qui); n.style.color = couleurCss(d.joueurs[pas.cote]); n.style.margin = '0'; e.appendChild(n); }
+  e.appendChild(element('b', '', f ? f.icone + ' ' + pas.texte : pas ? pas.texte : ''));
+  if (f && f.quand !== 'rien') e.appendChild(element('span', 'aide', f.texte));
+  p.append(e, rangee(bouton('Passer ▶', 'sombre petit', () => finirFilm())));
+}
+// Pas (ou plus) de duel à moi : parier, ou regarder ceux des autres.
+function panneauPublic(etat) {
+  const k = duelRegarde(etat), d = etat.duels[k], mien = monDuel(etat), pari = etat.paris[MOI], p = ouvrirPanneau();
+  p.classList.add('jeu-gc');
+  const nom = (i) => (i === MOI ? 'toi' : etat.joueurs[i]);
+  if (mien !== null && etat.duels[mien].fini) {
+    const m = etat.duels[mien], c = m.joueurs.indexOf(MOI);
+    p.append(element('h2', '', m.fini.gagnant === null ? 'Égalité' : m.fini.gagnant === c ? 'Duel gagné !' : 'Duel perdu'),
+      element('p', '', (m.boit[c] ? '🍺 Tu bois ' + gorgees(m.boit[c]) + '. ' : '') + (m.gains[c] ? '+' + s(m.gains[c], 'point') + '. ' : '') + (etat.duels.some(x => !x.fini) ? 'Les autres jouent encore :' : 'Tous les duels sont finis.')));
+  } else if (assis(etat)) {
+    const possibles = etat.duels.map((x, n) => [x, n]).filter(([x]) => !x.fini && x.tour <= etat.pari_jusqu_au_tour);
+    if (!pari && possibles.length) {
+      p.append(element('h2', '', 'Parie sur un gagnant'), element('p', '', 'Pas de duel pour toi cette fois. Bon pari : ' + s(etat.bareme.pari, 'point') + '. Raté : ' + gorgees(etat.doses.pari_rate) + '.'));
+      const l = element('div', 'pari-gc');
+      possibles.forEach(([x, n]) => {
+        const r = element('div', 'duel-gc'), b = [0, 1].map(c => bouton(etat.joueurs[x.joueurs[c]], '', () => agir({ type: 'gc_parier', duel: n, cote: c })));
+        r.append(b[0], element('span', '', 'contre'), b[1]);
+        l.appendChild(r);
+      });
+      p.appendChild(l);
+    } else p.append(element('h2', '', pari ? 'Tu as misé sur ' + etat.joueurs[etat.duels[pari.duel].joueurs[pari.cote]] : 'Tu regardes cette fois'));
+  } else p.append(element('h2', '', 'Tu regardes la partie'));
+  if (d.double !== null) p.appendChild(element('p', '', etat.joueurs[d.joueurs[d.double]] + ' propose de doubler la mise…'));
+  const parieurs = Object.entries(etat.paris).filter(([, x]) => x.duel === k).map(([i, x]) => nom(+i) + ' mise sur ' + nom(d.joueurs[x.cote]));
+  if (parieurs.length) p.appendChild(aide(parieurs.join(', ').replace(/^./, x => x.toUpperCase()) + '.'));
+  if (etat.duels.length > 1 && !p.querySelector('.pari-gc')) {
+    const r = rangee(...etat.duels.map((x, n) => bouton(etat.joueurs[x.joueurs[0]] + ' / ' + etat.joueurs[x.joueurs[1]] + (x.fini ? ' ✓' : ''), 'sombre petit' + (n === k ? ' choisi' : ''), () => { suivi = n; tout(true); majCompteur(); })));
+    r.classList.add('voir-gc');
+    p.appendChild(r);
+  }
+}
+
+// --- Bilan ---
+const COMMENT = { bars: '', abandon: ', abandon', forfait: ', forfait', arret: ', arrêté' };
+function classer(etat) { return etat.joueurs.map((_, i) => i).sort((a, b) => etat.points[b] - etat.points[a] || etat.victoires[b] - etat.victoires[a] || a - b); }
+function lignes(etat, ordre) {
+  const l = element('div', 'lignes-gc' + (etat.joueurs.length > 5 ? ' serre' : ''));
+  ordre.forEach((i, k) => {
+    const e = element('div', 'ligne-gc' + (i === MOI ? ' moi' : '')), t = element('span', '', etat.joueurs[i]);
+    t.appendChild(element('small', '', s(etat.victoires[i], 'duel gagné').replace('duel gagnés', 'duels gagnés') + ', 🍺 ' + etat.gorgees[i]));
+    e.append(element('span', '', String(k + 1)), t, element('b', '', s(etat.points[i], 'pt')));
+    l.appendChild(e);
+  });
+  return l;
+}
+function panneauBilan(etat) {
+  const p = ouvrirPanneau('Après ' + s(etat.manche, 'duel'));
+  p.classList.add('jeu-gc');
+  etat.duels.forEach((d) => {
+    const g = d.fini.gagnant, n = (c) => (d.joueurs[c] === MOI ? 'Toi' : etat.joueurs[d.joueurs[c]]);
+    p.appendChild(element('div', 'titre-soiree', g === null ? n(0) + ' et ' + n(1) + ' : égalité, ' + gorgees(d.boit[0]) + ' chacun'
+      : '🏆 ' + n(g) + ' contre ' + n(1 - g).replace('Toi', 'toi') + COMMENT[d.fini.comment] + (d.boit[1 - g] ? ' : 🍺 ' + gorgees(d.boit[1 - g]) : '')));
+  });
+  p.appendChild(lignes(etat, classer(etat)));
+  if (assis(etat)) {
+    const b = bouton(etat.suivants[MOI] ? 'En attente des autres…' : etat.manche < etat.nb_manches ? 'Duel suivant ▶' : 'Voir le résultat ▶', '', () => agir({ type: 'gc_suivant' }));
+    b.disabled = !!etat.suivants[MOI];
+    const bas = rangee(b); bas.className = 'rangee suite-collee-gc';
+    p.appendChild(bas);
+  }
+  p.appendChild(element('div', 'compte'));
+}
+function panneauPause() {
+  ouvrirPanneau('Il manque du monde').appendChild(aide('Il faut être deux pour un duel. La partie reprend dès que quelqu’un revient, sinon on fait les comptes dans une minute.'));
+}
+
+// --- Fin de partie ---
+function panneauFin(etat) {
+  const f = etat.final, d = dosesDe('comptoirs', etat), nom = (i) => (i === MOI ? 'toi' : etat.joueurs[i]);
+  const p = ouvrirPanneau(f.gagnants.includes(MOI) && assis(etat) ? '🏆 Tu tiens le quartier !' : '🏆 ' + f.gagnants.map(i => etat.joueurs[i]).join(', ') + (f.gagnants.length > 1 ? ' tiennent le quartier !' : ' tient le quartier !'));
+  p.appendChild(lignes(etat, f.classement));
+  if (f.flambeurs.length) p.appendChild(element('div', 'titre-soiree', '🎲 La plus grosse mise gagnée : ' + f.flambeurs.map(nom).join(', ') + ' (' + s(f.plus_gros, 'point') + ')'));
+  if (f.derniers.length && d.fin_dernier) p.appendChild(aide('🍺 Pour finir : ' + f.derniers.map(x => nom(x.joueur)).join(', ') + ', ' + gorgees(d.fin_dernier) + '.'));
+  const n = joueursProchainePartie(etat);
+  p.appendChild(blocReglage(() => rafraichirPanneau(true)));
+  if (n < JOUEURS_MIN) p.appendChild(aide('Il faut au moins ' + JOUEURS_MIN + ' joueurs présents pour rejouer.'));
+  const b = bouton('Rejouer', '', () => Soiree.lancer('comptoirs', (options) => agir({ ...messageDemarrer(), ...options })));
+  b.disabled = n < JOUEURS_MIN || n > JOUEURS_MAX;
+  p.appendChild(rangee(b, boutonMenuJeux()));
+}
+
+// --- Réglage : le nombre de duels ---
+function joueursProchainePartie(etat) {
+  return Math.max(0, (salon.joueurs.length || etat.joueurs.length) - etat.partis.filter(Boolean).length);
+}
+function messageDemarrer() { return { type: 'gc_demarrer', duels: duelsChoisis }; }
+function blocReglage(redessiner) {
+  const d = element('div');
+  d.appendChild(element('div', 'reglage-titre', 'Duels par joueur (environ ' + MINUTES * duelsChoisis + ' min)'));
+  d.appendChild(rangee(...NB_DUELS.map(m => bouton(s(m, 'duel'), 'sombre petit' + (m === duelsChoisis ? ' choisi' : ''), () => { duelsChoisis = m; redessiner(); }))));
+  return d;
+}
+
+// =====================================================================
+// ACCUEIL ET SALON
+// =====================================================================
+let enPartie = false;
+const JOUEURS_MIN = 2;
+const JOUEURS_MAX = 12;
+
+// Objet de Grande Soirée (commun/objets-jeu.js) : quand son bouton sert à quelque chose. Le serveur vérifie aussi.
+window.objetPossible = () => !!etatCourant && enPartie && enJeu(etatCourant);
+
+const salon = creerSalon({
+  jeu: 'comptoirs',
+  titre: 'La Guerre des comptoirs',
+  accroche: 'Un duel de cartes, trois bars à conquérir',
+  joueursMin: JOUEURS_MIN,
+  joueursMax: JOUEURS_MAX,
+  ui: { ouvrirPanneau, cacherPanneau, bouton, aide, message: elMessage, rappel: elRappel, compteur: elCompteur },
+  enPartie: () => enPartie,
+  moi: () => MOI,
+  recevoir: clientRecevoir,
+  attente: {
+    invitation: 'De 2 à 12 joueurs : tous les duels se jouent en même temps. Le QR de la soirée est sur l’accueil.',
+    reglages: (p, n, redessiner) => p.appendChild(blocReglage(redessiner)),
+    note: (n) => (n > 2 && n % 2 ? 'Vous êtes un nombre impair : à chaque duel, l’un de vous parie sur les autres.' : ''),
+    bouton: 'Démarrer la partie',
+    demarrer: messageDemarrer,
+    trop: (n) => 'Vous êtes ' + n + ' : La Guerre des comptoirs se joue à ' + JOUEURS_MAX + ' au plus.',
+    invite: 'En attente du créateur du salon...',
+  },
+  avantDeconnecte: () => { finirFilm(true); fermerDetail(); },
+  deconnecte: 'Ta place et tes cartes sont gardées. Reviens vite : après deux tours sans jouer, le duel est perdu.',
+  qrEnPartie: 'Partie en cours : celui qui rejoint joue dès le duel suivant.',
+});
+
+// =====================================================================
+// BOUCLE DE RENDU
+// =====================================================================
+const clock = new THREE.Clock();
+function boucle() {
+  requestAnimationFrame(boucle);
+  const dt = Math.min(clock.getDelta(), 0.1), t = clock.elapsedTime, k = 1 - Math.exp(-dt * 7);
+  jeux.forEach((c) => {
+    const { g, cible } = c, corps = g.userData.corps;
+    c.saut = Math.max(0, c.saut - dt * 1.8);
+    g.position.x += (cible.x - g.position.x) * k;
+    g.position.z += (cible.z - g.position.z) * k;
+    g.position.y = cible.y;
+    corps.position.y += (0.012 + (c.leve || 0) + Math.sin(c.saut * Math.PI) * 0.45 - corps.position.y) * Math.min(1, k * 2);
+    corps.rotation.z += (c.tour - corps.rotation.z) * k;
+  });
+  pintes.forEach((p) => {
+    p.groupe.position.set(large ? -2.2 : -0.45, large ? -0.05 : 0.02, (p.devant ? 1 : -1) * (large ? 1.25 : 2.52));
+    p.nomme.position.set(large ? 0 : 0.85, 0.1, large ? 0.42 : 0);
+    p.nomme.scale.set(large ? 0.92 : 1.15, large ? 0.23 : 0.2875, 1);
+    if (Math.abs(p.objectif - p.niveau) > 0.002) { p.niveau += (p.objectif - p.niveau) * k; remplir(p.chope, p.niveau, VERRE); }
+  });
+  animerFetes(t);
+  camera.position.lerp(CAM_POS, 1 - Math.exp(-dt * 5));
+  camera.lookAt(CAM_CIBLE);
+  zone.appliquer(camera, { points: large ? POINTS_LARGE : POINTS_HAUT }, { pos: CAM_POS, cible: CAM_CIBLE });
+  camera.updateMatrixWorld();
+  placerZones();
+  renderer.render(scene, camera);
+}
+
+salon.demarrer();
+lisserScene(scene);
+zone.mesurer();
+boucle();
+surveillerFluidite();
+</script>
+<script>
+  // Appli installable (PWA) : voir service-worker.js
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('service-worker.js').catch(() => {});
+</script>
+</body>
+</html>

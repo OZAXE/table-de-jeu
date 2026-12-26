@@ -793,7 +793,8 @@ function panneauPapiers(etat) {
 function panneauGuichet(etat) {
   const p = ouvrirPanneau(''), i = etat.au_guichet, id = etat.identites[i], role = monRole(etat);
   const vus = etat.verifications.filter(v => v.joueur === i), titre = (v) => etat.questions.find(q => q.cle === v.champ).titre;
-  if (i === MOI && role) {
+  // Après un redémarrage du serveur, ma place peut changer un instant avant l'état : sans papiers à moi, rien à montrer.
+  if (i === MOI && role && monSecret(etat).champs) {
     p.append(element('div', 'titre-po', 'À toi, réponds à voix haute !'), barreTemps(), passeport(etat, false));
     vus.forEach(v => p.appendChild(element('div', 'registre-po', '🔎 Le registre dit : ' + titre(v).toLowerCase() + ', ' + v.valeur)));
     return;

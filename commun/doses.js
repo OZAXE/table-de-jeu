@@ -20,6 +20,8 @@ const HABITUELLES = {
   poste: { innocent: 1, passe: 1, attrape: 2, repere: 2, calomnie: 1, fin_dernier: 2 },
   casse: { obstacle: 1, pince: 2, accuse: 1, bagarre: 1, prison: 2, fin_dernier: 3 },
   blackout: { panne: 3, invendu: 1, salee: 1, fin_dernier: 3 },
+  patrons: { tournee: 2, refus: 1, victime: 0, pris: 2, accuse_faux: 1, fin_dernier: 3 },
+  comptoirs: { mise: 2, egalite: 1, pari_rate: 1, fin_dernier: 2 },
 };
 
 // « 1 gorgée », « 3 gorgées », « rien ».
@@ -107,6 +109,10 @@ const PHRASES = {
   blackout: (d) => ['Black-out : ' + gorgees(d.panne) + ' pour tout le monde.',
     'Facture salée (18 € ou plus) : ' + gorgees(d.salee) + ' pour qui a fixé le prix. Rien vendu : ' + gorgees(d.invendu) + '.',
     'Dernier de la partie : ' + gorgees(d.fin_dernier) + '.'],
+  patrons: (d) => ['Du monde refusé (5 ou plus) : ' + gorgees(d.refus) + '. Tournée de la meilleure recette : ' + gorgees(d.tournee) + ' pour qui elle veut.',
+    'Bar saboté : ' + gorgees(d.victime) + '. Saboteur démasqué : ' + gorgees(d.pris) + '. Accusation fausse : ' + gorgees(d.accuse_faux) + '.',
+    'Dernier de la partie : ' + gorgees(d.fin_dernier) + '.'],
+  comptoirs: (d) => ['Duel perdu : ' + gorgees(d.mise) + ', le double si la mise a doublé.', 'Égalité : ' + gorgees(d.egalite) + ' chacun.', 'Pari raté : ' + gorgees(d.pari_rate) + '.', 'Dernier à la fin : ' + gorgees(d.fin_dernier) + '.'],
 };
 
 // En tête des règles, les gorgées de cette partie quand elles ne sont pas celles du jeu.

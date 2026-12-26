@@ -69,6 +69,8 @@
     poste: { titre: 'Le Poste-frontière', page: 'poste-3d-jeu.html', icone: '🛂' },
     casse: { titre: 'Le Casse', page: 'casse-3d-jeu.html', icone: '💰' },
     blackout: { titre: 'Black-out', page: 'blackout-3d-jeu.html', icone: '💡' },
+    patrons: { titre: 'Les Patrons de bar', page: 'patrons-3d-jeu.html', icone: '🍻' },
+    comptoirs: { titre: 'La Guerre des comptoirs', page: 'comptoirs-3d-jeu.html', icone: '⚔️' },
   };
 
   function lire(cle) {
