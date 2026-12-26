@@ -126,6 +126,14 @@ Panneau et textes communs à BeerBattle et Cal 12 ; les règles sont dans `paris
 - Enquête et Bingo, hôte parti : `Soiree.hoteAbsent` fait apparaître « Reprendre la main » chez les autres inscrits.
 - iPhone : un champ de saisie fait 16 px au moins, sinon Safari zoome sur la page ; `user-select` s'écrit aussi avec `-webkit-`.
 
+## « Ça bugue » et « Trop long » (`commun/signaler.js`, `signalements.html`)
+Un drapeau 🚩 au bord droit de chaque jeu (Enquête et Bingo compris) ouvre les deux boutons. Rien à faire dans un nouveau jeu 3D :
+`verifierJeuEnCours` le pose. Il est seul au bord de l'écran, et pas deux boutons toujours visibles : sur un petit téléphone, la place manque
+dans presque tous les jeux. Il s'efface pendant un mini-jeu au doigt (60 s au plus).
+Partent avec : le titre à l'écran (`#bandeau`), le téléphone et les dernières erreurs JavaScript (`Soiree.erreurs`) ; le serveur ajoute
+la durée de la partie et son étape. Sans réseau, tout reste dans `shield.signalements` et repart seul.
+`signalements.html` (lien en bas de l'accueil) montre les 8 dernières soirées de ce téléphone (`shield.soirees`, gardées après la fête).
+
 ## L'accueil (`index.html`, style `da/mur.css`)
 Un mur d'affiches de concert : fond noir, papier déchiré, titres en League Gothic, une couleur par famille de jeux
 (Bluff rouge, Duels jaune, Plateau bleu, Entre potes rose). Le titre déchiré est `icons/titre.svg`,

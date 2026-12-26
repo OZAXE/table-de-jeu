@@ -31,6 +31,26 @@
     navigator.vibrate = (motif) => navigator.userActivation.hasBeenActive && vibrer(motif);
   }
 
+  // Les dernières erreurs de la page, jointes à un « Ça bugue » (commun/signaler.js).
+  const erreurs = [];
+  const noterErreur = (e) => {
+    const x = e.reason || e.error;
+    erreurs.push(String((x && x.message) || e.message || x || 'erreur').slice(0, 160) +
+      (e.filename ? ' (' + e.filename.split('/').pop().split('?')[0] + ':' + e.lineno + ')' : ''));
+    if (erreurs.length > 3) erreurs.shift();
+  };
+  window.addEventListener('error', noterErreur);
+  window.addEventListener('unhandledrejection', noterErreur);
+
+  // Les soirées de ce téléphone, gardées après la fête : le code ouvre la liste des signalements.
+  const CLE_SOIREES = 'shield.soirees';
+  const SOIREES_GARDEES = 8;
+  function retenirSoiree(code, serveur) {
+    const liste = Soiree.soirees();
+    if (liste[0] && liste[0].code === code && liste[0].serveur === serveur) return;
+    ecrire(CLE_SOIREES, [{ code, serveur }, ...liste.filter((x) => x.code !== code)].slice(0, SOIREES_GARDEES));
+  }
+
   // Une soirée oubliée de la veille ne doit pas renvoyer dans un vieux salon.
   const DUREE_SOIREE = 18 * 3600 * 1000;
 
@@ -607,8 +627,18 @@
       if (!Soiree.estTable(code)) return;
       tablePage = { code: Soiree.soireeDe(code), table: code, serveur: SERVEURS[serveur] ? serveur : 'render', vu: Date.now() };
       ecrire(CLE_SOIREE, tablePage);
+      retenirSoiree(tablePage.code, tablePage.serveur);
     },
     oublier() { ecrire(CLE_SOIREE, null); },
+    // [{ code, serveur }], la plus récente d'abord.
+    soirees() {
+      const l = lire(CLE_SOIREES);
+      return Array.isArray(l) ? l.filter((x) => x && /^[A-Z]{4}$/.test(x.code || '')) : [];
+    },
+
+    // --- Le drapeau « Ça bugue » / « Trop long » (commun/signaler.js) ---
+    erreurs,
+    signalement(jeu) { chargerScript('signaler.js', 'Signaler', () => Signaler.poser(jeu)); },
 
     // --- Tirage des récipients (tirage.html) : le code reste jusqu'au soir ---
     tirage() {
@@ -785,6 +815,7 @@
       jeuDeLaPage = jeuPage;
       Soiree.ongletsParalleles();
       Soiree.modeTest(jeuPage);
+      Soiree.signalement(jeuPage);
       chargerChanger();
       const s = ici();
       if (!s) return;
@@ -1221,6 +1252,8 @@
     sc.onload = () => { Changer.poser(jeuDeLaPage); suitesChanger.forEach((f) => f()); };
     document.head.appendChild(sc);
   }
+  // Un signalement resté sur ce téléphone (réseau coupé pendant le jeu) repart de n'importe quelle page.
+  if ((lire('shield.signalements') || []).length) chargerScript('signaler.js', 'Signaler', () => {});
   // Le profil du joueur (commun/profil.js) : son signe de vie, sur toutes les
   // pages, dit au serveur à qui vont les points. L'accueil le charge lui-même.
   if (ICI && !document.getElementById('onglet-profil')) {
