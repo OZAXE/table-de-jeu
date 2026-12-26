@@ -74,11 +74,17 @@
   .etape-fa b { color: var(--papier); font: 400 25px/1 var(--police-titre); }
   .toile-fa { position: relative; width: 100%; max-width: 470px; margin: 0 auto 8px; background: #fbf3e2; aspect-ratio: 4 / 3; }
   .toile-fa.petite { max-width: 250px; }
+  .toile-fa.mini { max-width: 172px; }
+  /* La toile laisse toujours voir les boutons sous elle, même sur un petit téléphone. */
+  .toile-fa.active { max-width: min(470px, calc((62vh - 170px) * 1.333)); }
+  .rangee.collee { position: sticky; bottom: -10px; z-index: 2; background: var(--noir); padding: 8px 0; }
+  #panneau .deux { flex-wrap: nowrap; }
+  #panneau .deux button { margin: 0; padding-left: 12px; padding-right: 12px; }
   .toile-fa canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
   .toile-fa.active { outline: 4px solid var(--c); }
   .toile-fa.active canvas { touch-action: none; cursor: crosshair; }
   .toile-fa .consigne { position: absolute; left: 8px; right: 8px; bottom: 8px; color: #6b5a48; font-size: 17px; font-weight: 700; pointer-events: none; }
-  .encre-fa { max-width: 470px; margin: -2px auto 8px; height: 8px; background: #38322f; }
+  .encre-fa { max-width: min(470px, calc((62vh - 170px) * 1.333)); margin: -2px auto 8px; height: 8px; background: #38322f; }
   .encre-fa i { display: block; height: 100%; width: 100%; background: var(--c); }
   /* Le rôle : la même carte pour tous, cachée tant qu'on ne la touche pas. */
   #panneau .role-fa { display: block; width: 100%; box-sizing: border-box; margin: 0 0 10px; padding: 14px 12px 10px; background: var(--papier) !important; color: var(--noir) !important; font: 400 30px/1.1 var(--police-titre) !important; overflow-wrap: anywhere; }
@@ -180,7 +186,7 @@
     #panneau { max-height: 78vh; padding: 8px 10px; }
   }
   /* Téléphone couché : le panneau prend la droite, le bandeau se centre dans la place qui reste, les joueurs dessous. */
-  @media (max-height: 460px) and (orientation: landscape) { #bandeau { left: 28vw; } #joueurs { top: 112px; } }
+  @media (max-height: 460px) and (orientation: landscape) { #bandeau { left: 28vw; } #joueurs { top: 112px; } .toile-fa.active, .encre-fa { max-width: calc((86vh - 180px) * 1.333); } }
 
   /* Grande annonce pour toute la table (manche, fin du tour) */
   .annonce-fa { position: fixed; left: calc(var(--zone-gauche, 0px) + 8px); right: calc(var(--zone-droite, 0px) + 8px); top: calc(var(--haut-libre, 14vh) + 6px); z-index: 60; text-align: center; pointer-events: none; }
@@ -708,6 +714,7 @@ function brancherDessin(canvas) {
     if (!trace || trace.fini) return;
     if (trace.longueur < TRAIT_MIN) { trace = null; elRappel.textContent = 'Trop court : fais un vrai trait, sans lever le doigt.'; peindre(); majEncre(); return; }
     trace.fini = true;
+    majBandeau(etatCourant);
     direDirect(true);
     peindre();
     rafraichirPanneau();
@@ -728,13 +735,15 @@ function majScores(etat) {
   elJoueurs.textContent = '';
   // Pendant le dessin, dans l'ordre de passage : chacun voit quand vient son tour.
   const suite = etat.phase === 'dessin' ? [...etat.ordre, ...etat.joueurs.map((_, i) => i).filter(i => !etat.ordre.includes(i))] : etat.joueurs.map((_, i) => i);
+  // À plus de huit, les points attendent la révélation : la liste cacherait le tableau.
+  const serre = etat.joueurs.length > 8 && ['annonce', 'dessin', 'vote'].includes(etat.phase);
   suite.forEach((i) => {
     const nom = etat.joueurs[i], attendu = ['annonce', 'dessin', 'vote', 'devine'].includes(etat.phase);
     const d = element('div', 'joueur' + (attendu && !etat.fait[i] && !etat.partis[i] ? ' actif' : '') + (etat.partis[i] ? ' absent' : ''));
     const p = element('span', 'pastille');
     p.style.background = couleurCss(i);
     d.append(p, element('span', 'nom', nom + (i === MOI ? ' (toi)' : '')),
-      element('span', 'info', ((etat.phase === 'annonce' || etat.phase === 'vote') && etat.fait[i] && etat.ordre.includes(i) ? '✓ ' : '') + pluriel(etat.points[i], 'pt')));
+      element('span', 'info', ((etat.phase === 'annonce' || etat.phase === 'vote') && etat.fait[i] && etat.ordre.includes(i) ? '✓ ' : '') + (serre ? '' : pluriel(etat.points[i], 'pt'))));
     elJoueurs.appendChild(d);
   });
 }
@@ -864,9 +873,11 @@ function panneauDessin(etat, m) {
       if (!etat.traits.length) t.appendChild(element('div', 'consigne', 'Un seul trait, sans lever le doigt'));
       p.appendChild(aide('À toi ! Un seul trait, sans lever le doigt.'));
     } else {
-      p.appendChild(rangee(
+      const r = rangee(
         bouton('Recommencer', 'sombre', () => { trace = null; salon.envoyer({ type: 'fa_direct', cle: etat.cle, p: '' }); rafraichirPanneau(true); }),
-        bouton('Valider mon trait', '', () => agir({ type: 'fa_trait', cle: trace.cle, p: encoder(trace.points) }))));
+        bouton('Valider', '', () => agir({ type: 'fa_trait', cle: trace.cle, p: encoder(trace.points) })));
+      r.classList.add('deux', 'collee');
+      p.appendChild(r);
     }
     brancherDessin(t.firstChild);
     majEncre();
@@ -896,7 +907,7 @@ function panneauVote(etat, m) {
   });
   p.appendChild(g);
   if (!regarde) {
-    const r = rangee(), possible = suspect !== null && suspect !== MOI;
+    const r = element('div', 'rangee collee'), possible = suspect !== null && suspect !== MOI;
     const v = bouton(possible ? (vote === suspect ? 'Ton vote : ' + etat.joueurs[suspect] : 'Voter pour ' + etat.joueurs[suspect]) : vote !== null ? 'Ton vote : ' + etat.joueurs[vote] : 'Voter', '', () => agir({ type: 'fa_voter', manche: etat.manche, cible: suspect }));
     v.disabled = !possible || vote === suspect;
     r.appendChild(v);
@@ -911,7 +922,7 @@ function panneauVote(etat, m) {
 function panneauDevine(etat, m) {
   const f = etat.faussaire === MOI && assis(etat), p = ouvrirPanneau(f ? 'Quel était le mot ?' : '');
   if (!f) p.appendChild(ligneMot(etat, m));
-  p.appendChild(toile('petite'));
+  p.appendChild(toile(f ? 'mini' : 'petite'));
   p.appendChild(aide(f ? 'Démasqué ! Trouve le mot et tu voles le tableau.' : etat.joueurs[etat.faussaire] + ' cherche le mot. Ne dites rien !'));
   const g = element('div', 'mots-fa');
   etat.propositions.forEach((mot, k) => g.appendChild(f ? bouton(mot, 'sombre', () => agir({ type: 'fa_deviner', choix: k })) : element('span', '', mot)));
@@ -923,7 +934,7 @@ function panneauRevelation(etat) {
   const r = etat.resultat, p = ouvrirPanneau(''), f = r.faussaire, moiF = f === MOI && assis(etat), qui = moiF ? 'Tu étais' : etat.joueurs[f] + ' était';
   p.appendChild(element('div', 'verdict-fa', '« ' + r.mot + ' »'));
   p.appendChild(aide(qui + ' le Faussaire. ' + ({
-    pris: 'Pris' + (r.choix ? ', et ' + (moiF ? 'tu as' : 'il a') + ' répondu « ' + r.choix + ' ».' : ', et le mot n’est pas sorti à temps.'),
+    pris: 'Pris' + (r.choix ? ', et ' + (moiF ? 'tu as' : 'il a') + ' répondu «\u00a0' + r.choix + '\u00a0».' : ', et le mot n’est pas sorti à temps.'),
     vole: 'Pris, mais ' + (moiF ? 'tu as' : 'il a') + ' trouvé le mot : tableau volé !',
     echappe: r.voix[f] === 0 ? 'Pas une seule voix contre ' + (moiF ? 'toi' : 'lui') + ' !' : 'La table ne l’a pas coincé.' })[r.issue]));
   if (assis(etat)) {
