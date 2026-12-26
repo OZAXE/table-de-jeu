@@ -14,7 +14,7 @@ import { texture, mat, mate, coudre, ambiance } from './outils.js';
 
 export const FOND = 0x0f2a33;
 export const CADRAN = { y: 1.3, z: -1.0, rayon: 1.5 };          // centre du demi-disque
-export const ESTRADE = { y: 0.26, z: 0.25, rayon: 0.5 };        // la place du Brasseur
+export const ESTRADE = { y: 0.26, z: 0.55, rayon: 0.5 };        // la place du Brasseur
 export const ZONES = [{ rayon: 13, points: 2, couleur: '#b9651b' }, { rayon: 8, points: 3, couleur: '#f0972a' }, { rayon: 3, points: 4, couleur: '#ffd63d' }];
 
 const V = (x, y) => new THREE.Vector2(x, y);

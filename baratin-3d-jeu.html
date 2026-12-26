@@ -97,6 +97,7 @@
   .ligne-ba.piege { border-left-color: var(--c); }
   .ligne-ba.vraie { background: #ffcf24; }
   .ligne-ba.vraie .lettre, .ligne-ba.vraie .corps, .ligne-ba.vraie .qui, .ligne-ba.vraie .qui b { color: #241c18; }
+  #panneau { overflow-x: hidden; }      /* la réponse qui arrive de côté faisait glisser tout le panneau */
   .ligne-ba.neuve { animation: ba-ligne 0.3s ease-out; }
   @keyframes ba-ligne { from { transform: translateX(26px); opacity: 0; } to { transform: none; opacity: 1; } }
   .info-ba { font-size: 15px; line-height: 1.4; color: var(--texte-doux); margin: 0 0 8px; }
@@ -172,6 +173,13 @@
     .modale { padding: 16px; }
     .modale h2 { font-size: 19px; }
     .modale p, .modale ul { font-size: 14px; }
+  }
+  /* Plus de huit à table : trois par ligne, prénoms raccourcis, sinon la liste passe par-dessus le panneau. */
+  @media (max-width: 760px), (pointer: coarse) {
+    #joueurs.nombreux { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 3px; }
+    #joueurs.nombreux .joueur { padding: 2px 5px; gap: 4px; }
+    #joueurs.nombreux .pastille { width: 9px; height: 9px; }
+    #joueurs.nombreux .nom { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   }
   @media (max-height: 460px) {
     #joueurs { top: 80px; }
@@ -504,13 +512,16 @@ function clientRecevoir(msg) {
       break;
     case 'ba_demarree':
       enPartie = true;
+      // Une reconnexion renvoie aussi ce message : le mensonge en cours de frappe et le clavier restent.
+      if (etatCourant && etatCourant.phase === 'ecriture') break;
       etatCourant = moi = null;
       brouillon = clePanneau = '';
       corrige = false;
       break;
     case 'ba_moi':
       MOI = msg.index;
-      if (!moi || moi.manche !== msg.manche || moi.mensonge !== msg.mensonge) { corrige = false; if (!msg.trouve || msg.mensonge) brouillon = ''; }
+      // Rien d'envoyé avant ni maintenant (retour après une coupure) : ce que je tape reste.
+      if ((moi && moi.manche === msg.manche ? moi.mensonge : null) !== msg.mensonge) { corrige = false; if (!msg.trouve || msg.mensonge) brouillon = ''; }
       if (msg.trouve && !(moi && moi.manche === msg.manche && moi.trouve)) { brouillon = ''; if (msg.phase === 'ecriture') { sonVrai(); vibrer([80, 60, 80]); } }
       moi = msg;
       if (etatCourant) rafraichirPanneau();
@@ -537,7 +548,9 @@ function appliquerEtat(etat) {
   if (!avant && etat.phase !== 'ecriture' && QUESTIONS.includes(etat.nb_manches)) reglage.manches = etat.nb_manches;
   echeanceLocale = etat.delai === null || etat.delai === undefined ? null : Date.now() + etat.delai * 1000;
 
-  const nouvellePhase = !avant || avant.phase !== etat.phase || avant.manche !== etat.manche;
+  const texte = (e) => e.question && e.question.texte;       // une autre partie peut commencer au même endroit
+  const nouvellePhase = !avant || avant.phase !== etat.phase || avant.manche !== etat.manche || texte(avant) !== texte(etat);
+  if (avant && avant.phase === 'ecriture' && etat.phase === 'ecriture' && avant.manche === etat.manche && texte(avant) !== texte(etat)) moi = null;
   if (nouvellePhase) {
     clearInterval(minuteurRevelation);
     if (etat.phase === 'ecriture') { brouillon = ''; corrige = false; }
@@ -610,6 +623,7 @@ function majBandeau(etat) {
 function majScores(etat) {
   if (etat.phase === 'revelation') majBandeau(etat);
   elJoueurs.textContent = '';
+  elJoueurs.classList.toggle('nombreux', etat.joueurs.length > 8);
   const caches = cachee(etat) ? etat.resultat.points : null;
   etat.joueurs.forEach((nom, i) => {
     const attendu = etat.phase === 'ecriture' || etat.phase === 'vote';
@@ -617,7 +631,7 @@ function majScores(etat) {
     const p = element('span', 'pastille');
     p.style.background = couleurCss(i);
     const points = etat.points[i] - (caches ? caches[i] : 0);
-    d.append(p, element('span', 'nom', nom + (i === MOI ? ' (toi)' : '')),
+    d.append(p, element('span', 'nom', i !== MOI ? nom : etat.joueurs.length > 8 ? 'Toi' : nom + ' (toi)'),
       element('span', 'info', (attendu && etat.fait[i] ? '✓ ' : '') + pluriel(points, 'pt')));
     elJoueurs.appendChild(d);
   });
@@ -663,7 +677,7 @@ function agir(msg) {
 function rafraichirPanneau(forcer) {
   if (!enPartie || !etatCourant) return;
   const etat = etatCourant, m = mienne(etat), d = etat.resultat && etat.resultat.distribution;
-  const cle = [etat.phase, etat.manche, MOI, m ? [m.mensonge, m.trouve, m.envois, m.vote, m.mienne, m.barrees].join('/') : '', corrige,
+  const cle = [etat.phase, etat.manche, etat.question && etat.question.texte, MOI, m && (etat.phase !== 'ecriture' || m.mensonge || m.trouve) ? [m.mensonge, m.trouve, m.envois, m.vote, m.mienne, m.barrees].join('/') : '', corrige,
     etat.phase === 'revelation' ? [montrees, etat.fait[MOI], d && d.pour].join('/') : '',
     etat.phase === 'fin' ? joueursProchainePartie(etat) + '/' + JSON.stringify(reglage) : '', etat.joueurs.length].join('|');
   if (!forcer && cle === clePanneau) { majLeger(etat); return; }

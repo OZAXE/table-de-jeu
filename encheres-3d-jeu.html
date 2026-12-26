@@ -193,6 +193,13 @@
     .modale h2 { font-size: 19px; }
     .modale p, .modale ul { font-size: 14px; }
   }
+  /* Plus de huit à table : trois par ligne, prénoms raccourcis, sinon la liste passe par-dessus le panneau. */
+  @media (max-width: 760px), (pointer: coarse) {
+    #joueurs.nombreux { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 3px; }
+    #joueurs.nombreux .joueur { padding: 2px 5px; gap: 4px; }
+    #joueurs.nombreux .pastille { width: 9px; height: 9px; }
+    #joueurs.nombreux .nom { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  }
   @media (max-height: 460px) {
     #joueurs { top: 80px; }
     #panneau { max-height: 78vh; padding: 8px 10px; }
@@ -511,6 +518,7 @@ let echeanceLocale = null, dureePhase = 1;
 let clePanneau = '';
 let lotsChoisis = null;       // null : le nombre par défaut
 let derniereSeconde = null;
+let compteDe = '';            // le lot que je compte
 let monCompte = null;         // celui qui compte : son total à lui fait foi tant qu'il compte
 let changeA = 0;              // quand les nombres à toucher ont changé pour la dernière fois
 
@@ -544,8 +552,9 @@ function clientRecevoir(msg) {
       break;
     case 'en_demarree':
       enPartie = true;
+      // Une reconnexion renvoie aussi ce message : le greffier garde ce qu'il a compté pendant la coupure.
+      if (!etatCourant || etatCourant.phase !== 'chrono') monCompte = null;
       etatCourant = null;
-      monCompte = null;
       clePanneau = '';
       break;
     case 'en_annonce':
@@ -592,7 +601,11 @@ function appliquerEtat(etat) {
   }
   echeanceLocale = reste === null ? null : Date.now() + reste;
 
-  if (etat.phase === 'chrono' && etat.greffier === MOI) { if (monCompte === null) monCompte = etat.compte; }
+  if (etat.phase === 'chrono' && etat.greffier === MOI) {
+    const lot = etat.lot + '/' + etat.theme.texte;
+    if (monCompte === null || compteDe !== lot) monCompte = etat.compte;
+    compteDe = lot;
+  }
   else monCompte = null;
 
   if (avant && nouvellePhase) {
@@ -624,12 +637,13 @@ function majBandeau(etat) {
 }
 function majScores(etat) {
   elJoueurs.textContent = '';
+  elJoueurs.classList.toggle('nombreux', etat.joueurs.length > 8);
   etat.joueurs.forEach((nom, i) => {
     const tient = etat.phase !== 'fin' && (etat.enchere ? etat.enchere.joueur === i : etat.phase === 'enchere' && etat.ouvreur === i);
     const d = element('div', 'joueur' + (etat.partis[i] ? ' absent' : '') + (tient ? ' tient' : ''));
     const p = element('span', 'pastille');
     p.style.background = couleurCss(i);
-    d.append(p, element('span', 'nom', nom + (i === MOI ? ' (toi)' : '')), element('span', 'info' + (etat.points[i] < 0 ? ' moins' : ''), pluriel(etat.points[i], 'pt')));
+    d.append(p, element('span', 'nom', i !== MOI ? nom : etat.joueurs.length > 8 ? 'Toi' : nom + ' (toi)'), element('span', 'info' + (etat.points[i] < 0 ? ' moins' : ''), pluriel(etat.points[i], 'pt')));
     elJoueurs.appendChild(d);
   });
 }
