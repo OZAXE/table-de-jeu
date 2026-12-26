@@ -758,7 +758,8 @@ function battre() {
   }
   const poste = elPanneau.querySelector('.poste-cf');
   if (poste) {
-    const b = resteEtat(etat.bloques[MOI]), noir = resteEtat(etat.noir) > 0;
+    // Un rien plus long que l'arrondi du serveur : un appui trop tôt serait perdu sans rien dire.
+    const b = etat.bloques[MOI] ? resteEtat(etat.bloques[MOI] + 0.2) : 0, noir = resteEtat(etat.noir) > 0;
     poste.classList.toggle('bloque', b > 0);
     if (b > 0) poste.querySelector('.casse-cf').textContent = 'Cassé ! ' + Math.ceil(b);
     if (poste.classList.contains('noir') !== noir) { poste.classList.toggle('noir', noir); nommer(poste, noir); }
