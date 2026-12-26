@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>L'album de la soirée · SHIELD</title>
+<!-- Que des prénoms, mais ça reste entre potes : pas dans les moteurs de recherche. -->
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta property="og:title" content="L'album de la soirée">
+<meta property="og:description" content="Le podium, le plus gros buveur, la pire trahison et les meilleurs dessins.">
+<meta property="og:image" content="https://ozaxe.github.io/table-de-jeu/icons/icon-512.png">
+<link rel="icon" type="image/png" sizes="96x96" href="icons/onglet-96.png?v=4">
+<link rel="apple-touch-icon" href="icons/icon-180.png?v=4">
+<meta name="theme-color" content="#161413">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo+Narrow:wght@700&family=League+Gothic&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="da/mur.css">
+<link rel="stylesheet" href="da/hiver.css">
+<link rel="stylesheet" href="da/album.css">
+<script src="commun/fete.js"></script>
+</head>
+<body>
+  <main class="page">
+    <header class="entete-album">
+      <a href="index.html" aria-label="Accueil de SHIELD"><img src="icons/titre.svg" width="346" height="118" alt="SHIELD"></a>
+      <h1 id="titre">L'album</h1>
+      <p id="sous-titre" role="status">On ouvre l'album…</p>
+    </header>
+    <div id="contenu"></div>
+  </main>
+<script src="commun/soiree.js"></script>
+<script>
+(function () {
+  const SERVEUR = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) ? 'local' : 'render';
+  const id = new URLSearchParams(location.search).get('a') || '';
+  const contenu = document.getElementById('contenu'), sousTitre = document.getElementById('sous-titre');
+
+  function el(balise, attrs, ...enfants) {
+    const e = document.createElement(balise);
+    Object.entries(attrs || {}).forEach(([k, v]) => { if (v != null) e.setAttribute(k, v); });
+    e.append(...enfants.filter((x) => x != null && x !== false));
+    return e;
+  }
+  const pluriel = (n, mot) => n + ' ' + mot + (n > 1 ? 's' : '');
+  const enListe = (l) => (l.length > 1 ? l.slice(0, -1).join(', ') + ' et ' + l[l.length - 1] : l[0] || '');
+  const heure = (t) => new Date(t * 1000).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }).replace(':', ' h ');
+  // Une soirée commencée après minuit porte la date de la veille.
+  const jour = (t) => new Date((t - 6 * 3600) * 1000).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
+
+  // --- Les dessins : traits en coordonnées du cadre (400 x 300), deux caractères par coordonnée ---
+  // Mêmes formats et mêmes couleurs que telephone-jeu.html et faussaire-3d-jeu.html.
+  const B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
+  const PAPIER = '#fbfaf6';
+  const PALETTE = ['#1d1d1f', '#e53935', '#fb8c00', '#fdd835', '#43a047', '#1e88e5', '#8e24aa', '#6d4c41'];
+  const EPAISSEURS = [3, 8, 18];
+  const JOUEURS = ['#2f7fe0', '#e2483a', '#2fae5c', '#a45ce0', '#f0b81e', '#18b3b8', '#f47c20', '#ee5fa2', '#9a6238', '#9cc92c', '#74879a', '#2c2a3c'];
+  function decoder(p) {
+    const v = (k) => B64.indexOf(p[k]) * 64 + B64.indexOf(p[k + 1]), points = [];
+    for (let k = 0; k + 3 < p.length; k += 4) points.push([v(k), v(k + 2)]);
+    return points;
+  }
+  function toile(d) {
+    const c = el('canvas', { width: 800, height: 600, role: 'img', 'aria-label': 'Dessin' + (d.legende ? ' : ' + d.legende : '') });
+    const x = c.getContext('2d');
+    x.scale(2, 2);
+    x.fillStyle = PAPIER;
+    x.fillRect(0, 0, 400, 300);
+    x.lineCap = x.lineJoin = 'round';
+    d.traits.forEach((t) => {
+      const p = decoder(t.p || ''), n = p.length;
+      if (!n) return;
+      x.strokeStyle = x.fillStyle = d.genre === 'faussaire' ? JOUEURS[t.j % JOUEURS.length] : PALETTE[t.c] || PAPIER;
+      x.lineWidth = d.genre === 'faussaire' ? 5 : EPAISSEURS[t.e] || 6;
+      x.beginPath();
+      if (n === 1) { x.arc(p[0][0], p[0][1], x.lineWidth / 2, 0, Math.PI * 2); x.fill(); return; }
+      x.moveTo(p[0][0], p[0][1]);
+      for (let i = 1; i < n - 1; i++) x.quadraticCurveTo(p[i][0], p[i][1], (p[i][0] + p[i + 1][0]) / 2, (p[i][1] + p[i + 1][1]) / 2);
+      x.lineTo(p[n - 1][0], p[n - 1][1]);
+      x.stroke();
+    });
+    return c;
+  }
+
+  // --- Les pages de l'album ---
+  const VALEURS = {
+    grande_soiree: (x) => pluriel(x.etoiles, 'étoile') + ', ' + pluriel(x.pieces, 'pièce'),
+    points: (x) => pluriel(x.points, 'point'),
+    victoires: (x) => pluriel(x.victoires, 'victoire'),
+  };
+  function podium(p) {
+    if (!p.lignes.length) return null;
+    const valeur = VALEURS[p.source] || (() => ''), trois = p.lignes.slice(0, 3), reste = p.lignes.slice(3);
+    return el('section', { class: 'feuille jaune', id: 'podium' },
+      el('h2', {}, 'Le podium'),
+      el('ol', { class: 'marches' }, ...trois.map((x, i) => el('li', { class: 'rang' + (i + 1) + ' haut' + Math.min(x.place, 3) },
+        el('b', { class: x.nom.length > 9 ? 'long' : null }, x.nom), el('small', {}, valeur(x)), el('span', { class: 'marche' }, String(x.place))))),
+      reste.length > 0 && el('ol', { class: 'suite' }, ...reste.map((x) => el('li', {}, el('span', {}, x.place + '. ' + x.nom), el('small', {}, valeur(x))))));
+  }
+  function buveurs(l) {
+    if (!l.length) return null;
+    const max = l[0].gorgees, premiers = l.filter((x) => x.place === 1);
+    return el('section', { class: 'feuille rouge', id: 'buveurs' },
+      el('h2', {}, premiers.length > 1 ? 'Les plus gros buveurs' : 'Le plus gros buveur'),
+      el('p', { class: 'vedette' }, enListe(premiers.map((x) => x.nom))),
+      el('p', {}, pluriel(max, 'gorgée') + (premiers.length > 1 ? ' chacun' : '') + ', d’après les jeux'),
+      l.length > premiers.length && el('ul', { class: 'barres' }, ...l.slice(premiers.length).map((x) => {
+        const barre = el('i', { 'aria-hidden': 'true' });
+        barre.style.width = Math.max(2, Math.round(100 * x.gorgees / max)) + '%';
+        return el('li', {}, el('span', {}, x.nom), el('small', {}, String(x.gorgees)), barre);
+      })));
+  }
+  const COUPS = {
+    vol_etoile: (c) => [c.de + ' a volé une étoile à ' + c.a, 'Payée ' + pluriel(c.grave, 'pièce') + ', en pleine Grande Soirée.'],
+    pacte: (c) => [c.de + ' a trahi ' + c.a, 'Au Pacte, pour rafler ' + pluriel(c.grave, 'point') + '.'],
+    casse: (c) => [c.de.replace(/, ([^,]*)$/, ' et $1') + (c.de.includes(', ') ? ' ont' : ' a') + ' volé toute la bande', 'Au Casse, ' + c.grave + ' larcins sans se faire prendre.'],
+    vol_pieces: (c) => [c.de + ' a fait les poches de ' + c.a, pluriel(c.grave, 'pièce') + ' en moins.'],
+  };
+  function trahisons(l) {
+    const textes = l.filter((c) => COUPS[c.genre]).map((c) => COUPS[c.genre](c));
+    if (!textes.length) return null;
+    const [pire, ...autres] = textes;
+    return el('section', { class: 'feuille rose', id: 'trahisons' },
+      el('h2', {}, 'La pire trahison'),
+      el('p', { class: 'vedette phrase' }, pire[0]), el('p', {}, pire[1]),
+      autres.length > 0 && el('h3', {}, 'Pas mal non plus'),
+      autres.length > 0 && el('ul', {}, ...autres.map((t) => el('li', {}, t[0] + '. ', el('small', {}, t[1])))));
+  }
+  function dessins(l) {
+    if (!l.length) return null;
+    return el('section', { class: 'dessins', id: 'dessins' }, el('h2', { class: 'etiquette-album' }, l.length > 1 ? 'Les meilleurs dessins' : 'Le meilleur dessin'),
+      el('div', { class: 'galerie' }, ...l.map((d) => el('figure', {}, toile(d), el('figcaption', {},
+        d.legende && el('b', {}, d.legende),
+        el('small', {}, d.genre === 'faussaire' ? 'Le Faussaire, un trait chacun. Le faussaire : ' + d.faussaire + '.'
+          : 'Par ' + d.auteur + (d.voix ? ', ' + pluriel(d.voix, 'réaction') : '') + '.'),
+        d.mal_compris && el('small', {}, 'Le plus mal compris' + (d.compris ? ' : « ' + d.compris + ' »' : '') + '.'))))));
+  }
+  function parties(l) {
+    return el('section', { class: 'feuille bleu', id: 'parties' }, el('h2', {}, 'La soirée, jeu par jeu'),
+      el('ol', { class: 'suite' }, ...l.map((p) => el('li', {}, el('span', {}, el('small', { class: 'heure' }, heure(p.debut)), ' ' + p.titre),
+        p.gagnants.length > 0 && el('small', { class: 'gagnants' }, p.gagnants.length > 4 ? p.gagnants.length + ' gagnants' : enListe(p.gagnants))))));
+  }
+  function partage(a) {
+    const b = el('button', { type: 'button', class: 'partager' }, 'Envoyer l’album aux potes');
+    b.addEventListener('click', async () => {
+      const url = location.origin + location.pathname + '?a=' + id, texte = 'L’album de la soirée du ' + jour(a.debut);
+      try {
+        if (navigator.share) await navigator.share({ title: 'SHIELD', text: texte, url });
+        else { await navigator.clipboard.writeText(texte + ' : ' + url); b.textContent = 'Lien copié'; }
+      } catch (e) { /* partage annulé */ }
+    });
+    return b;
+  }
+
+  function dessiner(a) {
+    document.getElementById('titre').textContent = 'L’album du ' + jour(a.debut);
+    document.title = 'L’album du ' + jour(a.debut) + ' · SHIELD';
+    sousTitre.textContent = pluriel(a.joueurs.length, 'joueur') + ', ' + pluriel(a.parties.length, 'partie') + ', de ' + heure(a.debut) + ' à ' + heure(a.fin) + '.' +
+      (a.essai ? ' Soirée de test, avec des bots.' : '') +
+      (Date.now() / 1000 - a.fin < 1800 ? ' La soirée continue, l’album aussi.' : '');
+    contenu.replaceChildren(...[podium(a.podium), buveurs(a.buveurs), trahisons(a.trahisons), dessins(a.dessins), partage(a), parties(a.parties)].filter(Boolean));
+  }
+
+  let charge = false, enCours = false;
+  function echec(texte, encore) {
+    if (charge) return;             // l'album déjà affiché reste lisible
+    sousTitre.textContent = texte;
+    const b = encore ? el('button', { type: 'button', class: 'partager' }, 'Réessayer') : el('a', { class: 'partager', href: 'index.html' }, 'Aller à l’accueil');
+    if (encore) b.addEventListener('click', charger);
+    contenu.replaceChildren(b);
+  }
+  async function charger() {
+    if (enCours) return;
+    if (!/^[0-9a-f]{24}$/.test(id)) { echec('Ce lien ne mène à aucun album. Redemande-le à celui qui te l’a envoyé.'); return; }
+    enCours = true;
+    if (!charge) { sousTitre.textContent = 'On ouvre l’album…'; contenu.replaceChildren(); }
+    try {
+      // Le lendemain, le serveur dort et sa base se réveille après lui : on patiente.
+      for (let essai = 0; ; essai++) {
+        const rep = await Soiree.appelReveil(Soiree.http(SERVEUR) + '/album/' + id, (s) => { if (!charge) sousTitre.textContent = Soiree.texteReveil(s); });
+        if (!rep.ok) throw new Error('réponse ' + rep.status);
+        const a = await rep.json();
+        if (a.existe) { dessiner(a); charge = true; return; }
+        if (!a.attente) { echec('Cet album n’existe pas, ou plus.'); return; }
+        if (essai >= 12) throw new Error('base muette');
+        await new Promise((ok) => setTimeout(ok, 5000));
+      }
+    } catch (e) {
+      echec('Impossible d’ouvrir l’album pour le moment. Vérifie ta connexion et réessaie.', true);
+    } finally { enCours = false; }
+  }
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && charge) charger(); });
+  charger();
+})();
+</script>
+</body>
+</html>

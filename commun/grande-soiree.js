@@ -100,6 +100,7 @@
     .gain { margin-top: 6px; text-align: center; }
     .principal.miser { background: var(--jaune); }
     .pose { font: 400 34px/1.05 var(--titre); margin-top: 12px; }
+    .lien.album { display: grid; place-items: center; }
     .feuille .lien { color: var(--noir); padding: 0; }
     .secret, .boire { margin-top: 10px; padding: 8px 10px; background: var(--noir); color: var(--papier); }
     .boire { font: 400 28px/1 var(--titre); padding-bottom: 6px; }
@@ -382,6 +383,7 @@
       if (E.phase === 'final') {
         revelation = debut ? null : 0;       // page rechargée : pas de suspense une deuxième fois
         if (!debut) setTimeout(avancer, etapes()[0].duree);
+        chercherAlbum();
       }
     }
     onglet(E.phase === 'jeu');
@@ -826,6 +828,14 @@
   }
 
   // --- Le couronnement ---
+  let album = null;        // identifiant de l'album de la soirée ; null : pas de lien (ancien serveur, base endormie)
+  async function chercherAlbum() {
+    album = null;
+    const s = Soiree.actuelle();
+    if (!s) return;
+    try { album = (await Soiree.infoSoiree(s.code, s.serveur)).album || null; } catch (e) { return; }
+    if (album && E && E.phase === 'final' && revelation === null && racine) dessiner();
+  }
   function ecranFinal() {
     if (revelation !== null) return ecranRevelation();
     const f = E.final, g = f.classement.find((x) => f.vainqueurs.some((n) => egal(n, x.nom))) || f.classement[0];
@@ -834,6 +844,7 @@
       el('section', { class: 'feuille jaune sacre' }, el('div', { class: 'couronne', 'aria-hidden': 'true' }, '👑'), el('h1', { class: plusieurs ? 'plusieurs' : null }, enListe(f.vainqueurs)),
         el('p', { class: 'total' }, pluriel(g.etoiles, 'étoile') + ' et ' + pieces(g.pieces)),
         el('p', {}, gagne ? 'Tu gagnes la Grande Soirée !' : plusieurs ? 'gagnent la Grande Soirée !' : 'gagne la Grande Soirée !')),
+      album && el('a', { class: 'lien album', href: new URL('../album.html?a=' + album, ICI).href, target: '_blank', rel: 'noopener' }, 'Voir l’album de la soirée'),
       f.bonus.length ? el('h2', { class: 'sous-titre' }, 'Étoiles bonus') : null,
       f.bonus.map((b) => el('section', { class: 'feuille bleu bonus' }, etoile(), el('div', {}, el('h2', {}, enListe(b.noms)), el('p', {}, b.titre + ' : ' + b.texte.charAt(0).toLowerCase() + b.texte.slice(1))))),
       el('h2', { class: 'sous-titre' }, 'Classement final'), el('p', { class: 'nouvelles' }, 'Le plus d’étoiles d’abord, puis le plus de pièces.'), lignesSoiree(f.classement)),

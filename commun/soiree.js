@@ -18,6 +18,9 @@
   // Le tirage des récipients se fait des jours avant la soirée : son code est
   // gardé à part, sans l'oubli au bout de 18 h (DUREE_TIRAGE).
   const CLE_TIRAGE = 'shield.tirage';
+  // Les albums des soirées passées (album.html) : la page se retrouve le lendemain, sans le lien.
+  const CLE_ALBUMS = 'shield.albums';
+  const ALBUMS_MAX = 5;
   const DUREE_TIRAGE = 45 * 24 * 3600 * 1000;
   const ICI = (document.currentScript && document.currentScript.src) || '';
 
@@ -558,6 +561,13 @@
     }, 20000);
   }
 
+  function memoriserAlbum(id) {
+    const avant = Soiree.albums(), premier = avant[0];
+    if (premier && premier.id === id && Date.now() - premier.vu < 60000) return;
+    ecrire(CLE_ALBUMS, [{ id, vu: Date.now() }, ...avant.filter((a) => a.id !== id)].slice(0, ALBUMS_MAX));
+    if (!premier || premier.id !== id) window.dispatchEvent(new Event('shield-album'));
+  }
+
   const Soiree = {
     JEUX,
     SERVEURS,
@@ -668,8 +678,15 @@
     // nom : se compter présent dans la soirée (la liste « Dans la soirée » de l'accueil)
     // table : la sienne, pour qu'on puisse le rejoindre depuis la liste des présents
     async infoSoiree(code, serveur, nom, table) {
-      return lireVite(Soiree.http(serveur) + '/soiree/' + encodeURIComponent(code) +
+      const info = await lireVite(Soiree.http(serveur) + '/soiree/' + encodeURIComponent(code) +
         (nom ? '?nom=' + encodeURIComponent(nom) + (table ? '&table=' + encodeURIComponent(table) : '') : ''));
+      if (info.album) memoriserAlbum(info.album);
+      return info;
+    },
+    // Les albums gardés sur ce téléphone, le plus récent d'abord : [{ id, vu }].
+    albums() {
+      const l = lire(CLE_ALBUMS);
+      return Array.isArray(l) ? l.filter((a) => a && /^[0-9a-f]{24}$/.test(a.id)) : [];
     },
     // L'hôte d'un jeu en parallèle est-il parti de la soirée (ni table, ni page, ni accueil) ?
     async hoteAbsent(hote, code, serveur) {
