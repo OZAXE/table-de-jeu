@@ -34,6 +34,7 @@ export function suivreZoneLibre(apresChangement, {
   hauts = ['bandeau', 'joueurs', 'btn-regles', 'boutons-haut'],
   panneaux = ['panneau'],
   vitesse = 0.12,
+  hauteurMin = 0.34,      // part de l'écran toujours gardée à la table, quitte à passer sous le panneau
   observer = true,
   sortie = null,
 } = {}) {
@@ -70,8 +71,8 @@ export function suivreZoneLibre(apresChangement, {
     racine.setProperty('--haut-libre', Math.round(haut) + 'px');
     racine.setProperty('--zone-gauche', Math.round(gauche) + 'px');
     racine.setProperty('--zone-droite', Math.round(L - droite) + 'px');
-    // Garde-fous : jamais moins d'un tiers de l'écran pour la table.
-    if (bas - haut < H * 0.34) bas = Math.min(H, haut + H * 0.34);
+    // Garde-fous : jamais moins d'un tiers de l'écran pour la table (sauf réglage de la page).
+    if (bas - haut < H * hauteurMin) bas = Math.min(H, haut + H * hauteurMin);
     if (droite - gauche < L * 0.4) droite = Math.min(L, gauche + L * 0.4);
     const res = { haut, bas, gauche, droite, L, H };
     if (sortie) sortie(res);
