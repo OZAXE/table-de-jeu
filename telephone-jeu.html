@@ -273,14 +273,16 @@ const NOMS_VITESSES = { flash: 'Flash', normal: 'Normal', long: 'Long' };
 const NOMS_SOURCES = { libre: 'Libre', banque: 'Banque', mixte: 'Mixte', potes: 'Entre potes' };
 const NOMS_MODES = { normal: 'Normal', knockoff: 'Knock-Off', speedrun: 'Speedrun' };
 const AIDE_MODES = {
-  normal: 'On écrit, on dessine, on décrit, on dessine… chaque album passe par tout le monde.',
+  normal: 'On écrit, on dessine, on décrit, on dessine… chaque album passe de main en main.',
   knockoff: 'Tout le monde dessine la même phrase, puis chacun recopie DE MÉMOIRE le dessin reçu, vu quelques secondes. De moins en moins de temps à chaque copie.',
   speedrun: 'Comme Normal, mais avec des minuteurs très courts (8 à 15 s par dessin) et moins d’étapes. Les albums sont distribués au hasard.',
 };
 // Étapes par album : bornes et valeur par défaut selon le mode (comme le serveur).
-function bornesEtapes(mode, n) {
-  // Hors Knock-Off, toujours un nombre pair : l'album finit sur une phrase.
-  const maxi = Math.max(1, mode === 'knockoff' ? n : n - n % 2);
+function bornesEtapes(mode, n, source) {
+  // Hors Knock-Off, toujours un nombre pair : l'album finit sur une phrase. Et personne ne
+  // repasse sur un album : une place de moins quand chacun a écrit sa phrase de départ.
+  const places = source === 'banque' || source === 'potes' ? n : n - 1;
+  const maxi = Math.max(1, mode === 'knockoff' ? n : places - places % 2);
   return { maxi, defaut: mode === 'speedrun' ? Math.min(maxi, 4) : maxi };
 }
 const RAISONS = {
@@ -712,11 +714,11 @@ function ecranSalle() {
     el('div', { class: 'joueurs' }, n ? joueursSalon.map((nom, i) =>
       el('span', { class: 'joueur prenom j' + (i % 8 + 1) + (i === MOI ? ' moi' : ''), text: nom })) : el('span', { class: 'pale', text: 'En attente de joueurs…' })),
     Soiree.suivreAbsents(el('p', { class: 'pale absents-soiree' })),
-    el('p', { class: 'doux', text: 'Chacun écrit une phrase, puis les phrases circulent : on dessine ce qu’on lit, on décrit ce qu’on voit, sans jamais voir la phrase d’origine. À nombre pair, on commence par dessiner sa propre phrase. À la fin, on découvre la dérive. De 3 à 8 joueurs.' }));
+    el('p', { class: 'doux', text: 'Chacun écrit une phrase, puis les phrases circulent : on dessine ce qu’on lit, on décrit ce qu’on voit, sans jamais voir la phrase d’origine. On ne dessine jamais sa propre phrase. À la fin, on découvre la dérive. De 3 à 8 joueurs.' }));
   vue.append(carteJ);
   if (MOI === null) return;
 
-  const { maxi: maxEtapes, defaut } = bornesEtapes(reglages.mode, n);
+  const { maxi: maxEtapes, defaut } = bornesEtapes(reglages.mode, n, reglages.source);
   const pas = reglages.mode === 'knockoff' ? 1 : 2;
   if (reglages.etapes !== null && (reglages.etapes > maxEtapes || reglages.etapes % pas)) reglages.etapes = null;
   const etapes = el('div', { class: 'ligne' },
